@@ -1,0 +1,10 @@
+version: '3'
+
+tasks:
+  stats:
+    dir: cmd/github-stats
+    cmds:
+      -
+      - echo 'Pulling stats from Github'
+      - go run .
+    silent: true

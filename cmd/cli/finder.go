@@ -1,0 +1,23 @@
+package cli
+
+import (
+	"ImageHoarder/pkg/finder"
+	"fmt"
+	"github.com/spf13/cobra"
+)
+
+var finderCmd = &cobra.Command{
+	Use:   "find",
+	Short: "Fetches the complete list of images in the target directory",
+	Long:  `Fetches the complete list of images in the target directory (recursively).`,
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		target := args[0]
+		fmt.Println("target: ", target)
+		CheckError(finder.Run(target))
+	},
+}
+
+func init() {
+	rootCmd.AddCommand(finderCmd)
+}
