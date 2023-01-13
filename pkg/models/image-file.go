@@ -13,4 +13,5 @@ type ImageFile struct {
 	FileSize   int64
 	Hash       string
 	ModifiedAt time.Time
+	Extension  string
 }
