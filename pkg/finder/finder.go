@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"strings"
 )
 
 func Run(folder string) error {
@@ -24,11 +25,22 @@ func Run(folder string) error {
 
 func visit(path string, fi fs.FileInfo, err error) error {
 	if isImageFile(fi) {
-		fmt.Printf("Visited: %s\n - size: %v\n", path, fi.Size())
+		fmt.Printf("Image: %s\n", path)
+		fmt.Println("- size: ", fi.Size())
+		fmt.Println("- name: ", fi.Name())
+		fmt.Println(" - modified:", fi.ModTime())
 	}
 	return nil
 }
 
 func isImageFile(fi fs.FileInfo) bool {
-	return fi.Mode().IsRegular() && (fi.Name() == ".jpg" || fi.Name() == ".png")
+	types := []string{".png", ".jpg", ".jpeg", ".heic", ".tiff"}
+	if fi.Mode().IsRegular() {
+		for _, t := range types {
+			if strings.Contains(fi.Name(), t) == true {
+				return true
+			}
+		}
+	}
+	return false
 }
