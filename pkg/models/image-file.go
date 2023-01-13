@@ -7,11 +7,14 @@ import (
 
 type ImageFile struct {
 	gorm.Model
-	FileName   string
-	FilePath   string
-	Thumbnail  []byte
-	FileSize   int64
-	Hash       string
-	ModifiedAt time.Time
-	Extension  string
+	FileName    string
+	FilePath    string
+	Thumbnail   []byte
+	FileSize    int64
+	Hash        int64
+	HashKind    int
+	ModifiedAt  time.Time
+	Extension   string
+	ScanPassID  uint
+	DecodeError *string
 }

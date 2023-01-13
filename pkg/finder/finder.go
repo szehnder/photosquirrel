@@ -4,9 +4,17 @@ import (
 	"ImageHoarder/pkg/config"
 	"ImageHoarder/pkg/models"
 	"fmt"
+	"github.com/corona10/goimagehash"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
 	"io/fs"
+	"log"
+	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -26,23 +34,28 @@ func Run(folder string) error {
 		StartTime: time.Now(),
 		Target:    folder,
 	}
+	query := db.Model(&scan).Create(&scan)
+	if query.Error != nil {
+		return err
+	}
 	var (
 		fileCounter int64
 		imgCounter  int64
 	)
 	err = filepath.Walk(folder, func(path string, fi fs.FileInfo, err error) error {
 		if isImageFile(fi) {
-			fmt.Printf("Image: %s\n", path)
-			fmt.Println("- size: ", fi.Size())
-			fmt.Println("- name: ", fi.Name())
-			fmt.Println(" - modified:", fi.ModTime())
-			fmt.Println(" - extension: ", filepath.Ext(path))
+			//fmt.Printf("Image: %s\n", path)
+			//fmt.Println("- size: ", fi.Size())
+			//fmt.Println("- name: ", fi.Name())
+			//fmt.Println(" - modified:", fi.ModTime())
+			//fmt.Println(" - extension: ", filepath.Ext(path))
 			imgFile := models.ImageFile{
 				FileName:   fi.Name(),
 				FileSize:   fi.Size(),
 				FilePath:   path,
 				Extension:  filepath.Ext(path),
 				ModifiedAt: fi.ModTime(),
+				ScanPassID: scan.ID,
 			}
 			imgCounter++
 			if err := db.Model(&models.ImageFile{}).Create(&imgFile).Error; err != nil {
@@ -57,29 +70,58 @@ func Run(folder string) error {
 	}
 	scan.FilesFound = fileCounter + imgCounter
 	scan.ImagesFound = imgCounter
-	if err = db.Model(&models.ScanPass{}).Create(&scan).Error; err != nil {
+	query = db.Save(&scan)
+	if query.Error != nil {
+		return query.Error
+	}
+	var images []models.ImageFile
+	query = db.Model(&models.ImageFile{}).Find(&images).Where("scan_pass_id=?", scan.ID)
+	if query.Error != nil {
 		return err
 	}
+	var wg sync.WaitGroup
+	for _, img := range images {
+		wg.Add(1)
+		go func(imgFile models.ImageFile, wg *sync.WaitGroup) {
+			hash, err := hashImage(imgFile.FilePath)
+			if err != nil {
+				msg := err.Error()
+				imgFile.DecodeError = &msg
+			} else {
+				imgFile.Hash = int64(hash.GetHash())
+				imgFile.HashKind = int(hash.GetKind())
+			}
+			db.Save(&imgFile)
+			wg.Done()
+		}(img, &wg)
+	}
+	wg.Wait()
 	return nil
 }
 
-//func visit(path string, fi fs.FileInfo, err error) error {
-//	if isImageFile(fi) {
-//		fmt.Printf("Image: %s\n", path)
-//		fmt.Println("- size: ", fi.Size())
-//		fmt.Println("- name: ", fi.Name())
-//		fmt.Println(" - modified:", fi.ModTime())
-//		fmt.Println(" - extension: ", filepath.Ext(path))
-//		imgFile := models.ImageFile{
-//			FileName:   fi.Name(),
-//			FileSize:   fi.Size(),
-//			FilePath:   path,
-//			Extension:  filepath.Ext(path),
-//			ModifiedAt: fi.ModTime(),
-//		}
-//	}
-//	return nil
-//}
+func hashImage(path string) (*goimagehash.ImageHash, error) {
+	img, err := loadImage(path)
+	if err != nil {
+		return nil, err
+	}
+	return goimagehash.AverageHash(img)
+}
+
+func loadImage(path string) (image.Image, error) {
+	imgFile, err := os.Open(path)
+	defer imgFile.Close()
+	if err != nil {
+		log.Println("Cannot read file:", path, err)
+		return nil, err
+	}
+
+	img, _, err := image.Decode(imgFile)
+	if err != nil {
+		log.Println("Cannot decode file:", path, err)
+		return nil, err
+	}
+	return img, nil
+}
 
 func isImageFile(fi fs.FileInfo) bool {
 	types := []string{".png", ".jpg", ".jpeg", ".heic", ".tiff"}
