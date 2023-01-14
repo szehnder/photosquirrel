@@ -3,7 +3,7 @@ version: '3'
 tasks:
   all:
     cmds:
-      - task: find-downloads
+      - task: find -- {$HOME}/Downloads
       - task: enqueue-comparison
       - task: compare-server
   find-downloads:

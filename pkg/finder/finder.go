@@ -4,7 +4,6 @@ import (
 	"ImageHoarder/pkg/config"
 	"ImageHoarder/pkg/models"
 	"fmt"
-	"github.com/corona10/goimagehash"
 	"image"
 	_ "image/gif"
 	_ "image/jpeg"
@@ -16,6 +15,10 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	_ "golang.org/x/image/tiff"
+
+	"github.com/corona10/goimagehash"
 )
 
 func Run(folder string) error {
@@ -80,6 +83,8 @@ func Run(folder string) error {
 		return err
 	}
 	var wg sync.WaitGroup
+
+	hashToPersist := make(chan models.ImageFile)
 	for _, img := range images {
 		wg.Add(1)
 		go func(imgFile models.ImageFile, wg *sync.WaitGroup) {
@@ -91,11 +96,30 @@ func Run(folder string) error {
 				imgFile.Hash = int64(hash.GetHash())
 				imgFile.HashKind = int(hash.GetKind())
 			}
-			db.Save(&imgFile)
-			wg.Done()
+			hashToPersist <- imgFile
 		}(img, &wg)
 	}
+	go saveHashToDB(hashToPersist)
 	wg.Wait()
+	close(hashToPersist) // this should allow the
+	fmt.Println("Should be done now")
+	return nil
+}
+
+func saveHashToDB(imgs <-chan models.ImageFile) error {
+	conf, err := config.LoadConfig()
+	if err != nil {
+		return err
+	}
+	db, err := config.SetupDB(conf)
+	if err != nil {
+		return err
+	}
+	for elem := range imgs {
+		if err := db.Save(&elem).Error; err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

@@ -6,7 +6,7 @@ services:
     ports:
       - 5432:5432
     environment:
-      POSTGRES_USER: timescaledb
+      POSTGRES_USER: ${SZ_PSQL_USER}
       POSTGRES_PASSWORD: ${SZ_PSQL_PASSWORD}
     volumes:
       - ./db.sql:/docker-entrypoint-initdb.d/db.sql
@@ -23,10 +23,12 @@ services:
     depends_on:
       - redis
     environment:
-      - REDIS_INSECURE_TLS=true
-      - REDIS_ADDR=redis:6379
-      - REDIS_PASSWORD=${SZ_REDIS_PASSWORD}
-      - PORT=8080
+      REDIS_INSECURE_TLS: true
+      REDIS_ADDR: "redis:6379"
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${SZ_REDIS_PASSWORD}
+      PORT: 8080
     ports:
       - '8080:8080'
 volumes:
