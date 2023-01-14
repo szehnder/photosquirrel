@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"ImageHoarder/pkg/config"
 	"encoding/json"
 	"fmt"
 	"github.com/hibiken/asynq"
@@ -15,6 +16,9 @@ const (
 
 type ImageComparePayload struct {
 	ImageFileId uint
+	ScanPassId  uint  // also passing this on the payload for convenience
+	Hash        int64 // also passing this on the payload for convenience
+	HashKind    uint  // also passing this on the payload for convenience
 }
 
 //----------------------------------------------
@@ -22,8 +26,13 @@ type ImageComparePayload struct {
 // A task consists of a type and a payload.
 //----------------------------------------------
 
-func NewImageComparisonTask(targetID uint) (*asynq.Task, error) {
-	payload, err := json.Marshal(ImageComparePayload{ImageFileId: targetID})
+func NewImageComparisonTask(targetID uint, scanPassID uint, hash int64, hashKind uint) (*asynq.Task, error) {
+	payload, err := json.Marshal(ImageComparePayload{
+		ImageFileId: targetID,
+		ScanPassId:  scanPassID,
+		Hash:        hash,
+		HashKind:    hashKind,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -49,6 +58,18 @@ func (processor *ImageComparator) ProcessTask(ctx context.Context, t *asynq.Task
 		return fmt.Errorf("json.Unmarshal failed: %v: %w", err, asynq.SkipRetry)
 	}
 	log.Printf("Finding Similar images to: src=%d", p.ImageFileId)
-	// Image resizing code ...
+	conf, err := config.LoadConfig()
+	if err != nil {
+		return err
+	}
+	db, err := config.SetupDB(conf)
+	if err != nil {
+		return err
+	}
+	query := db.Exec("SELECT * FROM hash_distance WHERE target=? and abs_distance<?", p.ImageFileId, conf.DistanceThreshold)
+	if query.Error != nil {
+		return query.Error
+	}
+	fmt.Println(query.Rows())
 	return nil
 }

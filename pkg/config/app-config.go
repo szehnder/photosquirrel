@@ -14,8 +14,9 @@ import (
 )
 
 type AppConfig struct {
-	TargetPath string
-	PSQL       struct {
+	TargetPath        string
+	DistanceThreshold int
+	PSQL              struct {
 		Host     string
 		User     string
 		Port     string
@@ -33,8 +34,8 @@ const NumberOfWorkers = 4
 const PER_PAGE = 100
 const RedisAddress = "127.0.0.1:6379"
 
-////go:embed sql/create_repo_activity_view.sql
-//var TreemapViewQuery string
+//go:embed sql/create_hash_distance_view.sql
+var HashDistanceViewQuery string
 
 func LoadConfig() (AppConfig, error) {
 	viper.SetEnvPrefix("SZ")
@@ -61,6 +62,7 @@ func LoadConfig() (AppConfig, error) {
 	viper.RegisterAlias("Redis.Password", "REDIS_PASSWORD")
 	viper.RegisterAlias("Redis.Host", "REDIS_HOST")
 	viper.RegisterAlias("TargetPath", "TARGET_PATH")
+	viper.RegisterAlias("DistanceThreshold", "DISTANCE_THRESHOLD")
 	viper.AutomaticEnv()
 	//viper.Debug()
 	var config AppConfig
@@ -69,6 +71,7 @@ func LoadConfig() (AppConfig, error) {
 	}
 	config.PSQL.Password = viper.GetString("psql_password")
 	config.PSQL.User = viper.GetString("psql_user")
+	config.DistanceThreshold = viper.GetInt("distance_threshold")
 	return config, nil
 }
 
@@ -100,6 +103,10 @@ func SetupDB(c AppConfig) (*gorm.DB, error) {
 
 	// Migrate the schema - note you can add Debug() in here before automigration to see more
 	if err = db.AutoMigrate(&models.ScanPass{}, &models.ImageFile{}); err != nil {
+		return nil, err
+	}
+
+	if err = db.Exec(HashDistanceViewQuery).Error; err != nil {
 		return nil, err
 	}
 

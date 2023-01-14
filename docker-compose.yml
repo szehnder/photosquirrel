@@ -23,6 +23,7 @@ services:
     depends_on:
       - redis
     environment:
+      - REDIS_INSECURE_TLS=true
       - REDIS_ADDR=redis:6379
       - REDIS_PASSWORD=${SZ_REDIS_PASSWORD}
       - PORT=8080

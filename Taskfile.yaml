@@ -1,10 +1,21 @@
 version: '3'
 
 tasks:
-  stats:
-    dir: cmd/github-stats
+  all:
     cmds:
-      -
-      - echo 'Pulling stats from Github'
-      - go run .
+      - task: find-downloads
+      - task: enqueue-comparison
+      - task: compare-server
+  find-downloads:
+    cmds:
+      - echo 'Looking for images in downloads folder'
+      - go run cmd/main.go find /home/szehnder/Downloads
     silent: true
+  enqueue-comparison:
+    cmds:
+      - echo 'Enqueuing the comparison tasks'
+      - go run cmd/main.go compare
+  compare-server:
+    cmds:
+      - echo 'Starting the comparison server'
+      - go run cmd/main.go compare-server

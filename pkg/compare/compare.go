@@ -53,7 +53,7 @@ func enqueueTasks(scanPassId uint) error {
 	db, err := config.SetupDB(conf)
 
 	client := asynq.NewClient(asynq.RedisClientOpt{
-		Addr:     conf.Redis.Host,
+		//Addr:     conf.Redis.Host,
 		Password: conf.Redis.Password,
 	})
 	defer client.Close()
@@ -68,7 +68,8 @@ func enqueueTasks(scanPassId uint) error {
 		return query.Error
 	}
 	for _, imageResult := range imageResults {
-		task, err := tasks.NewImageComparisonTask(imageResult.ID)
+		task, err := tasks.NewImageComparisonTask(imageResult.ID,
+			imageResult.ScanPassID, imageResult.Hash, uint(imageResult.HashKind))
 		if err != nil {
 			return err
 		}

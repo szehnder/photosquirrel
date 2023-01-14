@@ -3,3 +3,4 @@ psql:
     host: localhost
     options: sslmode=disable
     port: "5432"
+distance_threshold: 1000
