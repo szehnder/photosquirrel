@@ -14,7 +14,8 @@ import (
 )
 
 type AppConfig struct {
-	PSQL struct {
+	TargetPath string
+	PSQL       struct {
 		Host     string
 		User     string
 		Port     string
@@ -22,10 +23,15 @@ type AppConfig struct {
 		Database string
 		Options  string
 	}
+	Redis struct {
+		Password string
+		Host     string
+	}
 }
 
 const NumberOfWorkers = 4
 const PER_PAGE = 100
+const RedisAddress = "127.0.0.1:6379"
 
 ////go:embed sql/create_repo_activity_view.sql
 //var TreemapViewQuery string
@@ -40,6 +46,7 @@ func LoadConfig() (AppConfig, error) {
 	viper.SetDefault("PSQL.Port", "5432")
 	viper.SetDefault("PSQL.Options", "sslmode=disable")
 	viper.SetDefault("PSQL.Database", "imagehoarder")
+	viper.SetDefault("REDIS_HOST", RedisAddress)
 	err := viper.ReadInConfig() // Find and read the config file
 	if err != nil {             // Handle errors reading the config file
 		if err = viper.WriteConfigAs("conf/app.yaml"); err != nil {
@@ -51,6 +58,9 @@ func LoadConfig() (AppConfig, error) {
 	viper.RegisterAlias("PSQL.Password", "PSQL_PASSWORD")
 	viper.RegisterAlias("PSQL.User", "PSQL_USER")
 	viper.RegisterAlias("PSQL.Database", "PSQL_DATABASE")
+	viper.RegisterAlias("Redis.Password", "REDIS_PASSWORD")
+	viper.RegisterAlias("Redis.Host", "REDIS_HOST")
+	viper.RegisterAlias("TargetPath", "TARGET_PATH")
 	viper.AutomaticEnv()
 	//viper.Debug()
 	var config AppConfig
