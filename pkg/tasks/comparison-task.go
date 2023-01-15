@@ -66,10 +66,25 @@ func (processor *ImageComparator) ProcessTask(ctx context.Context, t *asynq.Task
 	if err != nil {
 		return err
 	}
-	query := db.Exec("SELECT * FROM hash_distance WHERE target=? and abs_distance<?", p.ImageFileId, conf.DistanceThreshold)
+	var result []DistanceResult
+	query := db.Debug().Raw("SELECT * FROM hash_distance WHERE target=? and abs_distance<?",
+		p.ImageFileId, conf.DistanceThreshold).Scan(&result)
 	if query.Error != nil {
 		return query.Error
 	}
-	fmt.Println(query.Rows())
+	if len(result) == 0 {
+		fmt.Println("No new (likely) duplicates found")
+	} else {
+		fmt.Println("Potential Duplicates found")
+		fmt.Println(result)
+	}
 	return nil
+}
+
+type DistanceResult struct {
+	ScanPassId  int
+	Target      int
+	Comparison  int
+	Distance    int
+	AbsDistance int
 }
