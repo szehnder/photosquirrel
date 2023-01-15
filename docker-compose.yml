@@ -14,23 +14,17 @@ services:
     image: redis:6.2-alpine
     restart: always
     ports:
-      - '6379:6379'
+      - 6379:6379
     command: redis-server --save 20 1 --loglevel warning --requirepass ${SZ_REDIS_PASSWORD}
-    volumes:
-      - cache:/data
   asyncmon:
     image: hibiken/asynqmon
     depends_on:
       - redis
     environment:
-      REDIS_INSECURE_TLS: true
-      REDIS_ADDR: "redis:6379"
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
+      REDIS_ADDR: 'redis:6379'
       REDIS_PASSWORD: ${SZ_REDIS_PASSWORD}
-      PORT: 8080
     ports:
-      - '8080:8080'
-volumes:
-  cache:
-    driver: local
+      - 8080:8080
+#volumes:
+#  cache:
+#    driver: local

@@ -79,14 +79,16 @@ func Run(folder string) error {
 		return query.Error
 	}
 	var images []models.ImageFile
-	query = db.Model(&models.ImageFile{}).Find(&images).Where("scan_pass_id=?", scan.ID)
+	query = db.Debug().Where("scan_pass_id=?", scan.ID).Find(&images)
 	if query.Error != nil {
 		return err
 	}
 	var wg sync.WaitGroup
 
 	hashToPersist := make(chan models.ImageFile)
-	go saveHashToDB(hashToPersist, db)
+	doneSignal := make(chan int)
+
+	go saveHashToDB(db, hashToPersist, doneSignal)
 	for _, img := range images {
 		wg.Add(1)
 		go func(imgFile models.ImageFile, wg *sync.WaitGroup) {
@@ -104,19 +106,33 @@ func Run(folder string) error {
 	}
 	wg.Wait()
 	close(hashToPersist) // this should allow the
-	fmt.Println("Should be done now")
+	hashesSaved := <-doneSignal
+	fmt.Printf("Saved %v hashes to DB", hashesSaved)
 	return nil
 }
 
-func saveHashToDB(imgs <-chan models.ImageFile, db *gorm.DB) error {
-	fmt.Println("DB Worker started...")
-	for elem := range imgs {
-		if err := db.Save(&elem).Error; err != nil {
-			return err
+func saveHashToDB(db *gorm.DB, imgChan <-chan models.ImageFile, doneChan chan<- int) {
+	fmt.Println("DB Worker - started...")
+	rowsSaved := 0
+	var batch []models.ImageFile
+	const batchSize = 100
+	for elem := range imgChan {
+		batch = append(batch, elem)
+		if len(batch) == batchSize {
+			if err := db.Save(&batch).Error; err != nil {
+				fmt.Println("Trouble saving a batch of image hashes - ", err)
+			} else {
+				rowsSaved += len(batch)
+			}
+			batch = []models.ImageFile{} // empty the array
 		}
 	}
-	fmt.Println("Done saving to DB")
-	return nil
+	if err := db.Save(&batch).Error; err != nil {
+		fmt.Println("Trouble saving last batch of image hashes - ", err)
+	} else {
+		rowsSaved += len(batch)
+	}
+	doneChan <- rowsSaved
 }
 
 func hashImage(path string) (*goimagehash.ImageHash, error) {
