@@ -12,7 +12,9 @@ func StartServer() error {
 		return err
 	}
 	srv := asynq.NewServer(
-		asynq.RedisClientOpt{Addr: conf.Redis.Host, Password: conf.Redis.Password},
+		asynq.RedisClientOpt{
+			Addr:     conf.RedisAddr(),
+			Password: conf.Redis.Password},
 		asynq.Config{
 			// Specify how many concurrent workers to use
 			Concurrency: 10,
@@ -28,7 +30,15 @@ func StartServer() error {
 
 	// mux maps a type to a handler
 	mux := asynq.NewServeMux()
-	mux.Handle(tasks.TypeImageCompare, &tasks.ImageComparator{})
+	db, err := config.SetupDB(conf)
+	if err != nil {
+		return err
+	}
+	worker := tasks.ImageComparator{
+		Conf: conf,
+		DB:   db,
+	}
+	mux.Handle(tasks.TypeImageCompare, &worker)
 	// ...register other handlers...
 
 	return srv.Run(mux)

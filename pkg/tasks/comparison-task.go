@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/hibiken/asynq"
 	"golang.org/x/net/context"
+	"gorm.io/gorm"
 	"log"
 )
 
@@ -49,7 +50,8 @@ func NewImageComparisonTask(targetID uint, scanPassID uint, hash int64, hashKind
 
 // ImageProcessor implements asynq.Handler interface.
 type ImageComparator struct {
-	// ... fields for struct
+	Conf config.AppConfig
+	DB   *gorm.DB
 }
 
 func (processor *ImageComparator) ProcessTask(ctx context.Context, t *asynq.Task) error {
@@ -58,17 +60,9 @@ func (processor *ImageComparator) ProcessTask(ctx context.Context, t *asynq.Task
 		return fmt.Errorf("json.Unmarshal failed: %v: %w", err, asynq.SkipRetry)
 	}
 	log.Printf("Finding Similar images to: src=%d", p.ImageFileId)
-	conf, err := config.LoadConfig()
-	if err != nil {
-		return err
-	}
-	db, err := config.SetupDB(conf)
-	if err != nil {
-		return err
-	}
 	var result []DistanceResult
-	query := db.Debug().Raw("SELECT * FROM hash_distance WHERE target=? and abs_distance<?",
-		p.ImageFileId, conf.DistanceThreshold).Scan(&result)
+	query := processor.DB.Debug().Raw("SELECT * FROM hash_distance WHERE target=? and abs_distance<?",
+		p.ImageFileId, processor.Conf.DistanceThreshold).Scan(&result)
 	if query.Error != nil {
 		return query.Error
 	}

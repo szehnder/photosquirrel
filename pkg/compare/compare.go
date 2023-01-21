@@ -53,7 +53,7 @@ func enqueueTasks(scanPassId uint) error {
 	db, err := config.SetupDB(conf)
 
 	client := asynq.NewClient(asynq.RedisClientOpt{
-		Addr:     conf.Redis.Host,
+		Addr:     conf.RedisAddr(),
 		Password: conf.Redis.Password,
 	})
 	defer client.Close()

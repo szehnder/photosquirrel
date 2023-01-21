@@ -1,12 +1,16 @@
 from golang:1.19 as builder
 
 WORKDIR /src
-COPY pkg conf cmd go.* .
+COPY pkg ./pkg/
+COPY conf ./conf/
+COPY cmd ./cmd/
+COPY go.* .
 
 RUN go mod tidy
-#RUN go build -o dist/imagehoarder cmd/main.go
+RUN go build -o /dist/imagehoarder cmd/main.go
 
-#FROM scratch
-#COPY dist/imagehoarder --from=builder
+FROM debian:buster-slim
+COPY --from=builder /dist/imagehoarder /dist/imagehoarder
+COPY --from=builder /src/conf /conf
+ENTRYPOINT ["/dist/imagehoarder", "compare-server"]
 
-#ENTRYPOINT ['dist/imaagehoader']

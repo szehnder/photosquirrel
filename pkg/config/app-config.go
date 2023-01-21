@@ -27,7 +27,12 @@ type AppConfig struct {
 	Redis struct {
 		Password string
 		Host     string
+		Port     string
 	}
+}
+
+func (c AppConfig) RedisAddr() string {
+	return fmt.Sprintf("%v:%v", c.Redis.Host, c.Redis.Port)
 }
 
 const NumberOfWorkers = 4
@@ -43,11 +48,10 @@ func LoadConfig() (AppConfig, error) {
 	viper.SetConfigType("yaml")
 	viper.AddConfigPath("conf") // call multiple times to add many search paths
 	viper.AddConfigPath(".")    // optionally look for config in the working directory
-	viper.SetDefault("PSQL.Host", "localhost")
 	viper.SetDefault("PSQL.Port", "5432")
 	viper.SetDefault("PSQL.Options", "sslmode=disable")
 	viper.SetDefault("PSQL.Database", "imagehoarder")
-	viper.SetDefault("REDIS_HOST", RedisAddress)
+	//viper.SetDefault("REDIS_HOST", RedisAddress)
 	err := viper.ReadInConfig() // Find and read the config file
 	if err != nil {             // Handle errors reading the config file
 		if err = viper.WriteConfigAs("conf/app.yaml"); err != nil {
@@ -59,8 +63,10 @@ func LoadConfig() (AppConfig, error) {
 	viper.RegisterAlias("PSQL.Password", "PSQL_PASSWORD")
 	viper.RegisterAlias("PSQL.User", "PSQL_USER")
 	viper.RegisterAlias("PSQL.Database", "PSQL_DATABASE")
+	viper.RegisterAlias("PSQL.Host", "PSQL_HOST")
 	viper.RegisterAlias("Redis.Password", "REDIS_PASSWORD")
 	viper.RegisterAlias("Redis.Host", "REDIS_HOST")
+	viper.RegisterAlias("Redis.Port", "REDIS_PORT")
 	viper.RegisterAlias("TargetPath", "TARGET_PATH")
 	viper.RegisterAlias("DistanceThreshold", "DISTANCE_THRESHOLD")
 	viper.AutomaticEnv()

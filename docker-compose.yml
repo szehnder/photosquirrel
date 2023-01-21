@@ -25,6 +25,22 @@ services:
       REDIS_PASSWORD: ${SZ_REDIS_PASSWORD}
     ports:
       - 8080:8080
+  worker:
+    depends_on:
+      - redis
+      - db
+   # image: szehnder/worker:latest
+    build:
+      dockerfile: Dockerfile.server
+    environment:
+      SZ_PSQL_USER: ${SZ_PSQL_USER}
+      SZ_PSQL_PASSWORD: ${SZ_PSQL_PASSWORD}
+      SZ_PSQL_DATABASE: ${SZ_PSQL_DATABASE}
+      SZ_PSQL_HOST: 'db'
+      SZ_REDIS_HOST: 'redis'
+      SZ_REDIS_PORT: '6379'
+      SZ_REDIS_PASSWORD: ${SZ_REDIS_PASSWORD}
+
 #volumes:
 #  cache:
 #    driver: local
