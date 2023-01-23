@@ -7,15 +7,23 @@ services:
       - 5432:5432
     environment:
       POSTGRES_USER: ${SZ_PSQL_USER}
+      PGUSER: ${SZ_PSQL_USER}
       POSTGRES_PASSWORD: ${SZ_PSQL_PASSWORD}
     volumes:
       - ./db.sql:/docker-entrypoint-initdb.d/db.sql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
   redis:
     image: redis:6.2-alpine
     restart: always
     ports:
       - 6379:6379
     command: redis-server --save 20 1 --loglevel warning --requirepass ${SZ_REDIS_PASSWORD}
+    healthcheck:
+      test: [ "CMD", "redis-cli", "--raw", "incr", "ping" ]
   asyncmon:
     image: hibiken/asynqmon
     depends_on:
@@ -27,8 +35,10 @@ services:
       - 8080:8080
   worker:
     depends_on:
-      - redis
-      - db
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
    # image: szehnder/worker:latest
     build:
       dockerfile: Dockerfile.server

@@ -108,7 +108,10 @@ func SetupDB(c AppConfig) (*gorm.DB, error) {
 	}
 
 	// Migrate the schema - note you can add Debug() in here before automigration to see more
-	if err = db.AutoMigrate(&models.ScanPass{}, &models.ImageFile{}); err != nil {
+	if err = db.AutoMigrate(
+		&models.ScanPass{},
+		&models.ImageFile{},
+		&models.PotentialMatch{}); err != nil {
 		return nil, err
 	}
 
