@@ -63,7 +63,11 @@ func (proc *ImageComparator) ProcessTask(ctx context.Context, t *asynq.Task) err
 	}
 	log.Printf("Finding Similar images to: src=%d", p.ImageFileId)
 	var result []DistanceResult
-	query := proc.DB.Debug().Raw("SELECT * FROM hash_distance WHERE target=? and abs_distance<?",
+	query := proc.DB.Debug().Raw("SELECT hash_distance.*,"+
+		" Case When hash_distance.target <= hash_distance.comparison Then hash_distance.target Else hash_distance.comparison End as first,"+
+		" Case When hash_distance.target <= hash_distance.comparison Then hash_distance.comparison Else hash_distance.target End as second"+
+		" FROM hash_distance"+
+		" WHERE target=? and abs_distance<?",
 		p.ImageFileId, proc.Conf.DistanceThreshold).Scan(&result)
 	if query.Error != nil {
 		return query.Error
@@ -78,8 +82,8 @@ func (proc *ImageComparator) ProcessTask(ctx context.Context, t *asynq.Task) err
 				return err
 			}
 			match := models.PotentialMatch{
-				Target:       int64(r.Target),
-				Match:        int64(r.Comparison),
+				Target:       int64(r.First), // it will always insert the smaller id as target to remove duplicates
+				Match:        int64(r.Second),
 				MatchDetails: datatypes.JSON(details),
 				Confidence:   proc.ConfidenceFromDistance(r.AbsDistance),
 			}
@@ -108,4 +112,6 @@ type DistanceResult struct {
 	Comparison  int
 	Distance    int
 	AbsDistance int
+	First       int // this is the sorted first of the two
+	Second      int // this is the sorted pair of the target and comparison
 }
