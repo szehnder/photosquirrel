@@ -1,4 +1,4 @@
-module github.com/szehnder/ImageHoarder
+module github.com/szehnder/imagehoarder
 
 go 1.19
 
