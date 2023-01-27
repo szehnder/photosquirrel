@@ -1,8 +1,8 @@
 package cli
 
 import (
-	"ImageHoarder/pkg/compare"
 	"github.com/spf13/cobra"
+	"github.com/szehnder/imagehoarder/pkg/compare"
 )
 
 var compareServer = &cobra.Command{

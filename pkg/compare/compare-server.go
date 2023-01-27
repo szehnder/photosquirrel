@@ -1,9 +1,9 @@
 package compare
 
 import (
-	"ImageHoarder/pkg/config"
-	"ImageHoarder/pkg/tasks"
 	"github.com/hibiken/asynq"
+	"github.com/szehnder/imagehoarder/pkg/config"
+	"github.com/szehnder/imagehoarder/pkg/tasks"
 )
 
 func StartServer() error {

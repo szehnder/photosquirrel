@@ -1,9 +1,9 @@
 package cli
 
 import (
-	"ImageHoarder/pkg/finder"
 	"fmt"
 	"github.com/spf13/cobra"
+	"github.com/szehnder/imagehoarder/pkg/finder"
 )
 
 var finderCmd = &cobra.Command{

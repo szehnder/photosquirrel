@@ -1,11 +1,11 @@
 package tasks
 
 import (
-	"ImageHoarder/pkg/config"
-	"ImageHoarder/pkg/models"
 	"encoding/json"
 	"fmt"
 	"github.com/hibiken/asynq"
+	"github.com/szehnder/imagehoarder/pkg/config"
+	"github.com/szehnder/imagehoarder/pkg/models"
 	"golang.org/x/net/context"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"

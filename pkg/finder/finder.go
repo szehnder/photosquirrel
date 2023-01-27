@@ -1,9 +1,9 @@
 package finder
 
 import (
-	"ImageHoarder/pkg/config"
-	"ImageHoarder/pkg/models"
 	"fmt"
+	"github.com/szehnder/imagehoarder/pkg/config"
+	"github.com/szehnder/imagehoarder/pkg/models"
 	"gorm.io/gorm"
 	"image"
 	_ "image/gif"

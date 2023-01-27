@@ -1,11 +1,11 @@
 package compare
 
 import (
-	"ImageHoarder/pkg/config"
-	"ImageHoarder/pkg/models"
-	"ImageHoarder/pkg/tasks"
 	"fmt"
 	"github.com/hibiken/asynq"
+	"github.com/szehnder/imagehoarder/pkg/config"
+	"github.com/szehnder/imagehoarder/pkg/models"
+	"github.com/szehnder/imagehoarder/pkg/tasks"
 	"log"
 	"strconv"
 )

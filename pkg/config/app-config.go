@@ -1,10 +1,10 @@
 package config
 
 import (
-	"ImageHoarder/pkg/models"
 	_ "embed"
 	"fmt"
 	"github.com/spf13/viper"
+	"github.com/szehnder/imagehoarder/pkg/models"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"

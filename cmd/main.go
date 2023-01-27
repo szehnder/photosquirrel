@@ -1,6 +1,6 @@
 package main
 
-import "ImageHoarder/cmd/cli"
+import "github.com/szehnder/imagehoarder/cmd/cli"
 
 func main() {
 	cli.Execute()
