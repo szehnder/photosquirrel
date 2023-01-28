@@ -35,12 +35,15 @@ func (c AppConfig) RedisAddr() string {
 	return fmt.Sprintf("%v:%v", c.Redis.Host, c.Redis.Port)
 }
 
-const NumberOfWorkers = 4
-const PER_PAGE = 100
-const RedisAddress = "127.0.0.1:6379"
+//const NumberOfWorkers = 4
+//const PER_PAGE = 100
+//const RedisAddress = "127.0.0.1:6379"
 
 //go:embed sql/create_hash_distance_view.sql
 var HashDistanceViewQuery string
+
+//go:embed sql/create_potential_match_details_view.sql
+var PotentialMatchDetailsViewQuery string
 
 func LoadConfig() (AppConfig, error) {
 	viper.SetEnvPrefix("SZ")
@@ -58,8 +61,6 @@ func LoadConfig() (AppConfig, error) {
 			return AppConfig{}, err
 		}
 	}
-	viper.BindEnv("PSQL_PASSWORD")
-	viper.BindEnv("PSQL_USER")
 	viper.RegisterAlias("PSQL.Password", "PSQL_PASSWORD")
 	viper.RegisterAlias("PSQL.User", "PSQL_USER")
 	viper.RegisterAlias("PSQL.Database", "PSQL_DATABASE")
@@ -116,6 +117,9 @@ func SetupDB(c AppConfig) (*gorm.DB, error) {
 	}
 
 	if err = db.Exec(HashDistanceViewQuery).Error; err != nil {
+		return nil, err
+	}
+	if err = db.Exec(PotentialMatchDetailsViewQuery).Error; err != nil {
 		return nil, err
 	}
 
