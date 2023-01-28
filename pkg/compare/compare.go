@@ -35,7 +35,7 @@ func getScanPassId(conf config.AppConfig, args ...string) (uint, error) {
 		if query.Error != nil {
 			return 0, query.Error
 		}
-		return uint(imageResult.ID), nil
+		return uint(imageResult.ScanPassID), nil
 	} else {
 		mId, err := strconv.Atoi(args[0])
 		if err != nil {

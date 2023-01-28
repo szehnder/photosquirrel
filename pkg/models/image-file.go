@@ -1,6 +1,7 @@
 package models
 
 import (
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 	"time"
 )
@@ -17,4 +18,6 @@ type ImageFile struct {
 	Extension   string
 	ScanPassID  uint
 	DecodeError *string
+	ExifError   *string
+	ExifData    datatypes.JSON
 }

@@ -1,0 +1,29 @@
+{
+  "BitsPerSample": [
+    8,
+    8,
+    8,
+    8
+  ],
+  "Compression": [
+    5
+  ],
+  "ImageLength": [
+    38
+  ],
+  "ImageWidth": [
+    174
+  ],
+  "Orientation": [
+    1
+  ],
+  "PhotometricInterpretation": [
+    2
+  ],
+  "PlanarConfiguration": [
+    1
+  ],
+  "SamplesPerPixel": [
+    4
+  ]
+}

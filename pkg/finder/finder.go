@@ -2,6 +2,8 @@ package finder
 
 import (
 	"fmt"
+	"github.com/rwcarlsen/goexif/exif"
+	"github.com/rwcarlsen/goexif/tiff"
 	"github.com/szehnder/imagehoarder/pkg/config"
 	"github.com/szehnder/imagehoarder/pkg/models"
 	"gorm.io/gorm"
@@ -100,6 +102,13 @@ func Run(folder string) error {
 				imgFile.Hash = int64(hash.GetHash())
 				imgFile.HashKind = int(hash.GetKind())
 			}
+			exif, err := extractEXIFData(imgFile.FilePath)
+			if err != nil {
+				msg := err.Error()
+				imgFile.ExifError = &msg
+			} else {
+				imgFile.ExifData = exif
+			}
 			hashToPersist <- imgFile
 			wg.Done()
 		}(img, &wg)
@@ -133,6 +142,27 @@ func saveHashToDB(db *gorm.DB, imgChan <-chan models.ImageFile, doneChan chan<- 
 		rowsSaved += len(batch)
 	}
 	doneChan <- rowsSaved
+}
+
+func extractEXIFData(path string) ([]byte, error) {
+	imageFile, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	x, err := exif.Decode(imageFile)
+	if err != nil {
+		return nil, err
+	}
+	return x.MarshalJSON()
+}
+
+type MyWalker struct {
+	ExifData map[string]interface{}
+}
+
+func (w *MyWalker) Walk(name exif.FieldName, tag *tiff.Tag) error {
+	w.ExifData[string(name)] = tag.String()
+	return nil
 }
 
 func hashImage(path string) (*goimagehash.ImageHash, error) {

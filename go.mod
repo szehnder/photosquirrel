@@ -5,6 +5,7 @@ go 1.19
 require (
 	github.com/corona10/goimagehash v1.1.0
 	github.com/hibiken/asynq v0.24.0
+	github.com/rwcarlsen/goexif v0.0.0-20190401172101-9e8deecbddbd
 	github.com/spf13/cobra v1.6.1
 	github.com/spf13/viper v1.14.0
 	golang.org/x/image v0.3.0
