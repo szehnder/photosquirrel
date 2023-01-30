@@ -49,7 +49,11 @@ func Run(folder string) error {
 		imgCounter  int64
 	)
 	err = filepath.Walk(folder, func(path string, fi fs.FileInfo, err error) error {
-		if isImageFile(fi) {
+		absPath, err := filepath.Abs(path)
+		if err != nil {
+			return err
+		}
+		if fi != nil && isImageFile(fi) {
 			//fmt.Printf("Image: %s\n", path)
 			//fmt.Println("- size: ", fi.Size())
 			//fmt.Println("- name: ", fi.Name())
@@ -58,7 +62,7 @@ func Run(folder string) error {
 			imgFile := models.ImageFile{
 				FileName:   fi.Name(),
 				FileSize:   fi.Size(),
-				FilePath:   path,
+				FilePath:   absPath,
 				Extension:  filepath.Ext(path),
 				ModifiedAt: fi.ModTime(),
 				ScanPassID: scan.ID,
@@ -102,12 +106,12 @@ func Run(folder string) error {
 				imgFile.Hash = int64(hash.GetHash())
 				imgFile.HashKind = int(hash.GetKind())
 			}
-			exif, err := extractEXIFData(imgFile.FilePath)
+			exifData, err := extractEXIFData(imgFile.FilePath)
 			if err != nil {
 				msg := err.Error()
 				imgFile.ExifError = &msg
 			} else {
-				imgFile.ExifData = exif
+				imgFile.ExifData = exifData
 			}
 			hashToPersist <- imgFile
 			wg.Done()
@@ -175,7 +179,9 @@ func hashImage(path string) (*goimagehash.ImageHash, error) {
 
 func loadImage(path string) (image.Image, error) {
 	imgFile, err := os.Open(path)
-	defer imgFile.Close()
+	defer func() {
+		_ = imgFile.Close()
+	}()
 	if err != nil {
 		log.Println("Cannot read file:", path, err)
 		return nil, err
