@@ -6,9 +6,21 @@ import (
 	"time"
 )
 
+type (
+	ImageFileDAO interface {
+		//All() ([]ImageFile, error)
+		Find(id uint) ImageFileDAOResponse
+		//Delete(id uint) error
+	}
+	ImageFileDAOResponse struct {
+		Error     error
+		ImageFile ImageFile
+	}
+)
+
 type ImageFile struct {
 	gorm.Model
-	FileName    string
+	FileName    string `json:"filename"`
 	FilePath    string
 	Thumbnail   []byte
 	FileSize    int64

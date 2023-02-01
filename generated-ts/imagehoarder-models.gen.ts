@@ -1,0 +1,227 @@
+/* Do not change, this code is generated from Golang structs */
+
+
+export class DeletedAt {
+    Time: Time;
+    Valid: boolean;
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.Time = this.convertValues(source["Time"], Time);
+        this.Valid = source["Valid"];
+    }
+
+	convertValues(a: any, classs: any, asMap: boolean = false): any {
+	    if (!a) {
+	        return a;
+	    }
+	    if (a.slice) {
+	        return (a as any[]).map(elem => this.convertValues(elem, classs));
+	    } else if ("object" === typeof a) {
+	        if (asMap) {
+	            for (const key of Object.keys(a)) {
+	                a[key] = new classs(a[key]);
+	            }
+	            return a;
+	        }
+	        return new classs(a);
+	    }
+	    return a;
+	}
+}
+export class Time {
+
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+
+    }
+}
+export class ImageFile {
+    ID: number;
+    CreatedAt: Time;
+    UpdatedAt: Time;
+    DeletedAt: DeletedAt;
+    filename: string;
+    FilePath: string;
+    Thumbnail: number[];
+    FileSize: number;
+    Hash: number;
+    HashKind: number;
+    ModifiedAt: Time;
+    Extension: string;
+    ScanPassID: number;
+    DecodeError: string;
+    ExifError: string;
+    ExifData: number[];
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.ID = source["ID"];
+        this.CreatedAt = this.convertValues(source["CreatedAt"], Time);
+        this.UpdatedAt = this.convertValues(source["UpdatedAt"], Time);
+        this.DeletedAt = this.convertValues(source["DeletedAt"], DeletedAt);
+        this.filename = source["filename"];
+        this.FilePath = source["FilePath"];
+        this.Thumbnail = source["Thumbnail"];
+        this.FileSize = source["FileSize"];
+        this.Hash = source["Hash"];
+        this.HashKind = source["HashKind"];
+        this.ModifiedAt = this.convertValues(source["ModifiedAt"], Time);
+        this.Extension = source["Extension"];
+        this.ScanPassID = source["ScanPassID"];
+        this.DecodeError = source["DecodeError"];
+        this.ExifError = source["ExifError"];
+        this.ExifData = source["ExifData"];
+    }
+
+	convertValues(a: any, classs: any, asMap: boolean = false): any {
+	    if (!a) {
+	        return a;
+	    }
+	    if (a.slice) {
+	        return (a as any[]).map(elem => this.convertValues(elem, classs));
+	    } else if ("object" === typeof a) {
+	        if (asMap) {
+	            for (const key of Object.keys(a)) {
+	                a[key] = new classs(a[key]);
+	            }
+	            return a;
+	        }
+	        return new classs(a);
+	    }
+	    return a;
+	}
+}
+export class PotentialMatch {
+    ID: number;
+    CreatedAt: Time;
+    UpdatedAt: Time;
+    DeletedAt: DeletedAt;
+    Target: number;
+    Match: number;
+    Confidence: number;
+    MatchDetails: number[];
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.ID = source["ID"];
+        this.CreatedAt = this.convertValues(source["CreatedAt"], Time);
+        this.UpdatedAt = this.convertValues(source["UpdatedAt"], Time);
+        this.DeletedAt = this.convertValues(source["DeletedAt"], DeletedAt);
+        this.Target = source["Target"];
+        this.Match = source["Match"];
+        this.Confidence = source["Confidence"];
+        this.MatchDetails = source["MatchDetails"];
+    }
+
+	convertValues(a: any, classs: any, asMap: boolean = false): any {
+	    if (!a) {
+	        return a;
+	    }
+	    if (a.slice) {
+	        return (a as any[]).map(elem => this.convertValues(elem, classs));
+	    } else if ("object" === typeof a) {
+	        if (asMap) {
+	            for (const key of Object.keys(a)) {
+	                a[key] = new classs(a[key]);
+	            }
+	            return a;
+	        }
+	        return new classs(a);
+	    }
+	    return a;
+	}
+}
+export class ScanPass {
+    ID: number;
+    CreatedAt: Time;
+    UpdatedAt: Time;
+    DeletedAt: DeletedAt;
+    Target: string;
+    FilesFound: number;
+    ImagesFound: number;
+    StartTime: Time;
+    FinishedTime: Time;
+    ErrorMsg: string;
+    ImageFiles: ImageFile[];
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.ID = source["ID"];
+        this.CreatedAt = this.convertValues(source["CreatedAt"], Time);
+        this.UpdatedAt = this.convertValues(source["UpdatedAt"], Time);
+        this.DeletedAt = this.convertValues(source["DeletedAt"], DeletedAt);
+        this.Target = source["Target"];
+        this.FilesFound = source["FilesFound"];
+        this.ImagesFound = source["ImagesFound"];
+        this.StartTime = this.convertValues(source["StartTime"], Time);
+        this.FinishedTime = this.convertValues(source["FinishedTime"], Time);
+        this.ErrorMsg = source["ErrorMsg"];
+        this.ImageFiles = this.convertValues(source["ImageFiles"], ImageFile);
+    }
+
+	convertValues(a: any, classs: any, asMap: boolean = false): any {
+	    if (!a) {
+	        return a;
+	    }
+	    if (a.slice) {
+	        return (a as any[]).map(elem => this.convertValues(elem, classs));
+	    } else if ("object" === typeof a) {
+	        if (asMap) {
+	            for (const key of Object.keys(a)) {
+	                a[key] = new classs(a[key]);
+	            }
+	            return a;
+	        }
+	        return new classs(a);
+	    }
+	    return a;
+	}
+}
+export class PotentialMatchDetails {
+    TargetID: number;
+    MatchID: number;
+    TargetFilename: string;
+    MatchFilename: string;
+    TargetFilepath: string;
+    MatchFilepath: string;
+    TargetFilesize: number;
+    MatchFilesize: number;
+    TargetExtension: string;
+    MatchExtension: string;
+    TargetScanPassId: number;
+    MatchScanPassId: number;
+    TargetExifData: number[];
+    MatchExifData: number[];
+    TargetHash: string;
+    MatchHash: string;
+    TargetHashkind: string;
+    MatchHashkind: string;
+    TargetBase64: string;
+    MatchBase64: string;
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.TargetID = source["TargetID"];
+        this.MatchID = source["MatchID"];
+        this.TargetFilename = source["TargetFilename"];
+        this.MatchFilename = source["MatchFilename"];
+        this.TargetFilepath = source["TargetFilepath"];
+        this.MatchFilepath = source["MatchFilepath"];
+        this.TargetFilesize = source["TargetFilesize"];
+        this.MatchFilesize = source["MatchFilesize"];
+        this.TargetExtension = source["TargetExtension"];
+        this.MatchExtension = source["MatchExtension"];
+        this.TargetScanPassId = source["TargetScanPassId"];
+        this.MatchScanPassId = source["MatchScanPassId"];
+        this.TargetExifData = source["TargetExifData"];
+        this.MatchExifData = source["MatchExifData"];
+        this.TargetHash = source["TargetHash"];
+        this.MatchHash = source["MatchHash"];
+        this.TargetHashkind = source["TargetHashkind"];
+        this.MatchHashkind = source["MatchHashkind"];
+        this.TargetBase64 = source["TargetBase64"];
+        this.MatchBase64 = source["MatchBase64"];
+    }
+}

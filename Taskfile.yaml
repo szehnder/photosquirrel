@@ -19,3 +19,9 @@ tasks:
     cmds:
       - echo 'Starting the comparison server'
       - go run cmd/main.go compare-server
+  gen-ts:
+    cmds:
+      - echo 'Generating the TypeScript definitions for models'
+      - go run ./cmd/main.go gen-ts
+      - rm imagehoarder-models.gen.ts-*.backup
+      - echo 'Done generating TypeScript definitions'

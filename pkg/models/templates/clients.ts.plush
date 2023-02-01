@@ -1,0 +1,34 @@
+<%= for (object) in def.Objects { %>
+<%= format_comment_text(object.Comment) %>export class <%= object.Name %> {
+	constructor(data?: any) {
+		if (data) {
+		<%= for (field) in object.Fields { %>
+			<%= if (field.Type.IsObject) { %>
+				<%= if (field.Type.Multiple) { %>
+					if (data.<%= field.NameLowerCamel %>) {
+						this.<%= field.NameLowerCamel %> = []
+						for (let i = 0; i < data.<%= field.NameLowerCamel %>.length; i++) {
+							this.<%= field.NameLowerCamel %>.push(new <%= field.Type.TSType %>(data.<%= field.NameLowerCamel %>[i]));
+						}
+					}
+				<% } else { %>
+					this.<%= field.NameLowerCamel %> = new <%= field.Type.TSType %>(data.<%= field.NameLowerCamel %>);
+				<% } %>
+			<% } else { %>
+			this.<%= field.NameLowerCamel %> = data.<%= field.NameLowerCamel %>;
+			<% } %>
+		<% } %>
+		}
+	}
+<%= for (field) in object.Fields { %>
+	<%= format_comment_text(field.Comment) %>	<%= field.NameLowerCamel %><%= if (field.Type.IsObject || field.Type.Multiple) { %>?<% } %>: <%= if (field.Type.IsObject) { %><%= field.Type.TSType %><%= if (field.Type.Multiple) { %>[]<% } %><% } else { %><%= field.Type.JSType %><%= if (field.Type.Multiple) { %>[]<% } %><%= if (!field.Type.Multiple) { %> = <%= field.Type.JSType %>Default<% } %><% } %>;
+<% } %>
+}
+<% } %>
+
+// these defaults make the template easier to write.
+const stringDefault = ''
+const numberDefault = 0
+const booleanDefault = false
+const anyDefault = null
+const JSONDefault = null
