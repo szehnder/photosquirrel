@@ -1,6 +1,9 @@
 package models
 
-import "gorm.io/datatypes"
+import (
+	"gorm.io/datatypes"
+	"gorm.io/gorm"
+)
 
 // Corresponds to the potential_match_details view
 type PotentialMatchDetails struct {
@@ -24,4 +27,18 @@ type PotentialMatchDetails struct {
 	MatchHashkind    string
 	TargetBase64     string `gorm:"-"` // not stored in the database
 	MatchBase64      string `gorm:"-"` // not stored in the database
+}
+
+type PotentialMatchDetailsDAO struct {
+	DB *gorm.DB
+}
+
+func NewPotentialMatchDetailsDAO(db *gorm.DB) *PotentialMatchDetailsDAO {
+	return &PotentialMatchDetailsDAO{DB: db}
+}
+
+func (pmd *PotentialMatchDetailsDAO) FindByScanPassId(scanPassID int64) ([]PotentialMatchDetails, error) {
+	var potentialMatchDetails []PotentialMatchDetails
+	err := pmd.DB.Raw("SELECT * FROM potential_match_details WHERE target_scan_pass_id = ? OR match_scan_pass_id = ?", scanPassID, scanPassID).Scan(&potentialMatchDetails).Error
+	return potentialMatchDetails, err
 }
