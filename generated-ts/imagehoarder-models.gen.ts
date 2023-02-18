@@ -54,6 +54,7 @@ export class ImageFile {
     DecodeError: string;
     ExifError: string;
     ExifData: number[];
+    UUID: number[];
 
     constructor(source: any = {}) {
         if ('string' === typeof source) source = JSON.parse(source);
@@ -73,6 +74,7 @@ export class ImageFile {
         this.DecodeError = source["DecodeError"];
         this.ExifError = source["ExifError"];
         this.ExifData = source["ExifData"];
+        this.UUID = source["UUID"];
     }
 
 	convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -102,6 +104,8 @@ export class PotentialMatch {
     Match: number;
     Confidence: number;
     MatchDetails: number[];
+    IgnoredAt: Time;
+    ArchivedAt: Time;
 
     constructor(source: any = {}) {
         if ('string' === typeof source) source = JSON.parse(source);
@@ -113,6 +117,8 @@ export class PotentialMatch {
         this.Match = source["Match"];
         this.Confidence = source["Confidence"];
         this.MatchDetails = source["MatchDetails"];
+        this.IgnoredAt = this.convertValues(source["IgnoredAt"], Time);
+        this.ArchivedAt = this.convertValues(source["ArchivedAt"], Time);
     }
 
 	convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -145,6 +151,7 @@ export class ScanPass {
     FinishedTime: Time;
     ErrorMsg: string;
     ImageFiles: ImageFile[];
+    ArchivedAt: Time;
 
     constructor(source: any = {}) {
         if ('string' === typeof source) source = JSON.parse(source);
@@ -159,6 +166,7 @@ export class ScanPass {
         this.FinishedTime = this.convertValues(source["FinishedTime"], Time);
         this.ErrorMsg = source["ErrorMsg"];
         this.ImageFiles = this.convertValues(source["ImageFiles"], ImageFile);
+        this.ArchivedAt = this.convertValues(source["ArchivedAt"], Time);
     }
 
 	convertValues(a: any, classs: any, asMap: boolean = false): any {

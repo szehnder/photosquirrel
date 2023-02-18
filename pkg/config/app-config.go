@@ -4,7 +4,6 @@ import (
 	_ "embed"
 	"fmt"
 	"github.com/spf13/viper"
-	"github.com/szehnder/imagehoarder/pkg/models"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -28,6 +27,9 @@ type AppConfig struct {
 		Password string
 		Host     string
 		Port     string
+	}
+	Goose struct {
+		DBString string
 	}
 }
 
@@ -70,6 +72,7 @@ func LoadConfig() (AppConfig, error) {
 	viper.RegisterAlias("Redis.Port", "REDIS_PORT")
 	viper.RegisterAlias("TargetPath", "TARGET_PATH")
 	viper.RegisterAlias("DistanceThreshold", "DISTANCE_THRESHOLD")
+	viper.RegisterAlias("Goose.DBString", "GOOSE_DBSTRING")
 	viper.AutomaticEnv()
 	//viper.Debug()
 	var config AppConfig
@@ -104,24 +107,24 @@ func SetupDB(c AppConfig) (*gorm.DB, error) {
 		return nil, err
 	}
 
-	if err = db.Exec("CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\";").Error; err != nil {
-		return nil, err
-	}
+	//if err = db.Exec("CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\";").Error; err != nil {
+	//	return nil, err
+	//}
 
 	// Migrate the schema - note you can add Debug() in here before automigration to see more
-	if err = db.AutoMigrate(
-		&models.ScanPass{},
-		&models.ImageFile{},
-		&models.PotentialMatch{}); err != nil {
-		return nil, err
-	}
+	//if err = db.AutoMigrate(
+	//	&models.ScanPass{},
+	//	&models.ImageFile{},
+	//	&models.PotentialMatch{}); err != nil {
+	//	return nil, err
+	//}
 
-	if err = db.Exec(HashDistanceViewQuery).Error; err != nil {
-		return nil, err
-	}
-	if err = db.Exec(PotentialMatchDetailsViewQuery).Error; err != nil {
-		return nil, err
-	}
+	//if err = db.Exec(HashDistanceViewQuery).Error; err != nil {
+	//	return nil, err
+	//}
+	//if err = db.Exec(PotentialMatchDetailsViewQuery).Error; err != nil {
+	//	return nil, err
+	//}
 
 	return db, nil
 }

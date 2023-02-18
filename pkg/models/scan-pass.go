@@ -27,16 +27,23 @@ func NewScanPassDAO(db *gorm.DB) ScanPassDAO {
 
 func (dao *ScanPassDAO) Find(id uint) (ScanPass, error) {
 	var scanPass ScanPass
-	err := dao.DB.Debug().Model(&scanPass).Where("id = ?", id).Limit(1).First(&scanPass).Error
+	err := dao.DB.Debug().Model(&scanPass).First(&scanPass, id).Error
 	return scanPass, err
 }
 
-func (dao *ScanPassDAO) FindAll() ([]ScanPass, error) {
+func (dao *ScanPassDAO) FindAll(includeArchive bool) ([]ScanPass, error) {
 	var scanPasses []ScanPass
-	err := dao.DB.Where("archived_at IS null").Find(&scanPasses).Error
+	query := dao.DB.Debug().Model(&scanPasses)
+	if !includeArchive {
+		query = query.Where("archived_at IS NULL")
+	}
+	err := query.Order("id desc").Find(&scanPasses).Error
 	return scanPasses, err
 }
 
-func (dao *ScanPassDAO) Archive(ID uint) error {
-	return dao.DB.Update("archived_at", gorm.Expr("NOW()")).Where("ID = ?", ID).Error
+func (dao *ScanPassDAO) Archive(id uint) error {
+	//pass := ScanPass{
+	//	Model: gorm.Model{ID: id},
+	//}
+	return dao.DB.Debug().Exec("UPDATE scan_passes SET archived_at = NOW() WHERE id = ?", id).Error
 }

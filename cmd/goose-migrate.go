@@ -1,0 +1,48 @@
+package main
+
+import (
+	"flag"
+	_ "github.com/lib/pq"
+	"github.com/pressly/goose/v3"
+	_ "github.com/szehnder/imagehoarder/migrations"
+	"github.com/szehnder/imagehoarder/pkg/config"
+	"log"
+	"os"
+)
+
+var (
+	flags = flag.NewFlagSet("goose", flag.ExitOnError)
+)
+
+func main() {
+	flags.Parse(os.Args[1:])
+	args := flags.Args()
+	//if len(args) < 3 {
+	//	flags.Usage()
+	//	return
+	//}
+
+	conf, err := config.LoadConfig()
+
+	command := args[1]
+
+	db, err := goose.OpenDBWithDriver("postgres", conf.Goose.DBString)
+	if err != nil {
+		log.Fatalf("goose: failed to open DB: %v\n", err)
+	}
+
+	defer func() {
+		if err := db.Close(); err != nil {
+			log.Fatalf("goose: failed to close DB: %v\n", err)
+		}
+	}()
+	arguments := []string{}
+	if len(args) > 2 {
+		arguments = append(arguments, args[2:]...)
+	}
+	dir := "migrations"
+
+	if err := goose.Run(command, db, dir, arguments...); err != nil {
+		log.Fatalf("goose %v: %v", command, err)
+	}
+}
