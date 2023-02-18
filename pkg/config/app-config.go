@@ -40,12 +40,12 @@ func (c AppConfig) RedisAddr() string {
 //const NumberOfWorkers = 4
 //const PER_PAGE = 100
 //const RedisAddress = "127.0.0.1:6379"
-
-//go:embed sql/create_hash_distance_view.sql
-var HashDistanceViewQuery string
-
-//go:embed sql/create_potential_match_details_view.sql
-var PotentialMatchDetailsViewQuery string
+//
+////go:embed sql/create_hash_distance_view.sql
+//var HashDistanceViewQuery string
+//
+////go:embed sql/create_potential_match_details_view.sql
+//var PotentialMatchDetailsViewQuery string
 
 func LoadConfig() (AppConfig, error) {
 	viper.SetEnvPrefix("SZ")
@@ -106,25 +106,6 @@ func SetupDB(c AppConfig) (*gorm.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-
-	//if err = db.Exec("CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\";").Error; err != nil {
-	//	return nil, err
-	//}
-
-	// Migrate the schema - note you can add Debug() in here before automigration to see more
-	//if err = db.AutoMigrate(
-	//	&models.ScanPass{},
-	//	&models.ImageFile{},
-	//	&models.PotentialMatch{}); err != nil {
-	//	return nil, err
-	//}
-
-	//if err = db.Exec(HashDistanceViewQuery).Error; err != nil {
-	//	return nil, err
-	//}
-	//if err = db.Exec(PotentialMatchDetailsViewQuery).Error; err != nil {
-	//	return nil, err
-	//}
 
 	return db, nil
 }
