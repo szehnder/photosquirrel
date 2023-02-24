@@ -16,6 +16,20 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+#  pgbouncer:
+#    image: docker.io/bitnami/pgbouncer:1
+#    ports:
+#      - 6432:6432
+#    environment:
+#      - POSTGRESQL_HOST=db
+#      - PGBOUNCER_AUTH_TYPE=trust
+#      - POSTGRES_USER=${SZ_PSQL_USER}
+#      - POSTGRES_PASSWORD=${SZ_PSQL_PASSWORD}
+#      - PGBOUNCER_SET_DATABASE_USER=1
+#      - PGBOUNCER_SET_DATABASE_PASSWORD=1
+#    depends_on:
+#      db:
+#        condition: service_healthy
   redis:
     image: redis:6.2-alpine
     restart: always

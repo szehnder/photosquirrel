@@ -15,6 +15,7 @@ import (
 type AppConfig struct {
 	TargetPath        string
 	DistanceThreshold int
+	ConcurrentWorkers int
 	PSQL              struct {
 		Host     string
 		User     string
@@ -53,9 +54,10 @@ func LoadConfig() (AppConfig, error) {
 	viper.SetConfigType("yaml")
 	viper.AddConfigPath("conf") // call multiple times to add many search paths
 	viper.AddConfigPath(".")    // optionally look for config in the working directory
-	viper.SetDefault("PSQL.Port", "5432")
+	viper.SetDefault("PSQL.Port", "6432")
 	viper.SetDefault("PSQL.Options", "sslmode=disable")
 	viper.SetDefault("PSQL.Database", "imagehoarder")
+	viper.SetDefault("concurrent_workers", 4)
 	//viper.SetDefault("REDIS_HOST", RedisAddress)
 	err := viper.ReadInConfig() // Find and read the config file
 	if err != nil {             // Handle errors reading the config file
@@ -82,6 +84,7 @@ func LoadConfig() (AppConfig, error) {
 	config.PSQL.Password = viper.GetString("psql_password")
 	config.PSQL.User = viper.GetString("psql_user")
 	config.DistanceThreshold = viper.GetInt("distance_threshold")
+	config.ConcurrentWorkers = viper.GetInt("concurrent_workers")
 	return config, nil
 }
 
@@ -93,10 +96,10 @@ func SetupDB(c AppConfig) (*gorm.DB, error) {
 	newLogger := logger.New(
 		log.New(os.Stdout, "\r\n", log.LstdFlags), // io writer
 		logger.Config{
-			SlowThreshold:             time.Second, // Slow SQL threshold
-			LogLevel:                  logger.Warn, // Log level
-			IgnoreRecordNotFoundError: true,        // Ignore ErrRecordNotFound error for logger
-			Colorful:                  true,        // Disable color
+			SlowThreshold:             time.Second,  // Slow SQL threshold
+			LogLevel:                  logger.Error, // Log level
+			IgnoreRecordNotFoundError: true,         // Ignore ErrRecordNotFound error for logger
+			Colorful:                  true,         // Disable color
 		},
 	)
 
@@ -106,6 +109,10 @@ func SetupDB(c AppConfig) (*gorm.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-
+	pdb, err := db.DB()
+	if err != nil {
+		return nil, err
+	}
+	pdb.SetMaxIdleConns(100)
 	return db, nil
 }

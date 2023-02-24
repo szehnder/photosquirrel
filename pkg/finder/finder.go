@@ -6,17 +6,18 @@ import (
 	"github.com/rwcarlsen/goexif/tiff"
 	"github.com/szehnder/imagehoarder/pkg/config"
 	"github.com/szehnder/imagehoarder/pkg/models"
+	"github.com/szehnder/imagehoarder/pkg/workerpool"
+	"github.com/vbauerster/mpb/v8"
+	"github.com/vbauerster/mpb/v8/decor"
 	"gorm.io/gorm"
 	"image"
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
 	"io/fs"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	_ "golang.org/x/image/tiff"
@@ -24,17 +25,23 @@ import (
 	"github.com/corona10/goimagehash"
 )
 
+type ProcessImageResult struct {
+	id  uint
+	err error
+}
+
 func Run(folder string) error {
 	conf, err := config.LoadConfig()
 	if err != nil {
 		return err
 	}
-	fmt.Println("conf: ", conf)
 	db, err := config.SetupDB(conf)
 	if err != nil {
 		return err
 	}
-	fmt.Println("db: ", db)
+	fmt.Println("Starting to scan folder: ", folder)
+
+	p := mpb.New()
 
 	scan := models.ScanPass{
 		StartTime: time.Now(),
@@ -44,108 +51,96 @@ func Run(folder string) error {
 	if query.Error != nil {
 		return err
 	}
-	var (
-		fileCounter int64
-		imgCounter  int64
-	)
-	err = filepath.Walk(folder, func(path string, fi fs.FileInfo, err error) error {
+
+	var images []models.ImageFile
+	images, fileCounter, err := findImageFiles(folder, scan.ID)
+	if err != nil {
+		scan.ErrorMsg = err.Error()
+	}
+	fmt.Println("Files found: ", fileCounter)
+	if len(images) == 0 {
+		fmt.Println("No images found.")
+		return nil
+	}
+	fmt.Println("Images found: ", len(images))
+	fmt.Println("Saving images to database...")
+	if err := db.CreateInBatches(&images, 100).Error; err != nil {
+		return err
+	}
+	fmt.Println("Done saving found images to db. Starting to hash images with concurrency of ", conf.ConcurrentWorkers)
+	scan.FilesFound = int64(fileCounter)
+	scan.ImagesFound = int64(len(images))
+	query = db.Save(&scan)
+	if query.Error != nil {
+		return query.Error
+	}
+	query = db.Where("scan_pass_id=?", scan.ID).Find(&images)
+	if query.Error != nil {
+		return err
+	}
+
+	waitC := make(chan bool)
+	taskCount := len(images)
+	resultC := make(chan ProcessImageResult, taskCount)
+
+	wp := workerpool.NewBasicWorkerPool(conf.ConcurrentWorkers, func(image models.ImageFile) {
+		ProcessImage(image, db, resultC)
+	})
+	wp.Run()
+
+	// This go routine listens for results from the worker pool
+	go func() {
+		enqueueBarName := "Enqueuing Images to Process"
+		pb2 := p.New(int64(taskCount), mpb.BarStyle().Lbound("╢").Filler("▌").Tip("▌").Padding("░").Rbound("╟"),
+			mpb.PrependDecorators(
+				// display our name with one space on the right
+				decor.Name(enqueueBarName, decor.WC{W: len(enqueueBarName) + 1, C: decor.DidentRight}),
+				// replace ETA decorator with "done" message, OnComplete event
+				decor.OnComplete(
+					decor.AverageETA(decor.ET_STYLE_GO, decor.WC{W: 4}), "done",
+				),
+			),
+			mpb.AppendDecorators(decor.Percentage()))
+		for _, img := range images {
+			wp.AddTask(img)
+			pb2.Increment()
+		}
+	}()
+
+	// This go routine listens for results from the worker pool
+	go ProcessImagesOrchestrator(p, taskCount, waitC, resultC)
+	isDone := <-waitC
+	fmt.Println("isDone: ", isDone)
+	fmt.Printf("Finished hashing %v images\n", taskCount)
+	return nil
+}
+
+func findImageFiles(folder string, scanPassID uint) ([]models.ImageFile, uint, error) {
+	fileCounter := 0
+	var images []models.ImageFile
+	err := filepath.Walk(folder, func(path string, fi fs.FileInfo, err error) error {
 		absPath, err := filepath.Abs(path)
 		if err != nil {
 			return err
 		}
 		if fi != nil && isImageFile(fi) {
-			//fmt.Printf("Image: %s\n", path)
-			//fmt.Println("- size: ", fi.Size())
-			//fmt.Println("- name: ", fi.Name())
-			//fmt.Println(" - modified:", fi.ModTime())
-			//fmt.Println(" - extension: ", filepath.Ext(path))
 			imgFile := models.ImageFile{
 				FileName:   fi.Name(),
 				FileSize:   fi.Size(),
 				FilePath:   absPath,
 				Extension:  filepath.Ext(path),
 				ModifiedAt: fi.ModTime(),
-				ScanPassID: scan.ID,
+				ScanPassID: scanPassID,
 			}
-			imgCounter++
-			if err := db.Model(&models.ImageFile{}).Create(&imgFile).Error; err != nil {
-				return err
-			}
+			images = append(images, imgFile)
 		}
 		fileCounter++
 		return nil
 	})
 	if err != nil {
-		scan.ErrorMsg = err.Error()
+		return nil, 0, err
 	}
-	scan.FilesFound = fileCounter + imgCounter
-	scan.ImagesFound = imgCounter
-	query = db.Save(&scan)
-	if query.Error != nil {
-		return query.Error
-	}
-	var images []models.ImageFile
-	query = db.Debug().Where("scan_pass_id=?", scan.ID).Find(&images)
-	if query.Error != nil {
-		return err
-	}
-	var wg sync.WaitGroup
-
-	hashToPersist := make(chan models.ImageFile)
-	doneSignal := make(chan int)
-
-	go saveHashToDB(db, hashToPersist, doneSignal)
-	for _, img := range images {
-		wg.Add(1)
-		go func(imgFile models.ImageFile, wg *sync.WaitGroup) {
-			hash, err := hashImage(imgFile.FilePath)
-			if err != nil {
-				msg := err.Error()
-				imgFile.DecodeError = &msg
-			} else {
-				imgFile.Hash = int64(hash.GetHash())
-				imgFile.HashKind = int(hash.GetKind())
-			}
-			exifData, err := extractEXIFData(imgFile.FilePath)
-			if err != nil {
-				msg := err.Error()
-				imgFile.ExifError = &msg
-			} else {
-				imgFile.ExifData = exifData
-			}
-			hashToPersist <- imgFile
-			wg.Done()
-		}(img, &wg)
-	}
-	wg.Wait()
-	close(hashToPersist) // this should allow the
-	hashesSaved := <-doneSignal
-	fmt.Printf("Saved %v hashes to DB", hashesSaved)
-	return nil
-}
-
-func saveHashToDB(db *gorm.DB, imgChan <-chan models.ImageFile, doneChan chan<- int) {
-	fmt.Println("DB Worker - started...")
-	rowsSaved := 0
-	var batch []models.ImageFile
-	const batchSize = 100
-	for elem := range imgChan {
-		batch = append(batch, elem)
-		if len(batch) == batchSize {
-			if err := db.Save(&batch).Error; err != nil {
-				fmt.Println("Trouble saving a batch of image hashes - ", err)
-			} else {
-				rowsSaved += len(batch)
-			}
-			batch = []models.ImageFile{} // empty the array
-		}
-	}
-	if err := db.Save(&batch).Error; err != nil {
-		fmt.Println("Trouble saving last batch of image hashes - ", err)
-	} else {
-		rowsSaved += len(batch)
-	}
-	doneChan <- rowsSaved
+	return images, uint(fileCounter), nil
 }
 
 func extractEXIFData(path string) ([]byte, error) {
@@ -183,13 +178,13 @@ func loadImage(path string) (image.Image, error) {
 		_ = imgFile.Close()
 	}()
 	if err != nil {
-		log.Println("Cannot read file:", path, err)
+		//log.Println("Cannot read file:", path, err)
 		return nil, err
 	}
 
 	img, _, err := image.Decode(imgFile)
 	if err != nil {
-		log.Println("Cannot decode file:", path, err)
+		//log.Println("Cannot decode file:", path, err)
 		return nil, err
 	}
 	return img, nil
@@ -205,4 +200,59 @@ func isImageFile(fi fs.FileInfo) bool {
 		}
 	}
 	return false
+}
+
+// This is the worker function that will be called by the worker pool
+func ProcessImage(img models.ImageFile, db *gorm.DB, resultC chan ProcessImageResult) {
+	hash, err := hashImage(img.FilePath)
+	if err != nil {
+		errMsg := err.Error()
+		img.HashError = &errMsg
+	} else {
+		img.Hash = int64(hash.GetHash())
+	}
+	exifData, err := extractEXIFData(img.FilePath)
+	img.ExifData = exifData
+	if err != nil {
+		errMsg := err.Error()
+		img.ExifError = &errMsg
+	}
+
+	if err := db.Save(&img).Error; err != nil {
+		resultC <- ProcessImageResult{img.ID, err}
+	} else {
+		resultC <- ProcessImageResult{img.ID, nil}
+	}
+}
+
+// This function listens for results from the worker pool
+func ProcessImagesOrchestrator(p *mpb.Progress, taskCount int, waitC chan bool, resultC chan ProcessImageResult) {
+	var errorCount int
+	// Listen for responses from the worker pool
+	//progressbar.Default(int64(taskCount), "Hashing images")
+	barName := "Processing Images"
+	pb := p.New(int64(taskCount), mpb.BarStyle().Lbound("╢").Filler("▌").Tip("▌").Padding("░").Rbound("╟"),
+		mpb.PrependDecorators(
+			// display our name with one space on the right
+			decor.Name(barName, decor.WC{W: len(barName) + 1, C: decor.DidentRight}),
+			// replace ETA decorator with "done" message, OnComplete event
+			decor.OnComplete(
+				decor.AverageETA(decor.ET_STYLE_GO, decor.WC{W: 4}), "done",
+			),
+		),
+		mpb.AppendDecorators(decor.Percentage()))
+	for i := 0; i < taskCount; i++ {
+		res := <-resultC
+		if res.err != nil {
+			errorCount++
+			//log.Printf("[Hash] Task %d has been finished with error", res.id)
+		} else {
+			//log.Printf("[Hash] Task %d has been finished with result %d:", res.id, res.err)
+		}
+		pb.Increment()
+
+		if i == taskCount-1 {
+			waitC <- true
+		}
+	}
 }

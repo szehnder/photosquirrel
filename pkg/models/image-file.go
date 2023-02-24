@@ -13,11 +13,12 @@ type ImageFile struct {
 	FilePath    string
 	Thumbnail   []byte
 	FileSize    int64
-	Hash        int64
+	Hash        int64 `gorm:"index"`
 	HashKind    int
+	HashError   *string
 	ModifiedAt  time.Time
 	Extension   string
-	ScanPassID  uint
+	ScanPassID  uint `gorm:"index"`
 	DecodeError *string
 	ExifError   *string
 	ExifData    datatypes.JSON
