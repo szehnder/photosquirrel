@@ -54,7 +54,7 @@ func DrawPDF(scanPassID uint) (gopdf.GoPdf, error) {
 		return pdf, err
 	}
 
-	const test1 = 160
+	const test1 = 10465
 
 	var matches []models.PotentialMatchDetails
 	if err := db.Model(&models.PotentialMatchDetails{}).Where("target_id = ?", test1).Scan(&matches).Error; err != nil {

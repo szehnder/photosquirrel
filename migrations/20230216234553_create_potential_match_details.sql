@@ -19,7 +19,8 @@ CREATE VIEW potential_match_details as (
                                               match.scan_pass_id as match_scan_pass_id,
                                               match.exif_data as match_exif_data,
                                               match.image_hash as match_hash,
-                                              match.hash_kind as match_hashkind
+                                              match.hash_kind as match_hashkind,
+                                              confidence
                                        from potential_matches pm
                                                 join image_files target on target.ID=pm.target
                                                 join image_files match on match.ID=pm.match

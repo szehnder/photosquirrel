@@ -10,7 +10,7 @@ import (
 	"golang.org/x/net/context"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
-	"log"
+	"gorm.io/gorm/clause"
 )
 
 // A list of task types.
@@ -66,9 +66,9 @@ func (proc *ImageComparator) ProcessTask(ctx context.Context, t *asynq.Task) err
 }
 
 func (proc *ImageComparator) ImageComparisonHandler(p ImageComparePayload) error {
-	log.Printf("Finding Similar images to: src=%d", p.ImageFileId)
+	//log.Printf("Finding Similar images to: src=%d", p.ImageFileId)
 	var result []DistanceResult
-	query := proc.DB.Debug().Raw("SELECT hash_distance.*,"+
+	query := proc.DB.Raw("SELECT hash_distance.*,"+
 		" Case When hash_distance.target <= hash_distance.comparison Then hash_distance.target Else hash_distance.comparison End as first,"+
 		" Case When hash_distance.target <= hash_distance.comparison Then hash_distance.comparison Else hash_distance.target End as second"+
 		" FROM hash_distance"+
@@ -78,9 +78,9 @@ func (proc *ImageComparator) ImageComparisonHandler(p ImageComparePayload) error
 		return query.Error
 	}
 	if len(result) == 0 {
-		fmt.Println("No new (likely) duplicates found")
+		//fmt.Println("No new (likely) duplicates found")
 	} else {
-		fmt.Println("Potential Duplicates found")
+		//fmt.Println("Potential Duplicates found")
 		for _, r := range result {
 			details, err := json.Marshal(r)
 			if err != nil {
@@ -92,7 +92,7 @@ func (proc *ImageComparator) ImageComparisonHandler(p ImageComparePayload) error
 				MatchDetails: datatypes.JSON(details),
 				Confidence:   proc.ConfidenceFromDistance(r.AbsDistance),
 			}
-			if proc.DB.Save(&match).Error != nil {
+			if proc.DB.Clauses(clause.OnConflict{DoNothing: true}).Save(&match).Error != nil {
 				return err
 			}
 		}

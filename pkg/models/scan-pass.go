@@ -12,6 +12,7 @@ type ScanPass struct {
 	ImagesFound  int64
 	StartTime    time.Time
 	FinishedTime time.Time
+	Duration     time.Duration
 	ErrorMsg     string
 	ImageFiles   []ImageFile
 	ArchivedAt   *time.Time

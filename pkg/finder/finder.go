@@ -13,6 +13,7 @@ import (
 	"github.com/vbauerster/mpb/v8"
 	"github.com/vbauerster/mpb/v8/decor"
 	"gorm.io/gorm"
+	"log"
 
 	"io/fs"
 	"os"
@@ -99,7 +100,7 @@ func Run(folder string) error {
 					decor.AverageETA(decor.ET_STYLE_GO, decor.WC{W: 4}), "done",
 				),
 			),
-			mpb.AppendDecorators(decor.Percentage()))
+			mpb.AppendDecorators(decor.Percentage()), mpb.BarFillerClearOnComplete())
 		for _, img := range images {
 			wp.AddTask(img)
 			pb2.Increment()
@@ -107,10 +108,18 @@ func Run(folder string) error {
 	}()
 
 	// This go routine listens for results from the worker pool
-	go ProcessImagesOrchestrator(p, taskCount, waitC, resultC)
-	isDone := <-waitC
-	fmt.Println("isDone: ", isDone)
-	fmt.Printf("Finished hashing %v images\n", taskCount)
+	go ProcessImagesOrchestrator(p, "Processing Images", taskCount, waitC, resultC)
+	<-waitC
+	//fmt.Printf("Finished hashing %v images\n", taskCount)
+	go FindPotentialMatches(images, resultC, p, conf, db)
+	go ProcessImagesOrchestrator(p, "Processing Dupes", taskCount, waitC, resultC)
+	<-waitC
+	scan.FinishedTime = time.Now()
+	scan.Duration = scan.FinishedTime.Sub(scan.StartTime)
+	if err := db.Save(&scan).Error; err != nil {
+		log.Fatalf("Error saving scan pass: %v", err)
+	}
+	fmt.Println("Done.")
 	return nil
 }
 
@@ -195,12 +204,12 @@ func ProcessImage(img models.ImageFile, conf config.AppConfig, db *gorm.DB, resu
 }
 
 // This function listens for results from the worker pool
-func ProcessImagesOrchestrator(p *mpb.Progress, taskCount int, waitC chan bool, resultC chan ProcessImageResult) {
+func ProcessImagesOrchestrator(p *mpb.Progress, title string, taskCount int, waitC chan bool, resultC chan ProcessImageResult) {
 	var errorCount int
 	// Listen for responses from the worker pool
 	//progressbar.Default(int64(taskCount), "Hashing images")
-	barName := "Processing Images"
-	pb := p.New(int64(taskCount), mpb.BarStyle().Lbound("╢").Filler("▌").Tip("▌").Padding("░").Rbound("╟"),
+	barName := title
+	pb := p.New(int64(taskCount-1), mpb.BarStyle().Lbound("╢").Filler("▌").Tip("▌").Padding("░").Rbound("╟"),
 		mpb.PrependDecorators(
 			// display our name with one space on the right
 			decor.Name(barName, decor.WC{W: len(barName) + 1, C: decor.DidentRight}),
@@ -209,7 +218,8 @@ func ProcessImagesOrchestrator(p *mpb.Progress, taskCount int, waitC chan bool, 
 				decor.AverageETA(decor.ET_STYLE_GO, decor.WC{W: 4}), "done",
 			),
 		),
-		mpb.AppendDecorators(decor.Percentage()))
+		mpb.AppendDecorators(decor.Percentage()), mpb.BarFillerClearOnComplete())
+
 	for i := 0; i < taskCount; i++ {
 		res := <-resultC
 		if res.err != nil {
@@ -218,30 +228,51 @@ func ProcessImagesOrchestrator(p *mpb.Progress, taskCount int, waitC chan bool, 
 		} else {
 			//log.Printf("[ImageHash] Task %d has been finished with result %d:", res.id, res.err)
 		}
-		pb.Increment()
 
 		if i == taskCount-1 {
+			pb.SetCurrent(int64(taskCount))
 			waitC <- true
 		}
+		pb.Increment()
 	}
 }
 
-func FindPotentialMatchesHandler(imgC <-chan models.ImageFile, resultC chan<- ProcessImageResult, conf config.AppConfig, db *gorm.DB) {
-	for img := range imgC {
-		// Begin block that was normally designed for Asynq processing
+func FindPotentialMatches(images []models.ImageFile, resultC chan<- ProcessImageResult, p *mpb.Progress, conf config.AppConfig, db *gorm.DB) {
+	taskCount := len(images)
+
+	wp := workerpool.NewBasicWorkerPool(conf.ConcurrentWorkers, func(img models.ImageFile) {
 		payload := tasks.ImageComparePayload{
 			ImageFileId: img.ID,
-			ImageHash:   img.ImageHash,
 			ScanPassId:  img.ScanPassID,
+			ImageHash:   img.ImageHash,
 			HashKind:    uint(img.HashKind),
 		}
 		proc := tasks.ImageComparator{
 			Conf: conf,
 			DB:   db,
 		}
-		if err := proc.ImageComparisonHandler(payload); err != nil {
-			resultC <- ProcessImageResult{img.ID, err}
+		err := proc.ImageComparisonHandler(payload)
+		resultC <- ProcessImageResult{img.ID, err}
+
+	})
+	wp.Run()
+
+	go func() {
+		enqueueBarName := "Enqueuing Duplicate Checks"
+		pb2 := p.New(int64(taskCount), mpb.BarStyle().Lbound("╢").Filler("▌").Tip("▌").Padding("░").Rbound("╟"),
+			mpb.PrependDecorators(
+				// display our name with one space on the right
+				decor.Name(enqueueBarName, decor.WC{W: len(enqueueBarName) + 1, C: decor.DidentRight}),
+				// replace ETA decorator with "done" message, OnComplete event
+				decor.OnComplete(
+					decor.AverageETA(decor.ET_STYLE_GO, decor.WC{W: 4}), "done",
+				),
+			),
+			mpb.AppendDecorators(decor.Percentage()), mpb.BarFillerClearOnComplete())
+		for _, img := range images {
+			wp.AddTask(img)
+			pb2.Increment()
 		}
-		// End block that was normally designed for Asynq processing
-	}
+	}()
+
 }
