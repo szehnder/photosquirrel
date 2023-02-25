@@ -4,20 +4,19 @@ import (
 	"fmt"
 	"github.com/rwcarlsen/goexif/exif"
 	"github.com/rwcarlsen/goexif/tiff"
+	"github.com/shopspring/decimal"
 	"github.com/szehnder/imagehoarder/pkg/config"
+	image_handler "github.com/szehnder/imagehoarder/pkg/image-handler"
 	"github.com/szehnder/imagehoarder/pkg/models"
+	"github.com/szehnder/imagehoarder/pkg/tasks"
 	"github.com/szehnder/imagehoarder/pkg/workerpool"
 	"github.com/vbauerster/mpb/v8"
 	"github.com/vbauerster/mpb/v8/decor"
 	"gorm.io/gorm"
-	"image"
-	_ "image/gif"
-	_ "image/jpeg"
-	_ "image/png"
+
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	_ "golang.org/x/image/tiff"
@@ -84,7 +83,7 @@ func Run(folder string) error {
 	resultC := make(chan ProcessImageResult, taskCount)
 
 	wp := workerpool.NewBasicWorkerPool(conf.ConcurrentWorkers, func(image models.ImageFile) {
-		ProcessImage(image, db, resultC)
+		ProcessImage(image, conf, db, resultC)
 	})
 	wp.Run()
 
@@ -123,7 +122,7 @@ func findImageFiles(folder string, scanPassID uint) ([]models.ImageFile, uint, e
 		if err != nil {
 			return err
 		}
-		if fi != nil && isImageFile(fi) {
+		if fi != nil && image_handler.IsImageFile(fi) {
 			imgFile := models.ImageFile{
 				FileName:   fi.Name(),
 				FileSize:   fi.Size(),
@@ -165,51 +164,21 @@ func (w *MyWalker) Walk(name exif.FieldName, tag *tiff.Tag) error {
 }
 
 func hashImage(path string) (*goimagehash.ImageHash, error) {
-	img, err := loadImage(path)
+	img, err := image_handler.LoadImage(path)
 	if err != nil {
 		return nil, err
 	}
 	return goimagehash.AverageHash(img)
 }
 
-func loadImage(path string) (image.Image, error) {
-	imgFile, err := os.Open(path)
-	defer func() {
-		_ = imgFile.Close()
-	}()
-	if err != nil {
-		//log.Println("Cannot read file:", path, err)
-		return nil, err
-	}
-
-	img, _, err := image.Decode(imgFile)
-	if err != nil {
-		//log.Println("Cannot decode file:", path, err)
-		return nil, err
-	}
-	return img, nil
-}
-
-func isImageFile(fi fs.FileInfo) bool {
-	types := []string{".png", ".jpg", ".jpeg", ".heic", ".tiff"}
-	if fi.Mode().IsRegular() {
-		for _, t := range types {
-			if strings.Contains(fi.Name(), t) == true {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 // This is the worker function that will be called by the worker pool
-func ProcessImage(img models.ImageFile, db *gorm.DB, resultC chan ProcessImageResult) {
+func ProcessImage(img models.ImageFile, conf config.AppConfig, db *gorm.DB, resultC chan ProcessImageResult) {
 	hash, err := hashImage(img.FilePath)
 	if err != nil {
 		errMsg := err.Error()
 		img.HashError = &errMsg
 	} else {
-		img.Hash = int64(hash.GetHash())
+		img.ImageHash = decimal.New(int64(hash.GetHash()), 0)
 	}
 	exifData, err := extractEXIFData(img.FilePath)
 	img.ExifData = exifData
@@ -220,9 +189,9 @@ func ProcessImage(img models.ImageFile, db *gorm.DB, resultC chan ProcessImageRe
 
 	if err := db.Save(&img).Error; err != nil {
 		resultC <- ProcessImageResult{img.ID, err}
-	} else {
-		resultC <- ProcessImageResult{img.ID, nil}
 	}
+
+	resultC <- ProcessImageResult{img.ID, nil}
 }
 
 // This function listens for results from the worker pool
@@ -245,14 +214,34 @@ func ProcessImagesOrchestrator(p *mpb.Progress, taskCount int, waitC chan bool, 
 		res := <-resultC
 		if res.err != nil {
 			errorCount++
-			//log.Printf("[Hash] Task %d has been finished with error", res.id)
+			//log.Printf("[ImageHash] Task %d has been finished with error", res.id)
 		} else {
-			//log.Printf("[Hash] Task %d has been finished with result %d:", res.id, res.err)
+			//log.Printf("[ImageHash] Task %d has been finished with result %d:", res.id, res.err)
 		}
 		pb.Increment()
 
 		if i == taskCount-1 {
 			waitC <- true
 		}
+	}
+}
+
+func FindPotentialMatchesHandler(imgC <-chan models.ImageFile, resultC chan<- ProcessImageResult, conf config.AppConfig, db *gorm.DB) {
+	for img := range imgC {
+		// Begin block that was normally designed for Asynq processing
+		payload := tasks.ImageComparePayload{
+			ImageFileId: img.ID,
+			ImageHash:   img.ImageHash,
+			ScanPassId:  img.ScanPassID,
+			HashKind:    uint(img.HashKind),
+		}
+		proc := tasks.ImageComparator{
+			Conf: conf,
+			DB:   db,
+		}
+		if err := proc.ImageComparisonHandler(payload); err != nil {
+			resultC <- ProcessImageResult{img.ID, err}
+		}
+		// End block that was normally designed for Asynq processing
 	}
 }

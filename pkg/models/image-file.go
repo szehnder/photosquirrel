@@ -2,6 +2,7 @@ package models
 
 import (
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 	"time"
@@ -13,7 +14,7 @@ type ImageFile struct {
 	FilePath    string
 	Thumbnail   []byte
 	FileSize    int64
-	Hash        int64 `gorm:"index"`
+	ImageHash   decimal.Decimal `gorm:"index;type:decimal(40,0)"`
 	HashKind    int
 	HashError   *string
 	ModifiedAt  time.Time

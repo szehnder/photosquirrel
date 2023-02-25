@@ -2,6 +2,7 @@ package migrations
 
 import (
 	"database/sql"
+	"fmt"
 	"github.com/pressly/goose/v3"
 	"github.com/szehnder/imagehoarder/pkg/config"
 	"github.com/szehnder/imagehoarder/pkg/models"
@@ -18,13 +19,21 @@ func init() {
 }
 
 func upGormMigrations(_ *sql.Tx) error {
-	return db.AutoMigrate(
-		&models.ScanPass{},
-		&models.ImageFile{},
-		&models.PotentialMatch{})
+	fmt.Println("Creating GORM tables")
+	if err := db.AutoMigrate(&models.ScanPass{}); err != nil {
+		return err
+	}
+	if err := db.AutoMigrate(&models.ImageFile{}); err != nil {
+		return err
+	}
+	if err := db.AutoMigrate(&models.PotentialMatch{}); err != nil {
+		return err
+	}
+	return nil
 }
 
 func downGormMigrations(_ *sql.Tx) error {
+	fmt.Println("Dropping GORM tables")
 	if err := db.Migrator().DropTable(&models.ScanPass{}); err != nil {
 		return err
 	}

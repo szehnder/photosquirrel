@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/hibiken/asynq"
+	"github.com/shopspring/decimal"
 	"github.com/szehnder/imagehoarder/pkg/config"
 	"github.com/szehnder/imagehoarder/pkg/models"
 	"golang.org/x/net/context"
@@ -19,9 +20,9 @@ const (
 
 type ImageComparePayload struct {
 	ImageFileId uint
-	ScanPassId  uint  // also passing this on the payload for convenience
-	Hash        int64 // also passing this on the payload for convenience
-	HashKind    uint  // also passing this on the payload for convenience
+	ScanPassId  uint            // also passing this on the payload for convenience
+	ImageHash   decimal.Decimal // also passing this on the payload for convenience
+	HashKind    uint            // also passing this on the payload for convenience
 }
 
 //----------------------------------------------
@@ -29,11 +30,11 @@ type ImageComparePayload struct {
 // A task consists of a type and a payload.
 //----------------------------------------------
 
-func NewImageComparisonTask(targetID uint, scanPassID uint, hash int64, hashKind uint) (*asynq.Task, error) {
+func NewImageComparisonTask(targetID uint, scanPassID uint, hash decimal.Decimal, hashKind uint) (*asynq.Task, error) {
 	payload, err := json.Marshal(ImageComparePayload{
 		ImageFileId: targetID,
 		ScanPassId:  scanPassID,
-		Hash:        hash,
+		ImageHash:   hash,
 		HashKind:    hashKind,
 	})
 	if err != nil {
@@ -61,13 +62,17 @@ func (proc *ImageComparator) ProcessTask(ctx context.Context, t *asynq.Task) err
 	if err := json.Unmarshal(t.Payload(), &p); err != nil {
 		return fmt.Errorf("json.Unmarshal failed: %v: %w", err, asynq.SkipRetry)
 	}
+	return proc.ImageComparisonHandler(p)
+}
+
+func (proc *ImageComparator) ImageComparisonHandler(p ImageComparePayload) error {
 	log.Printf("Finding Similar images to: src=%d", p.ImageFileId)
 	var result []DistanceResult
 	query := proc.DB.Debug().Raw("SELECT hash_distance.*,"+
 		" Case When hash_distance.target <= hash_distance.comparison Then hash_distance.target Else hash_distance.comparison End as first,"+
 		" Case When hash_distance.target <= hash_distance.comparison Then hash_distance.comparison Else hash_distance.target End as second"+
 		" FROM hash_distance"+
-		" WHERE target=? and abs_distance<?",
+		" WHERE target=? and abs_distance<=?",
 		p.ImageFileId, proc.Conf.DistanceThreshold).Scan(&result)
 	if query.Error != nil {
 		return query.Error
@@ -87,7 +92,7 @@ func (proc *ImageComparator) ProcessTask(ctx context.Context, t *asynq.Task) err
 				MatchDetails: datatypes.JSON(details),
 				Confidence:   proc.ConfidenceFromDistance(r.AbsDistance),
 			}
-			if proc.DB.Debug().Save(&match).Error != nil {
+			if proc.DB.Save(&match).Error != nil {
 				return err
 			}
 		}
@@ -95,11 +100,11 @@ func (proc *ImageComparator) ProcessTask(ctx context.Context, t *asynq.Task) err
 	return nil
 }
 
-func (proc *ImageComparator) ConfidenceFromDistance(distance int) uint {
+func (proc *ImageComparator) ConfidenceFromDistance(distance int64) uint {
 	switch {
 	case distance == 0:
 		return 100
-	case distance <= proc.Conf.DistanceThreshold/2:
+	case distance <= int64(proc.Conf.DistanceThreshold)/2:
 		return 75
 	default:
 		return 50
@@ -108,10 +113,10 @@ func (proc *ImageComparator) ConfidenceFromDistance(distance int) uint {
 
 type DistanceResult struct {
 	ScanPassId  int
-	Target      int
-	Comparison  int
-	Distance    int
-	AbsDistance int
-	First       int // this is the sorted first of the two
-	Second      int // this is the sorted pair of the target and comparison
+	Target      int64
+	Comparison  int64
+	Distance    int64
+	AbsDistance int64
+	First       int64 // this is the sorted first of the two
+	Second      int64 // this is the sorted pair of the target and comparison
 }

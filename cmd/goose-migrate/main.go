@@ -26,7 +26,11 @@ func main() {
 
 	conf, err := config.LoadConfig()
 
-	command := args[1]
+	command := args[0]
+	// some commands like 'reset' are all you need to say, others like migrate require additional arg like 'up' or 'down'
+	if command == "migrate" {
+		command = args[1]
+	}
 
 	db, err := goose.OpenDBWithDriver("postgres", conf.Goose.DBString)
 	if err != nil {

@@ -9,7 +9,7 @@ CREATE VIEW potential_match_details as (
                                               target.extension as target_extension,
                                               target.scan_pass_id as target_scan_pass_id,
                                               target.exif_data as target_exif_data,
-                                              target.hash as target_hash,
+                                              target.image_hash as target_hash,
                                               target.hash_kind as target_hashkind,
                                               match.id as match_id,
                                               match.file_name as match_filename,
@@ -18,7 +18,7 @@ CREATE VIEW potential_match_details as (
                                               match.extension as match_extension,
                                               match.scan_pass_id as match_scan_pass_id,
                                               match.exif_data as match_exif_data,
-                                              match.hash as match_hash,
+                                              match.image_hash as match_hash,
                                               match.hash_kind as match_hashkind
                                        from potential_matches pm
                                                 join image_files target on target.ID=pm.target

@@ -25,3 +25,19 @@ tasks:
       - go run ./cmd/main.go gen-ts
       - rm imagehoarder-models.gen.ts-*.backup
       - echo 'Done generating TypeScript definitions'
+  goosey:
+    cmds:
+      - echo 'Compiling custom goose command so we support go migrations as well as sql'
+      - go build -o ./bin/goosey ./cmd/main.go
+  db-up:
+    cmds:
+      - echo 'Running migrate up'
+      - go run ./cmd/goose-migrate/main.go migrate up
+  db-down:
+    cmds:
+      - echo 'Running migrate down'
+      - go run ./cmd/goose-migrate/main.go migrate down
+  db-reset:
+    cmds:
+      - echo 'Resetting the database'
+      - go run ./cmd/goose-migrate/main.go reset

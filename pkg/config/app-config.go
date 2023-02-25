@@ -58,6 +58,7 @@ func LoadConfig() (AppConfig, error) {
 	viper.SetDefault("PSQL.Options", "sslmode=disable")
 	viper.SetDefault("PSQL.Database", "imagehoarder")
 	viper.SetDefault("concurrent_workers", 4)
+
 	//viper.SetDefault("REDIS_HOST", RedisAddress)
 	err := viper.ReadInConfig() // Find and read the config file
 	if err != nil {             // Handle errors reading the config file
@@ -76,6 +77,7 @@ func LoadConfig() (AppConfig, error) {
 	viper.RegisterAlias("DistanceThreshold", "DISTANCE_THRESHOLD")
 	viper.RegisterAlias("Goose.DBString", "GOOSE_DBSTRING")
 	viper.AutomaticEnv()
+
 	//viper.Debug()
 	var config AppConfig
 	if err = viper.Unmarshal(&config); err != nil {

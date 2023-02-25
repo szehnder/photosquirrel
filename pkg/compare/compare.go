@@ -69,7 +69,7 @@ func enqueueTasks(scanPassId uint) error {
 	}
 	for _, imageResult := range imageResults {
 		task, err := tasks.NewImageComparisonTask(imageResult.ID,
-			imageResult.ScanPassID, imageResult.Hash, uint(imageResult.HashKind))
+			imageResult.ScanPassID, imageResult.ImageHash, uint(imageResult.HashKind))
 		if err != nil {
 			return err
 		}
