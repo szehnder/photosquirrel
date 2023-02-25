@@ -39,7 +39,6 @@ func Run(folder string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Println("Starting to scan folder: ", folder)
 
 	p := mpb.New()
 
@@ -50,6 +49,13 @@ func Run(folder string) error {
 		DistanceThreshold: uint(conf.DistanceThreshold),
 		ConcurrentWorkers: uint(conf.ConcurrentWorkers),
 	}
+	fmt.Println("----------------[Configuration]--------------------")
+	fmt.Println("Size threshold: ", conf.SizeThreshold)
+	fmt.Println("Distance threshold: ", conf.DistanceThreshold)
+	fmt.Println("Concurrent workers: ", conf.ConcurrentWorkers)
+	fmt.Println("---------------------------------------------------")
+	fmt.Println("Looking for images in folder: ", folder)
+
 	query := db.Model(&scan).Create(&scan)
 	if query.Error != nil {
 		return err
@@ -66,11 +72,11 @@ func Run(folder string) error {
 		return nil
 	}
 	fmt.Println("Images found: ", len(images))
-	fmt.Println("Saving images to database...")
+	fmt.Println("Enqueuing images to process...")
 	if err := db.CreateInBatches(&images, 100).Error; err != nil {
 		return err
 	}
-	fmt.Println("Done saving found images to db. Starting to hash images with concurrency of ", conf.ConcurrentWorkers)
+	fmt.Println("Done enqueuing images to process.")
 	scan.FilesFound = int64(fileCounter)
 	scan.ImagesFound = int64(len(images))
 	query = db.Save(&scan)
@@ -92,31 +98,16 @@ func Run(folder string) error {
 	wp.Run()
 
 	// This go routine listens for results from the worker pool
+	go ProcessImagesOrchestrator(p, "Processing Hashes and Exif Info", taskCount, waitC, resultC)
 	go func() {
-		enqueueBarName := "Enqueuing Images to Process"
-		pb2 := p.New(int64(taskCount), mpb.BarStyle().Lbound("╢").Filler("▌").Tip("▌").Padding("░").Rbound("╟"),
-			mpb.PrependDecorators(
-				// display our name with one space on the right
-				decor.Name(enqueueBarName, decor.WC{W: len(enqueueBarName) + 1, C: decor.DidentRight}),
-				// replace ETA decorator with "done" message, OnComplete event
-				decor.OnComplete(
-					decor.AverageETA(decor.ET_STYLE_GO, decor.WC{W: 4}), "done",
-				),
-			),
-			mpb.AppendDecorators(decor.Percentage()), mpb.BarFillerClearOnComplete(), mpb.BarPriority(0))
-
 		for _, img := range images {
 			wp.AddTask(img)
-			pb2.Increment()
 		}
 	}()
 
-	// This go routine listens for results from the worker pool
-	go ProcessImagesOrchestrator(p, "Processing Images", taskCount, waitC, resultC)
 	<-waitC
-	//fmt.Printf("Finished hashing %v images\n", taskCount)
+	go ProcessImagesOrchestrator(p, "Looking for Dupes", taskCount, waitC, resultC)
 	go FindPotentialMatches(images, resultC, p, conf, db)
-	go ProcessImagesOrchestrator(p, "Processing Dupes", taskCount, waitC, resultC)
 	<-waitC
 
 	var cnt int64
@@ -129,7 +120,7 @@ func Run(folder string) error {
 	if err := db.Save(&scan).Error; err != nil {
 		log.Fatalf("Error saving scan pass: %v", err)
 	}
-	fmt.Println("Done.")
+	fmt.Println("Done.  Found ", cnt, " potential duplicates.")
 	return nil
 }
 
@@ -234,9 +225,6 @@ func ProcessImagesOrchestrator(p *mpb.Progress, title string, taskCount int, wai
 		res := <-resultC
 		if res.err != nil {
 			errorCount++
-			//log.Printf("[ImageHash] Task %d has been finished with error", res.id)
-		} else {
-			//log.Printf("[ImageHash] Task %d has been finished with result %d:", res.id, res.err)
 		}
 
 		if i == taskCount-1 {
@@ -248,7 +236,6 @@ func ProcessImagesOrchestrator(p *mpb.Progress, title string, taskCount int, wai
 }
 
 func FindPotentialMatches(images []models.ImageFile, resultC chan<- ProcessImageResult, p *mpb.Progress, conf config.AppConfig, db *gorm.DB) {
-	taskCount := len(images)
 
 	wp := workerpool.NewBasicWorkerPool(conf.ConcurrentWorkers, func(img models.ImageFile) {
 		payload := tasks.ImageComparePayload{
@@ -268,20 +255,8 @@ func FindPotentialMatches(images []models.ImageFile, resultC chan<- ProcessImage
 	wp.Run()
 
 	go func() {
-		enqueueBarName := "Enqueuing Duplicate Checks"
-		pb2 := p.New(int64(taskCount), mpb.BarStyle().Lbound("╢").Filler("▌").Tip("▌").Padding("░").Rbound("╟"),
-			mpb.PrependDecorators(
-				// display our name with one space on the right
-				decor.Name(enqueueBarName, decor.WC{W: len(enqueueBarName) + 1, C: decor.DidentRight}),
-				// replace ETA decorator with "done" message, OnComplete event
-				decor.OnComplete(
-					decor.AverageETA(decor.ET_STYLE_GO, decor.WC{W: 4}), "done",
-				),
-			),
-			mpb.AppendDecorators(decor.Percentage()), mpb.BarFillerClearOnComplete(), mpb.BarPriority(0))
 		for _, img := range images {
 			wp.AddTask(img)
-			pb2.Increment()
 		}
 	}()
 

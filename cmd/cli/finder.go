@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"fmt"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 	"github.com/szehnder/imagehoarder/pkg/finder"
@@ -16,7 +15,8 @@ var finderCmd = &cobra.Command{
 		target := args[0]
 		viper.BindPFlag("distance_threshold", cmd.Flags().Lookup("distance-threshold"))
 		viper.BindPFlag("size_threshold", cmd.Flags().Lookup("size-threshold"))
-		fmt.Println("target: ", target)
+		viper.BindPFlag("concurrent_workers", cmd.Flags().Lookup("concurrent-workers"))
+		//fmt.Println("target: ", target)
 		CheckError(finder.Run(target))
 	},
 }
@@ -24,5 +24,6 @@ var finderCmd = &cobra.Command{
 func init() {
 	finderCmd.PersistentFlags().Int("distance-threshold", 1000, "Sets how far apart the hash can be to consider an item a 'match'")
 	finderCmd.PersistentFlags().Int("size-threshold", 1000000, "Sets how far apart the size can be to consider an item a 'match'")
+	finderCmd.PersistentFlags().Int("concurrent-workers", 50, "Sets how many concurrent workers to use")
 	rootCmd.AddCommand(finderCmd)
 }

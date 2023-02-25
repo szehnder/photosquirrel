@@ -69,7 +69,7 @@ func (proc *ImageComparator) ProcessTask(ctx context.Context, t *asynq.Task) err
 func (proc *ImageComparator) ImageComparisonHandler(p ImageComparePayload) error {
 	//log.Printf("Finding Similar images to: src=%d", p.ImageFileId)
 	var result []DistanceResult
-	query := proc.DB.Debug().Raw("SELECT hash_distance.*,"+
+	query := proc.DB.Raw("SELECT hash_distance.*,"+
 		" Case When hash_distance.target <= hash_distance.comparison Then hash_distance.target Else hash_distance.comparison End as first,"+
 		" Case When hash_distance.target <= hash_distance.comparison Then hash_distance.comparison Else hash_distance.target End as second"+
 		" FROM hash_distance"+
@@ -104,19 +104,20 @@ func (proc *ImageComparator) ImageComparisonHandler(p ImageComparePayload) error
 func (proc *ImageComparator) Confidence(comp DistanceResult) uint {
 	var score uint
 	if comp.TargetSize == comp.ComparisonSize {
-		score++
+		score += 2
 	}
 	score += proc.ConfidenceFromDistance(comp.AbsDistance)
 	if comp.TargetName == comp.ComparisonName {
 		score++
 	}
-	return uint(math.Round(100.0 * float64(score/5)))
+	frac := float64(score) / 8.0
+	return uint(math.Round(100.0 * frac))
 }
 
 func (proc *ImageComparator) ConfidenceFromDistance(distance int64) uint {
 	switch {
 	case distance == 0:
-		return 3
+		return 5
 	case distance <= int64(proc.Conf.DistanceThreshold)/2:
 		return 2
 	default:
