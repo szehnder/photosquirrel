@@ -4,7 +4,9 @@ DROP VIEW if exists hash_distance;
 CREATE VIEW hash_distance as (
                              select if1.scan_pass_id, if1.id as target, if2.id as comparison,
                                     if1.image_hash-if2.image_hash as distance,
-                                    abs(if1.image_hash-if2.image_hash) as abs_distance
+                                    abs(if1.image_hash-if2.image_hash) as abs_distance,
+                                    if1.file_size as target_size, if2.file_size as comparison_size,
+                                    if1.file_name as target_name, if2.file_name as comparison_name
                              from image_files if1
                                       inner join image_files if2
                                                  on if1.id <> if2.id AND

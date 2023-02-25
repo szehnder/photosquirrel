@@ -11,6 +11,7 @@ import (
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"math"
 )
 
 // A list of task types.
@@ -68,7 +69,7 @@ func (proc *ImageComparator) ProcessTask(ctx context.Context, t *asynq.Task) err
 func (proc *ImageComparator) ImageComparisonHandler(p ImageComparePayload) error {
 	//log.Printf("Finding Similar images to: src=%d", p.ImageFileId)
 	var result []DistanceResult
-	query := proc.DB.Raw("SELECT hash_distance.*,"+
+	query := proc.DB.Debug().Raw("SELECT hash_distance.*,"+
 		" Case When hash_distance.target <= hash_distance.comparison Then hash_distance.target Else hash_distance.comparison End as first,"+
 		" Case When hash_distance.target <= hash_distance.comparison Then hash_distance.comparison Else hash_distance.target End as second"+
 		" FROM hash_distance"+
@@ -90,7 +91,7 @@ func (proc *ImageComparator) ImageComparisonHandler(p ImageComparePayload) error
 				Target:       int64(r.First), // it will always insert the smaller id as target to remove duplicates
 				Match:        int64(r.Second),
 				MatchDetails: datatypes.JSON(details),
-				Confidence:   proc.ConfidenceFromDistance(r.AbsDistance),
+				Confidence:   proc.Confidence(r),
 			}
 			if proc.DB.Clauses(clause.OnConflict{DoNothing: true}).Save(&match).Error != nil {
 				return err
@@ -100,23 +101,39 @@ func (proc *ImageComparator) ImageComparisonHandler(p ImageComparePayload) error
 	return nil
 }
 
+func (proc *ImageComparator) Confidence(comp DistanceResult) uint {
+	var score uint
+	if comp.TargetSize == comp.ComparisonSize {
+		score++
+	}
+	score += proc.ConfidenceFromDistance(comp.AbsDistance)
+	if comp.TargetName == comp.ComparisonName {
+		score++
+	}
+	return uint(math.Round(100.0 * float64(score/5)))
+}
+
 func (proc *ImageComparator) ConfidenceFromDistance(distance int64) uint {
 	switch {
 	case distance == 0:
-		return 100
+		return 3
 	case distance <= int64(proc.Conf.DistanceThreshold)/2:
-		return 75
+		return 2
 	default:
-		return 50
+		return 1
 	}
 }
 
 type DistanceResult struct {
-	ScanPassId  int
-	Target      int64
-	Comparison  int64
-	Distance    int64
-	AbsDistance int64
-	First       int64 // this is the sorted first of the two
-	Second      int64 // this is the sorted pair of the target and comparison
+	ScanPassId     int
+	Target         int64
+	Comparison     int64
+	Distance       int64
+	AbsDistance    int64
+	First          int64 // this is the sorted first of the two
+	Second         int64 // this is the sorted pair of the target and comparison
+	TargetSize     int64
+	ComparisonSize int64
+	TargetName     string
+	ComparisonName string
 }

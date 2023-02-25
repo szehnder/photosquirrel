@@ -15,6 +15,7 @@ import (
 type AppConfig struct {
 	TargetPath        string
 	DistanceThreshold int
+	SizeThreshold     int
 	ConcurrentWorkers int
 	PSQL              struct {
 		Host     string
@@ -75,6 +76,7 @@ func LoadConfig() (AppConfig, error) {
 	viper.RegisterAlias("Redis.Port", "REDIS_PORT")
 	viper.RegisterAlias("TargetPath", "TARGET_PATH")
 	viper.RegisterAlias("DistanceThreshold", "DISTANCE_THRESHOLD")
+	viper.RegisterAlias("SizeThreshold", "SIZE_THRESHOLD")
 	viper.RegisterAlias("Goose.DBString", "GOOSE_DBSTRING")
 	viper.AutomaticEnv()
 
@@ -86,6 +88,7 @@ func LoadConfig() (AppConfig, error) {
 	config.PSQL.Password = viper.GetString("psql_password")
 	config.PSQL.User = viper.GetString("psql_user")
 	config.DistanceThreshold = viper.GetInt("distance_threshold")
+	config.SizeThreshold = viper.GetInt("size_threshold")
 	config.ConcurrentWorkers = viper.GetInt("concurrent_workers")
 	return config, nil
 }

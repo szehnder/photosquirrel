@@ -15,6 +15,7 @@ var finderCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		target := args[0]
 		viper.BindPFlag("distance_threshold", cmd.Flags().Lookup("distance-threshold"))
+		viper.BindPFlag("size_threshold", cmd.Flags().Lookup("size-threshold"))
 		fmt.Println("target: ", target)
 		CheckError(finder.Run(target))
 	},
@@ -22,5 +23,6 @@ var finderCmd = &cobra.Command{
 
 func init() {
 	finderCmd.PersistentFlags().Int("distance-threshold", 1000, "Sets how far apart the hash can be to consider an item a 'match'")
+	finderCmd.PersistentFlags().Int("size-threshold", 1000000, "Sets how far apart the size can be to consider an item a 'match'")
 	rootCmd.AddCommand(finderCmd)
 }

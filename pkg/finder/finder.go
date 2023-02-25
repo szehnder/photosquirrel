@@ -44,8 +44,11 @@ func Run(folder string) error {
 	p := mpb.New()
 
 	scan := models.ScanPass{
-		StartTime: time.Now(),
-		Target:    folder,
+		StartTime:         time.Now(),
+		Target:            folder,
+		SizeThreshold:     uint(conf.SizeThreshold),
+		DistanceThreshold: uint(conf.DistanceThreshold),
+		ConcurrentWorkers: uint(conf.ConcurrentWorkers),
 	}
 	query := db.Model(&scan).Create(&scan)
 	if query.Error != nil {
@@ -53,7 +56,7 @@ func Run(folder string) error {
 	}
 
 	var images []models.ImageFile
-	images, fileCounter, err := findImageFiles(folder, scan.ID)
+	images, fileCounter, err := findImageFiles(folder, scan.ID, conf)
 	if err != nil {
 		scan.ErrorMsg = err.Error()
 	}
@@ -100,7 +103,8 @@ func Run(folder string) error {
 					decor.AverageETA(decor.ET_STYLE_GO, decor.WC{W: 4}), "done",
 				),
 			),
-			mpb.AppendDecorators(decor.Percentage()), mpb.BarFillerClearOnComplete())
+			mpb.AppendDecorators(decor.Percentage()), mpb.BarFillerClearOnComplete(), mpb.BarPriority(0))
+
 		for _, img := range images {
 			wp.AddTask(img)
 			pb2.Increment()
@@ -114,6 +118,12 @@ func Run(folder string) error {
 	go FindPotentialMatches(images, resultC, p, conf, db)
 	go ProcessImagesOrchestrator(p, "Processing Dupes", taskCount, waitC, resultC)
 	<-waitC
+
+	var cnt int64
+	if err := db.Model(&models.PotentialMatchDetails{}).Where("target_scan_pass_id=?", scan.ID).Count(&cnt).Error; err != nil {
+		log.Fatalf("Error counting potential matches: %v", err)
+	}
+	scan.PotentialMatches = uint(cnt)
 	scan.FinishedTime = time.Now()
 	scan.Duration = scan.FinishedTime.Sub(scan.StartTime)
 	if err := db.Save(&scan).Error; err != nil {
@@ -123,7 +133,7 @@ func Run(folder string) error {
 	return nil
 }
 
-func findImageFiles(folder string, scanPassID uint) ([]models.ImageFile, uint, error) {
+func findImageFiles(folder string, scanPassID uint, conf config.AppConfig) ([]models.ImageFile, uint, error) {
 	fileCounter := 0
 	var images []models.ImageFile
 	err := filepath.Walk(folder, func(path string, fi fs.FileInfo, err error) error {
@@ -131,7 +141,7 @@ func findImageFiles(folder string, scanPassID uint) ([]models.ImageFile, uint, e
 		if err != nil {
 			return err
 		}
-		if fi != nil && image_handler.IsImageFile(fi) {
+		if fi != nil && image_handler.IsImageFile(fi) && fi.Size() >= int64(conf.SizeThreshold) {
 			imgFile := models.ImageFile{
 				FileName:   fi.Name(),
 				FileSize:   fi.Size(),
@@ -218,7 +228,7 @@ func ProcessImagesOrchestrator(p *mpb.Progress, title string, taskCount int, wai
 				decor.AverageETA(decor.ET_STYLE_GO, decor.WC{W: 4}), "done",
 			),
 		),
-		mpb.AppendDecorators(decor.Percentage()), mpb.BarFillerClearOnComplete())
+		mpb.AppendDecorators(decor.Percentage()), mpb.BarFillerClearOnComplete(), mpb.BarPriority(1))
 
 	for i := 0; i < taskCount; i++ {
 		res := <-resultC
@@ -268,7 +278,7 @@ func FindPotentialMatches(images []models.ImageFile, resultC chan<- ProcessImage
 					decor.AverageETA(decor.ET_STYLE_GO, decor.WC{W: 4}), "done",
 				),
 			),
-			mpb.AppendDecorators(decor.Percentage()), mpb.BarFillerClearOnComplete())
+			mpb.AppendDecorators(decor.Percentage()), mpb.BarFillerClearOnComplete(), mpb.BarPriority(0))
 		for _, img := range images {
 			wp.AddTask(img)
 			pb2.Increment()

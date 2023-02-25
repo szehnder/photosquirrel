@@ -7,15 +7,19 @@ import (
 
 type ScanPass struct {
 	gorm.Model
-	Target       string
-	FilesFound   int64
-	ImagesFound  int64
-	StartTime    time.Time
-	FinishedTime time.Time
-	Duration     time.Duration
-	ErrorMsg     string
-	ImageFiles   []ImageFile
-	ArchivedAt   *time.Time
+	Target            string
+	FilesFound        int64
+	ImagesFound       int64
+	StartTime         time.Time
+	FinishedTime      time.Time
+	Duration          time.Duration
+	ErrorMsg          string
+	ImageFiles        []ImageFile
+	ArchivedAt        *time.Time
+	SizeThreshold     uint // loaded from config
+	DistanceThreshold uint // loaded from config
+	ConcurrentWorkers uint // loaded from config
+	PotentialMatches  uint // how many were found
 }
 
 type ScanPassDAO struct {
