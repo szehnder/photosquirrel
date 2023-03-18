@@ -1,6 +1,14 @@
 /* Do not change, this code is generated from Golang structs */
 
 
+export class Decimal {
+
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+
+    }
+}
 export class DeletedAt {
     Time: Time;
     Valid: boolean;
@@ -46,8 +54,9 @@ export class ImageFile {
     FilePath: string;
     Thumbnail: number[];
     FileSize: number;
-    Hash: number;
+    ImageHash: Decimal;
     HashKind: number;
+    HashError: string;
     ModifiedAt: Time;
     Extension: string;
     ScanPassID: number;
@@ -66,8 +75,9 @@ export class ImageFile {
         this.FilePath = source["FilePath"];
         this.Thumbnail = source["Thumbnail"];
         this.FileSize = source["FileSize"];
-        this.Hash = source["Hash"];
+        this.ImageHash = this.convertValues(source["ImageHash"], Decimal);
         this.HashKind = source["HashKind"];
+        this.HashError = source["HashError"];
         this.ModifiedAt = this.convertValues(source["ModifiedAt"], Time);
         this.Extension = source["Extension"];
         this.ScanPassID = source["ScanPassID"];
@@ -149,9 +159,14 @@ export class ScanPass {
     ImagesFound: number;
     StartTime: Time;
     FinishedTime: Time;
+    Duration: number;
     ErrorMsg: string;
     ImageFiles: ImageFile[];
     ArchivedAt: Time;
+    SizeThreshold: number;
+    DistanceThreshold: number;
+    ConcurrentWorkers: number;
+    PotentialMatches: number;
 
     constructor(source: any = {}) {
         if ('string' === typeof source) source = JSON.parse(source);
@@ -164,9 +179,14 @@ export class ScanPass {
         this.ImagesFound = source["ImagesFound"];
         this.StartTime = this.convertValues(source["StartTime"], Time);
         this.FinishedTime = this.convertValues(source["FinishedTime"], Time);
+        this.Duration = source["Duration"];
         this.ErrorMsg = source["ErrorMsg"];
         this.ImageFiles = this.convertValues(source["ImageFiles"], ImageFile);
         this.ArchivedAt = this.convertValues(source["ArchivedAt"], Time);
+        this.SizeThreshold = source["SizeThreshold"];
+        this.DistanceThreshold = source["DistanceThreshold"];
+        this.ConcurrentWorkers = source["ConcurrentWorkers"];
+        this.PotentialMatches = source["PotentialMatches"];
     }
 
 	convertValues(a: any, classs: any, asMap: boolean = false): any {
