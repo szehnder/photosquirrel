@@ -1,15 +1,19 @@
 version: '3'
 
+vars:
+  DOWNLOAD_PATH:
+    sh: echo "{{.CLI_ARGS}}"
+
 tasks:
   all:
     cmds:
-      - task: find -- {$HOME}/Downloads
+      - task: find-downloads
       - task: enqueue-comparison
       - task: compare-server
   find-downloads:
     cmds:
       - echo 'Looking for images in downloads folder'
-      - go run cmd/main.go find /home/szehnder/Downloads
+      - go run cmd/main.go find {{.CLI_ARGS}}
     silent: true
   enqueue-comparison:
     cmds:

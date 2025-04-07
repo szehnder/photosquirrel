@@ -1,0 +1,35 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "DB Migrate Up",
+            "type": "go",
+            "request": "launch",
+            "mode": "auto",
+            "program": "${workspaceFolder}/cmd/goose-migrate/main.go",
+            "args": ["migrate", "up"],
+            "envFile": "${workspaceFolder}/.envrc",
+            "showLog": true
+        },
+        {
+            "name": "DB Migrate Down",
+            "type": "go",
+            "request": "launch",
+            "mode": "auto",
+            "program": "${workspaceFolder}/cmd/goose-migrate/main.go",
+            "args": ["migrate", "down"],
+            "envFile": "${workspaceFolder}/.envrc",
+            "showLog": true
+        },
+        {
+            "name": "DB Reset",
+            "type": "go",
+            "request": "launch",
+            "mode": "auto",
+            "program": "${workspaceFolder}/cmd/goose-migrate/main.go",
+            "args": ["reset"],
+            "envFile": "${workspaceFolder}/.envrc",
+            "showLog": true
+        }
+    ]
+} 

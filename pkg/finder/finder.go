@@ -2,6 +2,8 @@ package finder
 
 import (
 	"fmt"
+	"log"
+
 	"github.com/rwcarlsen/goexif/exif"
 	"github.com/rwcarlsen/goexif/tiff"
 	"github.com/shopspring/decimal"
@@ -13,7 +15,6 @@ import (
 	"github.com/vbauerster/mpb/v8"
 	"github.com/vbauerster/mpb/v8/decor"
 	"gorm.io/gorm"
-	"log"
 
 	"io/fs"
 	"os"
@@ -213,7 +214,7 @@ func ProcessImagesOrchestrator(p *mpb.Progress, title string, taskCount int, wai
 	pb := p.New(int64(taskCount-1), mpb.BarStyle().Lbound("╢").Filler("▌").Tip("▌").Padding("░").Rbound("╟"),
 		mpb.PrependDecorators(
 			// display our name with one space on the right
-			decor.Name(barName, decor.WC{W: len(barName) + 1, C: decor.DidentRight}),
+			decor.Name(barName, decor.WC{W: len(barName) + 1}),
 			// replace ETA decorator with "done" message, OnComplete event
 			decor.OnComplete(
 				decor.AverageETA(decor.ET_STYLE_GO, decor.WC{W: 4}), "done",

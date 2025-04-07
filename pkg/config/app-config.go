@@ -3,13 +3,14 @@ package config
 import (
 	_ "embed"
 	"fmt"
-	"github.com/spf13/viper"
+	"log"
+	"os"
+	"strconv"
+	"time"
+
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
-	"log"
-	"os"
-	"time"
 )
 
 type AppConfig struct {
@@ -50,47 +51,56 @@ func (c AppConfig) RedisAddr() string {
 //var PotentialMatchDetailsViewQuery string
 
 func LoadConfig() (AppConfig, error) {
-	viper.SetEnvPrefix("SZ")
-	viper.SetConfigName("app") // name of config file (without extension)
-	viper.SetConfigType("yaml")
-	viper.AddConfigPath("conf") // call multiple times to add many search paths
-	viper.AddConfigPath(".")    // optionally look for config in the working directory
-	viper.SetDefault("PSQL.Port", "6432")
-	viper.SetDefault("PSQL.Options", "sslmode=disable")
-	viper.SetDefault("PSQL.Database", "imagehoarder")
-	viper.SetDefault("concurrent_workers", 4)
+	config := AppConfig{
+		PSQL: struct {
+			Host     string
+			User     string
+			Port     string
+			Password string
+			Database string
+			Options  string
+		}{
+			Host:     getEnvOrDefault("PSQL_HOST", ""),
+			Port:     getEnvOrDefault("PSQL_PORT", "5432"),
+			User:     getEnvOrDefault("PSQL_USER", ""),
+			Password: getEnvOrDefault("PSQL_PASSWORD", ""),
+			Database: getEnvOrDefault("PSQL_DATABASE", "imagehoarder"),
+			Options:  getEnvOrDefault("PSQL_OPTIONS", "sslmode=disable"),
+		},
+		Redis: struct {
+			Password string
+			Host     string
+			Port     string
+		}{
+			Host:     getEnvOrDefault("REDIS_HOST", "localhost"),
+			Port:     getEnvOrDefault("REDIS_PORT", "6379"),
+			Password: getEnvOrDefault("REDIS_PASSWORD", ""),
+		},
+		ConcurrentWorkers: getEnvOrDefaultInt("CONCURRENT_WORKERS", 4),
+		DistanceThreshold: getEnvOrDefaultInt("DISTANCE_THRESHOLD", 5),
+		SizeThreshold:     getEnvOrDefaultInt("SIZE_THRESHOLD", 100000),
+	}
 
-	//viper.SetDefault("REDIS_HOST", RedisAddress)
-	err := viper.ReadInConfig() // Find and read the config file
-	if err != nil {             // Handle errors reading the config file
-		if err = viper.WriteConfigAs("conf/app.yaml"); err != nil {
-			return AppConfig{}, err
+	// Set Goose DB string
+	config.Goose.DBString = config.PSQLConnectionString()
+
+	return config, nil
+}
+
+func getEnvOrDefault(key, defaultValue string) string {
+	if value, exists := os.LookupEnv(key); exists {
+		return value
+	}
+	return defaultValue
+}
+
+func getEnvOrDefaultInt(key string, defaultValue int) int {
+	if value, exists := os.LookupEnv(key); exists {
+		if intValue, err := strconv.Atoi(value); err == nil {
+			return intValue
 		}
 	}
-	viper.RegisterAlias("PSQL.Password", "PSQL_PASSWORD")
-	viper.RegisterAlias("PSQL.User", "PSQL_USER")
-	viper.RegisterAlias("PSQL.Database", "PSQL_DATABASE")
-	viper.RegisterAlias("PSQL.Host", "PSQL_HOST")
-	viper.RegisterAlias("Redis.Password", "REDIS_PASSWORD")
-	viper.RegisterAlias("Redis.Host", "REDIS_HOST")
-	viper.RegisterAlias("Redis.Port", "REDIS_PORT")
-	viper.RegisterAlias("TargetPath", "TARGET_PATH")
-	viper.RegisterAlias("DistanceThreshold", "DISTANCE_THRESHOLD")
-	viper.RegisterAlias("SizeThreshold", "SIZE_THRESHOLD")
-	viper.RegisterAlias("Goose.DBString", "GOOSE_DBSTRING")
-	viper.AutomaticEnv()
-
-	//viper.Debug()
-	var config AppConfig
-	if err = viper.Unmarshal(&config); err != nil {
-		return AppConfig{}, nil
-	}
-	config.PSQL.Password = viper.GetString("psql_password")
-	config.PSQL.User = viper.GetString("psql_user")
-	config.DistanceThreshold = viper.GetInt("distance_threshold")
-	config.SizeThreshold = viper.GetInt("size_threshold")
-	config.ConcurrentWorkers = viper.GetInt("concurrent_workers")
-	return config, nil
+	return defaultValue
 }
 
 func (c AppConfig) PSQLConnectionString() string {

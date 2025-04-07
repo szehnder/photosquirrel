@@ -7,7 +7,7 @@ import (
 )
 
 var finderCmd = &cobra.Command{
-	Use:   "find",
+	Use:   "find <folder_path>",
 	Short: "Fetches the complete list of images in the target directory",
 	Long:  `Fetches the complete list of images in the target directory (recursively).`,
 	Args:  cobra.ExactArgs(1),

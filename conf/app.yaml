@@ -1,6 +1,0 @@
-psql:
-    database: imagehoarder
-    options: sslmode=disable
-    port: "5432"
-distance_threshold: 1000
-concurrent_workers: 50
