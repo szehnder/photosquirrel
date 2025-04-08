@@ -2,7 +2,6 @@ FROM golang:1.23 AS builder
 
 WORKDIR /src
 COPY pkg ./pkg/
-COPY conf ./conf/
 COPY cmd ./cmd/
 COPY migrations ./migrations/
 COPY go.* .
@@ -12,6 +11,5 @@ RUN go build -o /dist/imagehoarder cmd/main.go
 
 FROM debian:bookworm-slim
 COPY --from=builder /dist/imagehoarder /dist/imagehoarder
-COPY --from=builder /src/conf /conf
 ENTRYPOINT ["/dist/imagehoarder", "compare-server"]
 

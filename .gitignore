@@ -1,3 +1,4 @@
 /.envrc
 *.backup
 bin
+.svelte-kit
