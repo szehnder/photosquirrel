@@ -1,8 +1,11 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import { page } from '$app/stores';
-    import { getScanPassDetails, getPotentialMatches, ignorePotentialMatch, archivePotentialMatch, deleteScanPass } from '$lib/api/api';
     import type { ScanPass, PotentialMatchDetails } from '$lib/types';
+    import type { PageData } from './$types';
+
+    export let data: PageData & { params: { id: string } };
+    const { id } = data.params;
 
     let scan: ScanPass | null = null;
     let matches: PotentialMatchDetails[] = [];
@@ -11,26 +14,19 @@
     let pageNum = 1;
     const pageSize = 20;
     let hasMore = true;
-    let showDeleteConfirm = false;
+    let showDeleteModal = false;
 
-    async function loadScanDetails() {
+    onMount(async () => {
         try {
-            const scanId = parseInt($page.params.id);
-            if (isNaN(scanId)) {
-                throw new Error('Invalid scan ID');
-            }
-            
-            scan = await getScanPassDetails(scanId);
-            console.log('Scan details response:', scan);
-            console.log('Scan ID from params:', scanId);
-            console.log('Scan ID from response:', scan.id);
-            matches = await getPotentialMatches(scanId);
+            scan = await window.go.main.App.GetScanPassDetails(parseInt(id));
+            matches = await window.go.main.App.GetPotentialMatches(parseInt(id));
             loading = false;
         } catch (e) {
-            error = e instanceof Error ? e.message : 'An error occurred';
+            console.error('Error loading scan details:', e);
+            error = 'Failed to load scan details: ' + (e instanceof Error ? e.message : String(e));
             loading = false;
         }
-    }
+    });
 
     function handleScroll(event: Event) {
         const target = event.target as HTMLElement;
@@ -54,41 +50,38 @@
         }
     }
 
-    async function handleIgnore(match_id: number) {
+    async function handleIgnoreMatch(matchId: number) {
         try {
-            await ignorePotentialMatch(match_id);
-            matches = matches.filter(m => m.match_id !== match_id);
+            await window.go.main.App.IgnorePotentialMatch(matchId);
+            // Refresh matches after ignoring
+            matches = await window.go.main.App.GetPotentialMatches(parseInt(id));
         } catch (e) {
-            console.error('Failed to ignore match:', e);
+            console.error('Error ignoring match:', e);
+            error = 'Failed to ignore match: ' + (e instanceof Error ? e.message : String(e));
         }
     }
 
-    async function handleArchive(match_id: number) {
+    async function handleArchiveMatch(matchId: number) {
         try {
-            await archivePotentialMatch(match_id);
-            matches = matches.filter(m => m.match_id !== match_id);
+            await window.go.main.App.ArchivePotentialMatch(matchId);
+            // Refresh matches after archiving
+            matches = await window.go.main.App.GetPotentialMatches(parseInt(id));
         } catch (e) {
-            console.error('Failed to archive match:', e);
+            console.error('Error archiving match:', e);
+            error = 'Failed to archive match: ' + (e instanceof Error ? e.message : String(e));
         }
     }
 
-    async function handleDelete() {
+    async function handleDeleteScan() {
         try {
-            if (!scan) return;
-            console.log('Deleting scan:', scan);
-            console.log('Scan ID:', scan.i_d);
-            await deleteScanPass(scan.i_d);
-            // Redirect to scans list
-            window.location.href = '/scans';
+            await window.go.main.App.DeleteScanPass(parseInt(id));
+            // Redirect to home page after successful deletion
+            window.location.href = '/';
         } catch (e) {
-            console.error('Failed to delete scan:', e);
-            error = e instanceof Error ? e.message : 'Failed to delete scan';
+            console.error('Error deleting scan:', e);
+            error = 'Failed to delete scan: ' + (e instanceof Error ? e.message : String(e));
         }
     }
-
-    onMount(() => {
-        loadScanDetails();
-    });
 </script>
 
 <div class="flex flex-col gap-4 h-full">
@@ -106,7 +99,7 @@
             <button 
                 class="button button-error button-small" 
                 style="color: white; background-color: #dc2626;"
-                on:click={() => showDeleteConfirm = true}
+                on:click={() => showDeleteModal = true}
             >
                 Delete Scan
             </button>
@@ -144,10 +137,10 @@
                             </div>
                             <p class="text-sm opacity-80 truncate">{match.target_filepath}</p>
                             <div class="card-actions justify-end">
-                                <button class="button" style="color: black; background-color: #e5e7eb;" on:click={() => handleIgnore(match.match_id)}>
+                                <button class="button" style="color: black; background-color: #e5e7eb;" on:click={() => handleIgnoreMatch(match.match_id)}>
                                     Ignore
                                 </button>
-                                <button class="button" style="color: white; background-color: #2563eb;" on:click={() => handleArchive(match.match_id)}>
+                                <button class="button" style="color: white; background-color: #2563eb;" on:click={() => handleArchiveMatch(match.match_id)}>
                                     Archive
                                 </button>
                             </div>
@@ -159,34 +152,35 @@
     {/if}
 </div>
 
-{#if showDeleteConfirm}
+{#if showDeleteModal}
     <div class="modal">
         <div class="modal-content" style="background-color: white; color: black;">
             <h3>Delete Scan</h3>
             <p>Are you sure you want to delete this scan? This action cannot be undone.</p>
             <div class="button-group">
-                <button class="button" style="color: black; background-color: #e5e7eb;" on:click={() => showDeleteConfirm = false}>Cancel</button>
-                <button class="button button-error" style="color: white; background-color: #dc2626;" on:click={handleDelete}>Delete</button>
+                <button class="button" style="color: black; background-color: #e5e7eb;" on:click={() => showDeleteModal = false}>Cancel</button>
+                <button class="button button-error" style="color: white; background-color: #dc2626;" on:click={handleDeleteScan}>Delete</button>
             </div>
         </div>
     </div>
 {/if}
 
 <style>
-    .overflow-auto {
+    /* Remove unused overflow-auto styles */
+    .scrollable-content {
         scrollbar-width: thin;
         scrollbar-color: var(--surface-300) transparent;
     }
 
-    .overflow-auto::-webkit-scrollbar {
+    .scrollable-content::-webkit-scrollbar {
         width: 8px;
     }
 
-    .overflow-auto::-webkit-scrollbar-track {
+    .scrollable-content::-webkit-scrollbar-track {
         background: transparent;
     }
 
-    .overflow-auto::-webkit-scrollbar-thumb {
+    .scrollable-content::-webkit-scrollbar-thumb {
         background-color: var(--surface-300);
         border-radius: 4px;
     }

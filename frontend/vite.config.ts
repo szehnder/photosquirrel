@@ -8,11 +8,8 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     port: 5173,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:8081',
-        changeOrigin: true
-      }
+    fs: {
+      allow: ['..']
     }
   },
   resolve: {
@@ -21,9 +18,14 @@ export default defineConfig({
     }
   },
   optimizeDeps: {
-    include: ['@skeletonlabs/skeleton']
+    include: ['@skeletonlabs/skeleton'],
+    exclude: ['@sveltejs/kit']
   },
   ssr: {
     noExternal: ['@skeletonlabs/skeleton']
+  },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true
   }
 })

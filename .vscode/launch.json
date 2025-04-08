@@ -1,35 +1,32 @@
 {
-    "version": "0.2.0",
-    "configurations": [
-        {
-            "name": "DB Migrate Up",
-            "type": "go",
-            "request": "launch",
-            "mode": "auto",
-            "program": "${workspaceFolder}/cmd/goose-migrate/main.go",
-            "args": ["migrate", "up"],
-            "envFile": "${workspaceFolder}/.envrc",
-            "showLog": true
-        },
-        {
-            "name": "DB Migrate Down",
-            "type": "go",
-            "request": "launch",
-            "mode": "auto",
-            "program": "${workspaceFolder}/cmd/goose-migrate/main.go",
-            "args": ["migrate", "down"],
-            "envFile": "${workspaceFolder}/.envrc",
-            "showLog": true
-        },
-        {
-            "name": "DB Reset",
-            "type": "go",
-            "request": "launch",
-            "mode": "auto",
-            "program": "${workspaceFolder}/cmd/goose-migrate/main.go",
-            "args": ["reset"],
-            "envFile": "${workspaceFolder}/.envrc",
-            "showLog": true
-        }
-    ]
-} 
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Wails: Production ImageHoarder",
+      "type": "go",
+      "request": "launch",
+      "mode": "exec",
+      "program": "${workspaceFolder}/build/bin/imagehoarder",
+      "preLaunchTask": "build",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Wails: Debug ImageHoarder",
+      "type": "go",
+      "request": "launch",
+      "mode": "exec",
+      "program": "${workspaceFolder}/build/bin/imagehoarder",
+      "preLaunchTask": "build debug",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Wails: Dev ImageHoarder",
+      "type": "go",
+      "request": "launch",
+      "mode": "exec",
+      "program": "${workspaceFolder}/build/bin/imagehoarder",
+      "preLaunchTask": "build dev",
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}

@@ -1,6 +1,5 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { getScanPasses, getPotentialMatches } from '$lib/api';
     import type { ScanPass, PotentialMatchDetails } from '$lib/types';
 
     let recentScans: ScanPass[] = [];
@@ -30,13 +29,24 @@
     onMount(async () => {
         console.log('Component mounted, loading scans...');
         try {
-            console.log('Calling getScanPasses...');
-            recentScans = await getScanPasses();
+            // Check if we're running in Wails
+            if (typeof window.go === 'undefined') {
+                error = 'This application must be run with Wails. Please launch it using the desktop application.';
+                loading = false;
+                return;
+            }
+
+            console.log('Calling GetScanPasses...');
+            recentScans = await window.go.main.App.GetScanPasses();
             console.log('Got scan passes:', recentScans);
             loading = false;
         } catch (e) {
             console.error('Error loading scans:', e);
-            error = 'Failed to load recent scans: ' + (e instanceof Error ? e.message : String(e));
+            if (e instanceof Error && e.message.includes('Wails is not initialized')) {
+                error = 'This application must be run with Wails. Please launch it using the desktop application.';
+            } else {
+                error = 'Failed to load recent scans: ' + (e instanceof Error ? e.message : String(e));
+            }
             loading = false;
         }
     });
@@ -44,7 +54,7 @@
     async function loadScanMatches(scanId: number) {
         console.log('Loading matches for scan:', scanId);
         try {
-            matches = await getPotentialMatches(scanId);
+            matches = await window.go.main.App.GetPotentialMatches(scanId);
             console.log('Got matches:', matches);
         } catch (e) {
             console.error('Error loading matches:', e);
@@ -82,27 +92,18 @@
     {:else}
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {#each recentScans as scan}
-                <div 
+                <button 
+                    type="button"
                     class="card p-4 cursor-pointer transition-all {selectedScan?.id === scan.id ? 'variant-filled-primary' : ''}"
                     on:click={() => handleScanSelect(scan)}
+                    on:keydown={(e) => e.key === 'Enter' && handleScanSelect(scan)}
                 >
-                    <div class="flex flex-col gap-2">
-                        <h3 class="h3">{scan.target}</h3>
-                        <p class="text-sm opacity-80">
-                            {formatDate(scan.startTime)}
-                        </p>
-                        <div class="stats shadow">
-                            <div class="stat">
-                                <div class="stat-title">Images Found</div>
-                                <div class="stat-value">{scan.imagesFound}</div>
-                            </div>
-                            <div class="stat">
-                                <div class="stat-title">Potential Matches</div>
-                                <div class="stat-value">{scan.potentialMatches}</div>
-                            </div>
-                        </div>
+                    <div class="flex flex-col">
+                        <h3 class="text-lg font-semibold">{scan.target}</h3>
+                        <p class="text-sm text-gray-500">Started: {scan.start_time}</p>
+                        <p class="text-sm text-gray-500">Files: {scan.files_found}</p>
                     </div>
-                </div>
+                </button>
             {/each}
         </div>
 

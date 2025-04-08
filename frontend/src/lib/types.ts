@@ -1,5 +1,5 @@
 export interface ScanPass {
-    i_d: number;
+    id: number;
     created_at: string;
     updated_at: string;
     deleted_at: string | null;

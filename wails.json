@@ -1,0 +1,30 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "imagehoarder",
+  "outputfilename": "imagehoarder",
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "Sean Zehnder",
+    "email": "seanzehnder@gmail.com"
+  },
+  "info": {
+    "companyName": "Sean Zehnder",
+    "productName": "ImageHoarder",
+    "productVersion": "0.1.0",
+    "copyright": "Copyright © 2025 Sean Zehnder",
+    "comments": "A tool for finding duplicate images"
+  },
+  "build": {
+    "compiler": "gccgo",
+    "ldflags": "",
+    "tags": ""
+  },
+  "types": {
+    "time.Time": "string",
+    "gorm.DeletedAt": "string",
+    "decimal.Decimal": "string"
+  }
+} 

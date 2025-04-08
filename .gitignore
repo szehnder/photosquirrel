@@ -2,3 +2,6 @@
 *.backup
 bin
 .svelte-kit
+build
+dist
+node_modules
