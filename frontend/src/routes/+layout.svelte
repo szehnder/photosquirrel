@@ -3,8 +3,11 @@
     import '../app.css';
     import { page } from '$app/stores';
     import { onMount } from 'svelte';
+    import { OpenDirectoryDialog } from '../../wailsjs/go/app/App';
 
     let isDarkMode = false;
+    let showScanModal = false;
+    let selectedFolder = '';
 
     onMount(() => {
         // Check for saved theme preference or system preference
@@ -24,6 +27,34 @@
     function updateTheme() {
         document.documentElement.classList.toggle('dark-theme', isDarkMode);
     }
+
+    function openScanModal() {
+        showScanModal = true;
+    }
+
+    function closeScanModal() {
+        showScanModal = false;
+        selectedFolder = '';
+    }
+
+    async function browseFolder() {
+        try {
+            const result = await OpenDirectoryDialog();
+            if (result) {
+                selectedFolder = result;
+            }
+        } catch (err) {
+            console.error('Error selecting directory:', err);
+        }
+    }
+
+    async function startScan() {
+        if (selectedFolder) {
+            // TODO: Call backend API to start scan
+            console.log('Starting scan for folder:', selectedFolder);
+            closeScanModal();
+        }
+    }
 </script>
 
 <header class="header">
@@ -32,6 +63,10 @@
         <nav>
             <a href="/" class="nav-link" class:active={$page.url.pathname === '/'}>Home</a>
             <a href="/about" class="nav-link" class:active={$page.url.pathname === '/about'}>About</a>
+            <button class="nav-button" on:click={openScanModal}>
+                <span class="button-icon">🔍</span>
+                Scan
+            </button>
             <button class="theme-toggle" on:click={toggleTheme} aria-label="Toggle theme">
                 {#if isDarkMode}
                     <span class="theme-icon">☀️</span>
@@ -46,6 +81,34 @@
 <main class="container">
     <slot />
 </main>
+
+{#if showScanModal}
+    <div class="modal-overlay" on:click={closeScanModal} role="dialog" aria-modal="true" aria-label="Scan folder selection">
+        <div class="modal-content" on:click|stopPropagation>
+            <h2>Start New Scan</h2>
+            <div class="modal-body">
+                <div class="folder-input-group">
+                    <input 
+                        type="text" 
+                        id="folder-path" 
+                        bind:value={selectedFolder}
+                        placeholder="Enter folder path to scan..."
+                    />
+                    <button class="browse-button" on:click={browseFolder}>
+                        <span class="folder-icon">📁</span>
+                        Browse
+                    </button>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="modal-button cancel" on:click={closeScanModal}>Cancel</button>
+                <button class="modal-button confirm" on:click={startScan} disabled={!selectedFolder}>
+                    Start Scan
+                </button>
+            </div>
+        </div>
+    </div>
+{/if}
 
 <style>
     :global(:root) {
@@ -129,5 +192,129 @@
 
     .theme-icon {
         font-size: 1.25rem;
+    }
+
+    .nav-button {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.5rem 1rem;
+        margin: 0 0.25rem;
+        background-color: var(--color-accent);
+        color: var(--color-bg-1);
+        border: none;
+        border-radius: 0.25rem;
+        cursor: pointer;
+        transition: background-color 0.2s;
+    }
+
+    .nav-button:hover {
+        background-color: var(--color-accent);
+        opacity: 0.9;
+    }
+
+    .button-icon {
+        margin-right: 0.5rem;
+    }
+
+    .modal-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: rgba(0, 0, 0, 0.5);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 1000;
+    }
+
+    .modal-content {
+        background-color: var(--color-bg-1);
+        padding: 2rem;
+        border-radius: 0.5rem;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        width: 100%;
+        max-width: 500px;
+    }
+
+    .modal-body {
+        margin: 1.5rem 0;
+    }
+
+    .modal-body input {
+        width: 100%;
+        padding: 0.5rem;
+        margin-top: 0.5rem;
+        border: 1px solid var(--color-border);
+        border-radius: 0.25rem;
+        background-color: var(--color-bg-2);
+        color: var(--color-text);
+    }
+
+    .modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 1rem;
+    }
+
+    .modal-button {
+        padding: 0.5rem 1rem;
+        border: none;
+        border-radius: 0.25rem;
+        cursor: pointer;
+        transition: background-color 0.2s;
+    }
+
+    .modal-button.cancel {
+        background-color: var(--color-bg-2);
+        color: var(--color-text);
+    }
+
+    .modal-button.confirm {
+        background-color: var(--color-accent);
+        color: var(--color-bg-1);
+    }
+
+    .modal-button.confirm:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .folder-input-group {
+        display: flex;
+        gap: 0.5rem;
+        margin: 1rem 0;
+    }
+
+    .folder-input-group input {
+        flex: 1;
+        padding: 0.5rem;
+        border: 1px solid var(--color-border);
+        border-radius: 0.25rem;
+        background-color: var(--color-bg-2);
+        color: var(--color-text);
+    }
+
+    .browse-button {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 1rem;
+        background-color: var(--color-accent);
+        color: var(--color-bg-1);
+        border: none;
+        border-radius: 0.25rem;
+        cursor: pointer;
+        transition: background-color 0.2s;
+    }
+
+    .browse-button:hover {
+        background-color: var(--color-accent);
+        opacity: 0.9;
+    }
+
+    .folder-icon {
+        font-size: 1rem;
     }
 </style> 

@@ -6,6 +6,7 @@ import (
 
 	"github.com/szehnder/imagehoarder/pkg/config"
 	"github.com/szehnder/imagehoarder/pkg/core"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"gorm.io/gorm"
 )
 
@@ -208,4 +209,25 @@ func (a *App) GetConfig() ConfigResponse {
 	response.Redis.Port = conf.Redis.Port
 
 	return response
+}
+
+// StartScan initiates a new scan of the specified folder
+func (a *App) StartScan(folderPath string) error {
+	// TODO: Implement actual scan logic
+	log.Printf("Starting scan of folder: %s", folderPath)
+	return nil
+}
+
+// SelectDirectory opens a native directory picker dialog and returns the selected path
+func (a *App) SelectDirectory() (string, error) {
+	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "Select Folder to Scan",
+	})
+}
+
+// OpenDirectoryDialog opens a native directory picker dialog and returns the selected path
+func (a *App) OpenDirectoryDialog() (string, error) {
+	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "Select Folder to Scan",
+	})
 }

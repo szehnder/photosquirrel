@@ -29,3 +29,15 @@ export function GetScanPasses() {
 export function IgnorePotentialMatch(arg1) {
   return window['go']['app']['App']['IgnorePotentialMatch'](arg1);
 }
+
+export function OpenDirectoryDialog() {
+  return window['go']['app']['App']['OpenDirectoryDialog']();
+}
+
+export function SelectDirectory() {
+  return window['go']['app']['App']['SelectDirectory']();
+}
+
+export function StartScan(arg1) {
+  return window['go']['app']['App']['StartScan'](arg1);
+}

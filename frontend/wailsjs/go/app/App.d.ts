@@ -15,3 +15,9 @@ export function GetScanPassDetails(arg1:number):Promise<app.ScanPass>;
 export function GetScanPasses():Promise<Array<app.ScanPass>>;
 
 export function IgnorePotentialMatch(arg1:number):Promise<void>;
+
+export function OpenDirectoryDialog():Promise<string>;
+
+export function SelectDirectory():Promise<string>;
+
+export function StartScan(arg1:string):Promise<void>;
