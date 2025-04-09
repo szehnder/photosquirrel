@@ -43,4 +43,39 @@ declare module '$lib/types' {
         target_base64?: string;
         match_base64?: string;
     }
+
+    export interface ConfigResponse {
+        ConcurrentWorkers: number;
+        DistanceThreshold: number;
+        SizeThreshold: number;
+        PSQL: {
+            Host: string;
+            Port: string;
+            Database: string;
+            Options: string;
+        };
+        Redis: {
+            Host: string;
+            Port: string;
+        };
+        Error?: string;
+    }
+}
+
+declare global {
+    interface Window {
+        go: {
+            main: {
+                App: {
+                    GetScanPasses(): Promise<ScanPass[]>;
+                    GetScanPassDetails(id: number): Promise<ScanPass>;
+                    GetPotentialMatches(scanPassID: number): Promise<PotentialMatchDetails[]>;
+                    IgnorePotentialMatch(matchID: number): Promise<void>;
+                    ArchivePotentialMatch(matchID: number): Promise<void>;
+                    DeleteScanPass(id: number): Promise<void>;
+                    GetConfig(): Promise<ConfigResponse>;
+                };
+            };
+        };
+    }
 } 

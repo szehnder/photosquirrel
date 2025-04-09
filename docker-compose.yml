@@ -64,40 +64,40 @@ services:
       REDIS_PORT: '6379'
       REDIS_PASSWORD: ${REDIS_PASSWORD}
 
-  api:
-    build:
-      context: .
-      dockerfile: Dockerfile.api
-    ports:
-      - "8081:8080"
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    environment:
-      PSQL_USER: ${PSQL_USER}
-      PSQL_PASSWORD: ${PSQL_PASSWORD}
-      PSQL_DATABASE: ${PSQL_DATABASE}
-      PSQL_HOST: 'db'
-      REDIS_HOST: 'redis'
-      REDIS_PORT: '6379'
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
+  # api:
+  #   build:
+  #     context: .
+  #     dockerfile: Dockerfile.api
+  #   ports:
+  #     - "8081:8080"
+  #   depends_on:
+  #     db:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_healthy
+  #   environment:
+  #     PSQL_USER: ${PSQL_USER}
+  #     PSQL_PASSWORD: ${PSQL_PASSWORD}
+  #     PSQL_DATABASE: ${PSQL_DATABASE}
+  #     PSQL_HOST: 'db'
+  #     REDIS_HOST: 'redis'
+  #     REDIS_PORT: '6379'
+  #     REDIS_PASSWORD: ${REDIS_PASSWORD}
 
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    ports:
-      - "5173:5173"
-    environment:
-      - VITE_API_URL=http://api:8080
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-      - /app/.svelte-kit
-    depends_on:
-      - api
+  # frontend:
+  #   build:
+  #     context: ./frontend
+  #     dockerfile: Dockerfile
+  #   ports:
+  #     - "5173:5173"
+  #   environment:
+  #     - VITE_API_URL=http://api:8080
+  #   volumes:
+  #     - ./frontend:/app
+  #     - /app/node_modules
+  #     - /app/.svelte-kit
+  #   depends_on:
+  #     - api
 
 #volumes:
 #  cache:

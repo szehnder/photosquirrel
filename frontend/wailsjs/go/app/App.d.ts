@@ -6,6 +6,8 @@ export function ArchivePotentialMatch(arg1:number):Promise<void>;
 
 export function DeleteScanPass(arg1:number):Promise<void>;
 
+export function GetConfig():Promise<app.ConfigResponse>;
+
 export function GetPotentialMatches(arg1:number):Promise<Array<app.PotentialMatchDetails>>;
 
 export function GetScanPassDetails(arg1:number):Promise<app.ScanPass>;

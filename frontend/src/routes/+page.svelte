@@ -1,10 +1,11 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import type { ScanPass, PotentialMatchDetails } from '$lib/types';
+    import { app } from '../../wailsjs/go/models';
+    import { GetScanPasses, GetPotentialMatches } from '../../wailsjs/go/app/App.js';
 
-    let recentScans: ScanPass[] = [];
-    let selectedScan: ScanPass | null = null;
-    let matches: PotentialMatchDetails[] = [];
+    let recentScans: app.ScanPass[] = [];
+    let selectedScan: app.ScanPass | null = null;
+    let matches: app.PotentialMatchDetails[] = [];
     let loading = true;
     let error: string | null = null;
 
@@ -26,7 +27,7 @@
         }
     }
 
-    onMount(async () => {
+    onMount( () => {
         console.log('Component mounted, loading scans...');
         try {
             // Check if we're running in Wails
@@ -37,9 +38,12 @@
             }
 
             console.log('Calling GetScanPasses...');
-            recentScans = await window.go.main.App.GetScanPasses();
-            console.log('Got scan passes:', recentScans);
-            loading = false;
+             GetScanPasses().then((scans) => {
+                console.log('Got scan passes:', scans);
+                loading = false;
+                recentScans = scans;
+                return scans;
+            });
         } catch (e) {
             console.error('Error loading scans:', e);
             if (e instanceof Error && e.message.includes('Wails is not initialized')) {
@@ -54,15 +58,18 @@
     async function loadScanMatches(scanId: number) {
         console.log('Loading matches for scan:', scanId);
         try {
-            matches = await window.go.main.App.GetPotentialMatches(scanId);
-            console.log('Got matches:', matches);
+             GetPotentialMatches(scanId).then((matches) => {
+                console.log('Got matches:', matches);
+                matches = matches;
+                return matches;
+            });
         } catch (e) {
             console.error('Error loading matches:', e);
             error = 'Failed to load scan matches: ' + (e instanceof Error ? e.message : String(e));
         }
     }
 
-    async function handleScanSelect(scan: ScanPass) {
+    async function handleScanSelect(scan: app.ScanPass) {
         if (selectedScan?.id === scan.id) {
             // Deselect if clicking the same scan
             selectedScan = null;
@@ -77,7 +84,6 @@
 
 <div class="flex flex-col gap-8">
     <header class="space-y-4">
-        <h1 class="h1">Image Deduplication</h1>
         <p class="text-lg">Select a scan to review potential duplicates</p>
     </header>
 
@@ -94,7 +100,7 @@
             {#each recentScans as scan}
                 <button 
                     type="button"
-                    class="card p-4 cursor-pointer transition-all {selectedScan?.id === scan.id ? 'variant-filled-primary' : ''}"
+                    class="card p-4 cursor-pointer transition-all text-foreground bg-surface-100 hover:bg-surface-200 {selectedScan?.id === scan.id ? 'variant-filled-primary' : ''}"
                     on:click={() => handleScanSelect(scan)}
                     on:keydown={(e) => e.key === 'Enter' && handleScanSelect(scan)}
                 >
@@ -109,35 +115,35 @@
 
         {#if selectedScan && matches.length > 0}
             <div class="card p-4">
-                <h2 class="h2 mb-4">Preview of Matches for {selectedScan.target}</h2>
+                <h2 class="h2 mb-4 text-foreground">Preview of Matches for {selectedScan.target}</h2>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {#each matches.slice(0, 4) as match}
                         <div class="card p-4">
                             <div class="flex justify-between items-start mb-4">
                                 <div>
-                                    <h3 class="h3">{match.target_filename}</h3>
-                                    <p class="text-sm opacity-80">{match.target_filepath}</p>
+                                    <h3 class="h3 text-foreground">{match.target_filename}</h3>
+                                    <p class="text-sm text-foreground/80">{match.target_filepath}</p>
                                 </div>
                             </div>
 
                             <div class="grid grid-cols-2 gap-4">
                                 <div>
-                                    <h4 class="h4 mb-2">Original</h4>
+                                    <h4 class="h4 mb-2 text-foreground">Original</h4>
                                     {#if match.target_base64}
                                         <img src="data:image/*;base64,{match.target_base64}" alt={match.target_filename} class="w-full h-48 object-cover rounded" />
                                     {:else}
-                                        <div class="w-full h-48 bg-surface-300 rounded flex items-center justify-center">
+                                        <div class="w-full h-48 bg-surface-300 rounded flex items-center justify-center text-foreground">
                                             No preview
                                         </div>
                                     {/if}
                                 </div>
 
                                 <div>
-                                    <h4 class="h4 mb-2">Potential Match</h4>
+                                    <h4 class="h4 mb-2 text-foreground">Potential Match</h4>
                                     {#if match.match_base64}
                                         <img src="data:image/*;base64,{match.match_base64}" alt={match.match_filename} class="w-full h-48 object-cover rounded" />
                                     {:else}
-                                        <div class="w-full h-48 bg-surface-300 rounded flex items-center justify-center">
+                                        <div class="w-full h-48 bg-surface-300 rounded flex items-center justify-center text-foreground">
                                             No preview
                                         </div>
                                     {/if}

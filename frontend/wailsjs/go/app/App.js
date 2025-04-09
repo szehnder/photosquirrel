@@ -10,6 +10,10 @@ export function DeleteScanPass(arg1) {
   return window['go']['app']['App']['DeleteScanPass'](arg1);
 }
 
+export function GetConfig() {
+  return window['go']['app']['App']['GetConfig']();
+}
+
 export function GetPotentialMatches(arg1) {
   return window['go']['app']['App']['GetPotentialMatches'](arg1);
 }

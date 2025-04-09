@@ -42,6 +42,23 @@ type PotentialMatchDetails struct {
 	MatchBase64      string `json:"match_base64"`
 }
 
+type ConfigResponse struct {
+	ConcurrentWorkers int `json:"concurrent_workers"`
+	DistanceThreshold int `json:"distance_threshold"`
+	SizeThreshold     int `json:"size_threshold"`
+	PSQL              struct {
+		Host     string `json:"host"`
+		Port     string `json:"port"`
+		Database string `json:"database"`
+		Options  string `json:"options"`
+	} `json:"psql"`
+	Redis struct {
+		Host string `json:"host"`
+		Port string `json:"port"`
+	} `json:"redis"`
+	Error string `json:"error,omitempty"`
+}
+
 // App struct
 type App struct {
 	ctx context.Context
@@ -167,4 +184,28 @@ func (a *App) IgnorePotentialMatch(matchID uint) error {
 // ArchivePotentialMatch marks a potential match as archived
 func (a *App) ArchivePotentialMatch(matchID uint) error {
 	return a.potentialMatchService.ArchivePotentialMatch(a.ctx, int64(matchID))
+}
+
+// GetConfig returns the current application configuration
+func (a *App) GetConfig() ConfigResponse {
+	conf, err := config.LoadConfig()
+	if err != nil {
+		return ConfigResponse{
+			Error: err.Error(),
+		}
+	}
+
+	response := ConfigResponse{
+		ConcurrentWorkers: conf.ConcurrentWorkers,
+		DistanceThreshold: conf.DistanceThreshold,
+		SizeThreshold:     conf.SizeThreshold,
+	}
+	response.PSQL.Host = conf.PSQL.Host
+	response.PSQL.Port = conf.PSQL.Port
+	response.PSQL.Database = conf.PSQL.Database
+	response.PSQL.Options = conf.PSQL.Options
+	response.Redis.Host = conf.Redis.Host
+	response.Redis.Port = conf.Redis.Port
+
+	return response
 }

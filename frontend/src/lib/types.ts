@@ -37,4 +37,21 @@ export interface PotentialMatchDetails {
     match_hashkind: string;
     target_base64?: string;
     match_base64?: string;
+}
+
+export interface ConfigResponse {
+    ConcurrentWorkers: number;
+    DistanceThreshold: number;
+    SizeThreshold: number;
+    PSQL: {
+        Host: string;
+        Port: string;
+        Database: string;
+        Options: string;
+    };
+    Redis: {
+        Host: string;
+        Port: string;
+    };
+    Error?: string;
 } 
