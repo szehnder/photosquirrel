@@ -4,6 +4,7 @@
     import { page } from '$app/stores';
     import { onMount } from 'svelte';
     import { OpenDirectoryDialog } from '../../wailsjs/go/app/App';
+    import logo from '../assets/symbol.png';
 
     let isDarkMode = false;
     let showScanModal = false;
@@ -57,14 +58,26 @@
     }
 </script>
 
+<svelte:head>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manifold+CF:wght@600&display=swap" rel="stylesheet">
+</svelte:head>
+
 <header class="header">
     <div class="header-content">
-        <strong class="logo">ImageHoarder</strong>
+        <div class="logo-container">
+            <img src={logo} alt="Photo Squirrel Logo" class="logo-image" />
+            <div class="logo-text">
+                <strong class="logo">Photo Squirrel</strong>
+                <span class="subtitle">Image Organizer</span>
+            </div>
+        </div>
         <nav>
             <a href="/" class="nav-link" class:active={$page.url.pathname === '/'}>Home</a>
             <a href="/about" class="nav-link" class:active={$page.url.pathname === '/about'}>About</a>
             <button class="nav-button" on:click={openScanModal}>
-                <span class="button-icon">🔍</span>
+                <span class="button-icon">+</span>
                 Scan
             </button>
             <button class="theme-toggle" on:click={toggleTheme} aria-label="Toggle theme">
@@ -129,7 +142,7 @@
     }
 
     .header {
-        background-color: var(--color-bg-2);
+        background-color: #590d82;
         padding: 1rem;
         box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         color: var(--color-text);
@@ -143,10 +156,42 @@
         align-items: center;
     }
 
+    .logo-container {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .logo-image {
+        height: 48px;
+        width: auto;
+    }
+
+    .logo-text {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0px;
+        line-height: 1;
+    }
+
     .logo {
+        font-family: "Avenir", sans-serif;
+        font-weight: 500;
         font-size: 1.25rem;
         text-transform: uppercase;
-        color: var(--color-accent);
+        color: white;
+        margin-bottom: 2px;
+    }
+
+    .subtitle {
+        font-family: "Manifold CF", sans-serif;
+        font-weight: 400;
+        font-size: 0.75rem;
+        color: white;
+        opacity: 0.9;
+        letter-spacing: 0.5px;
+        padding-left: 2px;
     }
 
     .container {
@@ -162,18 +207,18 @@
         padding: 0.5rem 1rem;
         margin: 0 0.25rem;
         text-decoration: none;
-        color: var(--color-text);
+        color: white;
         border-radius: 0.25rem;
         transition: background-color 0.2s;
     }
 
     .nav-link:hover {
-        background-color: var(--color-border);
+        background-color: rgba(255, 255, 255, 0.1);
     }
 
     .nav-link.active {
-        background-color: var(--color-accent);
-        color: var(--color-bg-1);
+        background-color: #8a2be2;
+        color: white;
     }
 
     .theme-toggle {
@@ -184,10 +229,11 @@
         margin-left: 1rem;
         border-radius: 0.25rem;
         transition: background-color 0.2s;
+        color: white;
     }
 
     .theme-toggle:hover {
-        background-color: var(--color-border);
+        background-color: rgba(255, 255, 255, 0.1);
     }
 
     .theme-icon {
@@ -199,8 +245,8 @@
         align-items: center;
         padding: 0.5rem 1rem;
         margin: 0 0.25rem;
-        background-color: var(--color-accent);
-        color: var(--color-bg-1);
+        background-color: #8a2be2;
+        color: white;
         border: none;
         border-radius: 0.25rem;
         cursor: pointer;
@@ -208,8 +254,7 @@
     }
 
     .nav-button:hover {
-        background-color: var(--color-accent);
-        opacity: 0.9;
+        background-color: #9d3cf3;
     }
 
     .button-icon {
