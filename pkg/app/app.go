@@ -6,58 +6,31 @@ import (
 
 	"github.com/szehnder/imagehoarder/pkg/config"
 	"github.com/szehnder/imagehoarder/pkg/core"
+	"github.com/szehnder/imagehoarder/pkg/finder"
+	"github.com/szehnder/imagehoarder/pkg/models"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"gorm.io/gorm"
 )
 
-// Wrapper types for Wails compatibility
-type ScanPass struct {
-	ID               uint   `json:"id"`
-	Target           string `json:"target"`
-	StartTime        string `json:"start_time"`
-	FinishedTime     string `json:"finished_time"`
-	FilesFound       int64  `json:"files_found"`
-	ImagesFound      int64  `json:"images_found"`
-	PotentialMatches uint   `json:"potential_matches"`
-	ErrorMsg         string `json:"error_msg"`
-}
-
-type PotentialMatchDetails struct {
-	TargetID         int64  `json:"target_id"`
-	MatchID          int64  `json:"match_id"`
-	TargetFilename   string `json:"target_filename"`
-	MatchFilename    string `json:"match_filename"`
-	TargetFilepath   string `json:"target_filepath"`
-	MatchFilepath    string `json:"match_filepath"`
-	TargetFilesize   int64  `json:"target_filesize"`
-	MatchFilesize    int64  `json:"match_filesize"`
-	TargetExtension  string `json:"target_extension"`
-	MatchExtension   string `json:"match_extension"`
-	TargetScanPassId int64  `json:"target_scan_pass_id"`
-	MatchScanPassId  int64  `json:"match_scan_pass_id"`
-	TargetHash       string `json:"target_hash"`
-	MatchHash        string `json:"match_hash"`
-	TargetHashkind   string `json:"target_hashkind"`
-	MatchHashkind    string `json:"match_hashkind"`
-	TargetBase64     string `json:"target_base64"`
-	MatchBase64      string `json:"match_base64"`
-}
-
 type ConfigResponse struct {
-	ConcurrentWorkers int `json:"concurrent_workers"`
-	DistanceThreshold int `json:"distance_threshold"`
-	SizeThreshold     int `json:"size_threshold"`
-	PSQL              struct {
-		Host     string `json:"host"`
-		Port     string `json:"port"`
-		Database string `json:"database"`
-		Options  string `json:"options"`
-	} `json:"psql"`
-	Redis struct {
-		Host string `json:"host"`
-		Port string `json:"port"`
-	} `json:"redis"`
-	Error string `json:"error,omitempty"`
+	ConcurrentWorkers int            `json:"concurrent_workers"`
+	DistanceThreshold int            `json:"distance_threshold"`
+	SizeThreshold     int            `json:"size_threshold"`
+	PSQL              PostgresConfig `json:"psql"`
+	Redis             RedisConfig    `json:"redis"`
+	Error             string         `json:"error,omitempty"`
+}
+
+type PostgresConfig struct {
+	Host     string `json:"host"`
+	Port     string `json:"port"`
+	Database string `json:"database"`
+	Options  string `json:"options"`
+}
+
+type RedisConfig struct {
+	Host string `json:"host"`
+	Port string `json:"port"`
 }
 
 // App struct
@@ -67,6 +40,7 @@ type App struct {
 
 	scanPassService       *core.ScanPassService
 	potentialMatchService *core.PotentialMatchService
+	imageFileService      *core.ImageFileService
 }
 
 // NewApp creates a new App application struct
@@ -95,22 +69,23 @@ func (a *App) Startup(ctx context.Context) {
 	// Initialize services
 	a.scanPassService = core.NewScanPassService(db)
 	a.potentialMatchService = core.NewPotentialMatchService(db)
+	a.imageFileService = core.NewImageFileService(db)
 }
 
 // GetScanPasses returns all scan passes
-func (a *App) GetScanPasses() ([]ScanPass, error) {
+func (a *App) GetScanPasses() ([]models.ScanPass, error) {
 	scanPasses, err := a.scanPassService.GetScanPasses(a.ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	result := make([]ScanPass, len(scanPasses))
+	result := make([]models.ScanPass, len(scanPasses))
 	for i, sp := range scanPasses {
-		result[i] = ScanPass{
+		result[i] = models.ScanPass{
 			ID:               sp.ID,
 			Target:           sp.Target,
-			StartTime:        sp.StartTime.Format("2006-01-02 15:04:05"),
-			FinishedTime:     sp.FinishedTime.Format("2006-01-02 15:04:05"),
+			StartTime:        sp.StartTime,
+			FinishedTime:     sp.FinishedTime,
 			FilesFound:       sp.FilesFound,
 			ImagesFound:      sp.ImagesFound,
 			PotentialMatches: sp.PotentialMatches,
@@ -121,17 +96,17 @@ func (a *App) GetScanPasses() ([]ScanPass, error) {
 }
 
 // GetScanPassDetails returns details for a specific scan pass
-func (a *App) GetScanPassDetails(id uint) (*ScanPass, error) {
+func (a *App) GetScanPassDetails(id uint) (*models.ScanPass, error) {
 	sp, err := a.scanPassService.GetScanPassDetails(a.ctx, int64(id))
 	if err != nil {
 		return nil, err
 	}
 
-	return &ScanPass{
+	return &models.ScanPass{
 		ID:               sp.ID,
 		Target:           sp.Target,
-		StartTime:        sp.StartTime.Format("2006-01-02 15:04:05"),
-		FinishedTime:     sp.FinishedTime.Format("2006-01-02 15:04:05"),
+		StartTime:        sp.StartTime,
+		FinishedTime:     sp.FinishedTime,
 		FilesFound:       sp.FilesFound,
 		ImagesFound:      sp.ImagesFound,
 		PotentialMatches: sp.PotentialMatches,
@@ -145,15 +120,15 @@ func (a *App) DeleteScanPass(id uint) error {
 }
 
 // GetPotentialMatches returns all potential matches for a scan pass
-func (a *App) GetPotentialMatches(scanPassID uint) ([]PotentialMatchDetails, error) {
+func (a *App) GetPotentialMatches(scanPassID uint) ([]models.PotentialMatchDetails, error) {
 	matches, err := a.potentialMatchService.GetPotentialMatches(a.ctx, int64(scanPassID))
 	if err != nil {
 		return nil, err
 	}
 
-	result := make([]PotentialMatchDetails, len(matches))
+	result := make([]models.PotentialMatchDetails, len(matches))
 	for i, m := range matches {
-		result[i] = PotentialMatchDetails{
+		result[i] = models.PotentialMatchDetails{
 			TargetID:         m.TargetID,
 			MatchID:          m.MatchID,
 			TargetFilename:   m.TargetFilename,
@@ -213,16 +188,7 @@ func (a *App) GetConfig() ConfigResponse {
 
 // StartScan initiates a new scan of the specified folder
 func (a *App) StartScan(folderPath string) error {
-	// TODO: Implement actual scan logic
-	log.Printf("Starting scan of folder: %s", folderPath)
-	return nil
-}
-
-// SelectDirectory opens a native directory picker dialog and returns the selected path
-func (a *App) SelectDirectory() (string, error) {
-	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: "Select Folder to Scan",
-	})
+	return finder.Run(folderPath)
 }
 
 // OpenDirectoryDialog opens a native directory picker dialog and returns the selected path
@@ -230,4 +196,15 @@ func (a *App) OpenDirectoryDialog() (string, error) {
 	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
 		Title: "Select Folder to Scan",
 	})
+}
+
+// GetScanImages returns paginated images for a scan pass
+func (a *App) GetScanImages(scanPassID uint, page int, pageSize int, sortBy string, sortOrder string) (GetScanImagesResponse, error) {
+	images, total, err := a.imageFileService.GetScanImages(a.ctx, int64(scanPassID), page, pageSize, sortBy, sortOrder)
+	return GetScanImagesResponse{Images: images, Total: total}, err
+}
+
+type GetScanImagesResponse struct {
+	Images []models.ImageFile `json:"images"`
+	Total  int64              `json:"total"`
 }

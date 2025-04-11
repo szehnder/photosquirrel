@@ -1,13 +1,26 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { app } from '../../wailsjs/go/models';
-    import { GetScanPasses, GetPotentialMatches } from '../../wailsjs/go/app/App.js';
+    import { app, models } from '../../wailsjs/go/models';
+    import { GetScanPasses, GetPotentialMatches, DeleteScanPass, GetScanImages } from '../../wailsjs/go/app/App';
+    import SmallButton from '../components/SmallIconButton.svelte';
+    import ImagesGrid from '../components/ImagesGrid.svelte';
+    import ImageComparisonModal from '../components/ImageComparisonModal.svelte';
 
     let recentScans: app.ScanPass[] = [];
     let selectedScan: app.ScanPass | null = null;
     let matches: app.PotentialMatchDetails[] = [];
+    let images: models.ImageFile[] = [];
+    let totalImages = 0;
+    let currentPage = 1;
+    let pageSize = 20;
+    let sortBy = 'file_name';
+    let sortOrder: 'asc' | 'desc' = 'asc';
     let loading = true;
     let error: string | null = null;
+    let showDeleteDialog = false;
+    let scanToDelete: app.ScanPass | null = null;
+    let showMatchComparison = false;
+    let selectedMatch: app.PotentialMatchDetails | null = null;
 
     function formatDate(dateStr: string): string {
         console.log('Formatting date:', dateStr);
@@ -25,6 +38,13 @@
             console.error('Error formatting date:', e);
             return 'Invalid date';
         }
+    }
+
+    function formatFileSize(bytes: number): string {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        return (bytes / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
     }
 
     onMount( () => {
@@ -55,114 +75,304 @@
         }
     });
 
-    async function loadScanMatches(scanId: number) {
+    function loadScanMatches(scanId: number): Promise<void> {
         console.log('Loading matches for scan:', scanId);
-        try {
-             GetPotentialMatches(scanId).then((matches) => {
-                console.log('Got matches:', matches);
-                matches = matches;
-                return matches;
+        return GetPotentialMatches(scanId)
+            .then((newMatches) => {
+                console.log('Got matches:', newMatches);
+                // Sort matches by target file size descending
+                newMatches.sort((a, b) => b.target_filesize - a.target_filesize);
+                matches = newMatches;
+            })
+            .catch((e) => {
+                console.error('Error loading matches:', e);
+                error = 'Failed to load scan matches: ' + (e instanceof Error ? e.message : String(e));
+                throw e; // Re-throw to propagate the error
             });
-        } catch (e) {
-            console.error('Error loading matches:', e);
-            error = 'Failed to load scan matches: ' + (e instanceof Error ? e.message : String(e));
-        }
     }
 
-    async function handleScanSelect(scan: app.ScanPass) {
+    function parseExifData(data: string | null | number[]): number[] {
+        if (!data) return [];
+        if (typeof data === 'string') {
+            try {
+                const parsed = JSON.parse(data);
+                return Array.isArray(parsed) ? parsed.map(Number) : [];
+            } catch {
+                return [];
+            }
+        }
+        return Array.isArray(data) ? data.map(Number) : [];
+    }
+
+    function loadScanImages(scanId: number): Promise<void> {
+        return GetScanImages(scanId, currentPage, pageSize, sortBy, sortOrder)
+            .then((response: app.GetScanImagesResponse) => {
+                console.log('Scan Images Response:', {
+                    total: response.total,
+                    page: currentPage,
+                    pageSize: pageSize,
+                    images: response.images.map(img => ({
+                        id: img.ID,
+                        filename: img.filename,
+                        size: formatFileSize(img.file_size),
+                        path: img.file_path
+                    }))
+                });
+                images = response.images;
+                totalImages = response.total;
+            })
+            .catch((error) => {
+                console.error('Error loading scan images:', error);
+                error = 'Failed to load scan images: ' + (error instanceof Error ? error.message : String(error));
+                throw error;
+            });
+    }
+
+    function handleScanSelect(scan: app.ScanPass) {
         if (selectedScan?.id === scan.id) {
             // Deselect if clicking the same scan
             selectedScan = null;
             matches = [];
+            images = [];
+            totalImages = 0;
         } else {
             // Select new scan
             selectedScan = scan;
-            await loadScanMatches(scan.id);
+            currentPage = 1; // Reset to first page
+            Promise.all([
+                loadScanMatches(scan.id),
+                loadScanImages(scan.id)
+            ]).catch((e) => {
+                console.error('Error loading scan data:', e);
+                error = 'Failed to load scan data: ' + (e instanceof Error ? e.message : String(e));
+            });
         }
+    }
+
+    function handlePageChange(newPage: number) {
+        if (newPage < 1 || newPage > Math.ceil(totalImages / pageSize)) return;
+        currentPage = newPage;
+        if (selectedScan) {
+            loadScanImages(selectedScan.id)
+                .catch((e) => {
+                    console.error('Error loading page:', e);
+                    error = 'Failed to load page: ' + (e instanceof Error ? e.message : String(e));
+                });
+        }
+    }
+
+    function handleSort(field: string) {
+        if (sortBy === field) {
+            sortOrder = sortOrder === 'asc' ? 'desc' : 'asc';
+        } else {
+            sortBy = field;
+            sortOrder = 'asc';
+        }
+        if (selectedScan) {
+            loadScanImages(selectedScan.id)
+                .catch((e) => {
+                    console.error('Error loading sorted data:', e);
+                    error = 'Failed to load sorted data: ' + (e instanceof Error ? e.message : String(e));
+                });
+        }
+    }
+
+    async function handleDeleteScan(scan: app.ScanPass, event: MouseEvent) {
+        event.stopPropagation(); // Prevent triggering the scan selection
+        scanToDelete = scan;
+        showDeleteDialog = true;
+    }
+
+    function confirmDelete() {
+        if (!scanToDelete) return;
+        
+        const scanId = scanToDelete.id;
+        DeleteScanPass(scanId)
+            .then(() => {
+                // Remove the deleted scan from the list
+                recentScans = recentScans.filter(s => s.id !== scanId);
+                // Clear selection if the deleted scan was selected
+                if (selectedScan?.id === scanId) {
+                    selectedScan = null;
+                    matches = [];
+                    images = [];
+                    totalImages = 0;
+                }
+            })
+            .catch((e) => {
+                error = 'Failed to delete scan: ' + (e instanceof Error ? e.message : String(e));
+            })
+            .finally(() => {
+                showDeleteDialog = false;
+                scanToDelete = null;
+            });
+    }
+
+    function cancelDelete() {
+        showDeleteDialog = false;
+        scanToDelete = null;
+    }
+
+    function openMatchComparison(match: app.PotentialMatchDetails) {
+        selectedMatch = match;
+        showMatchComparison = true;
+    }
+
+    function closeMatchComparison() {
+        showMatchComparison = false;
+        selectedMatch = null;
     }
 </script>
 
-<div class="flex flex-col gap-8">
-    <header class="space-y-4">
+<div class="fixed inset-0 flex flex-col">
+    <!-- Fixed header that's completely separate from content -->
+    <header class="fixed top-0 left-0 right-0 z-10 bg-surface-100 p-4 border-b border-surface-200">
         <p class="text-lg">Select a scan to review potential duplicates</p>
+        <div class="box gap-4 items-center mt-4">
+            <select 
+                class="select w-full max-w-xs" 
+                on:change={(e) => {
+                    const target = e.target as HTMLSelectElement;
+                    const selectedOption = target.selectedOptions[0];
+                    if (selectedOption.value === 'null') {
+                        selectedScan = null;
+                        matches = [];
+                        images = [];
+                        totalImages = 0;
+                    } else {
+                        const scan = recentScans.find(s => s.id === parseInt(selectedOption.value));
+                        if (scan) {
+                            handleScanSelect(scan);
+                        }
+                    }
+                }}
+            >
+                <option value="null">Select a scan...</option>
+                {#each recentScans as scan}
+                    <option value={scan.id}>{scan.target} - {formatDate(scan.start_time)}</option>
+                {/each}
+            </select>
+            {#if selectedScan}
+                <div class="flex items-center">
+                    <SmallButton 
+                        onClick={() => {
+                            if (selectedScan) {
+                                handleDeleteScan(selectedScan, new MouseEvent('click'));
+                            }
+                        }}
+                       />
+                </div>
+            {/if}
+        </div>
     </header>
 
-    {#if loading}
-        <div class="card p-4">
-            <p>Loading scans...</p>
-        </div>
-    {:else if error}
-        <div class="card p-4 variant-filled-error">
-            <p>{error}</p>
-        </div>
-    {:else}
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {#each recentScans as scan}
-                <button 
-                    type="button"
-                    class="card p-4 cursor-pointer transition-all text-foreground bg-surface-100 hover:bg-surface-200 {selectedScan?.id === scan.id ? 'variant-filled-primary' : ''}"
-                    on:click={() => handleScanSelect(scan)}
-                    on:keydown={(e) => e.key === 'Enter' && handleScanSelect(scan)}
-                >
-                    <div class="flex flex-col">
-                        <h3 class="text-lg font-semibold">{scan.target}</h3>
-                        <p class="text-sm text-gray-500">Started: {scan.start_time}</p>
-                        <p class="text-sm text-gray-500">Files: {scan.files_found}</p>
-                    </div>
-                </button>
-            {/each}
-        </div>
+    <!-- Spacer to account for fixed header -->
+    <div class="h-32"></div>
 
-        {#if selectedScan && matches.length > 0}
-            <div class="card p-4">
-                <h2 class="h2 mb-4 text-foreground">Preview of Matches for {selectedScan.target}</h2>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {#each matches.slice(0, 4) as match}
-                        <div class="card p-4">
-                            <div class="flex justify-between items-start mb-4">
-                                <div>
-                                    <h3 class="h3 text-foreground">{match.target_filename}</h3>
-                                    <p class="text-sm text-foreground/80">{match.target_filepath}</p>
+    <!-- Content area with its own scrolling context -->
+    <div class="flex-1 overflow-auto">
+        <div class="p-4">
+            {#if loading}
+                <div class="card p-4">
+                    <p>Loading scans...</p>
+                </div>
+            {:else if error}
+                <div class="card p-4 variant-filled-error">
+                    <p>{error}</p>
+                </div>
+            {:else}
+                {#if selectedScan}
+                    <ImagesGrid
+                        {images}
+                        {currentPage}
+                        {pageSize}
+                        {sortBy}
+                        {sortOrder}
+                        onPageChange={handlePageChange}
+                        onSort={handleSort}
+                    />
+
+                    {#if matches.length > 0}
+                        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 mt-8">
+                            {#each matches as match}
+                                <div 
+                                    class="cursor-pointer hover:opacity-80 transition-opacity w-32"
+                                    on:click={() => openMatchComparison(match)}
+                                    on:keydown={(e) => e.key === 'Enter' && openMatchComparison(match)}
+                                    role="button"
+                                    tabindex="0"
+                                >
+                                    <div class="w-32 h-32 overflow-hidden rounded">
+                                        {#if match.target_base64}
+                                            <img 
+                                                src={`data:image/jpeg;base64,${match.target_base64}`}
+                                                alt={match.target_filename} 
+                                                class="w-full h-full object-cover"
+                                            />
+                                        {:else}
+                                            <div class="w-full h-full bg-surface-300 flex items-center justify-center">
+                                                No preview
+                                            </div>
+                                        {/if}
+                                    </div>
+                                    <div class="mt-2 text-sm truncate" title={match.target_filename}>
+                                        {match.target_filename}
+                                    </div>
                                 </div>
-                            </div>
-
-                            <div class="grid grid-cols-2 gap-4">
-                                <div>
-                                    <h4 class="h4 mb-2 text-foreground">Original</h4>
-                                    {#if match.target_base64}
-                                        <img src="data:image/*;base64,{match.target_base64}" alt={match.target_filename} class="w-full h-48 object-cover rounded" />
-                                    {:else}
-                                        <div class="w-full h-48 bg-surface-300 rounded flex items-center justify-center text-foreground">
-                                            No preview
-                                        </div>
-                                    {/if}
-                                </div>
-
-                                <div>
-                                    <h4 class="h4 mb-2 text-foreground">Potential Match</h4>
-                                    {#if match.match_base64}
-                                        <img src="data:image/*;base64,{match.match_base64}" alt={match.match_filename} class="w-full h-48 object-cover rounded" />
-                                    {:else}
-                                        <div class="w-full h-48 bg-surface-300 rounded flex items-center justify-center text-foreground">
-                                            No preview
-                                        </div>
-                                    {/if}
-                                </div>
-                            </div>
-
-                            <div class="mt-4 flex justify-end gap-2">
-                                <a href="/scans/{selectedScan.id}" class="btn btn-sm variant-filled">
-                                    Review All Matches
-                                </a>
-                            </div>
+                            {/each}
                         </div>
-                    {/each}
+                    {:else}
+                        <div class="card p-4">
+                            <p>No potential matches found in this scan.</p>
+                        </div>
+                    {/if}
+                {:else}
+                    <div class="card p-4">
+                        <p>No scan selected.</p>
+                    </div>
+                {/if}
+            {/if}
+
+            {#if showMatchComparison && selectedMatch}
+                <ImageComparisonModal 
+                    match={selectedMatch} 
+                    onClose={closeMatchComparison} 
+                />
+            {/if}
+        </div>
+    </div>
+
+    {#if showDeleteDialog}
+        <div class="fixed inset-0 z-50">
+            <!-- Backdrop -->
+            <button 
+                class="absolute inset-0 bg-black/50 backdrop-blur-sm w-full h-full"
+                on:click={cancelDelete}
+                on:keydown={(e) => e.key === 'Escape' && cancelDelete()}
+                aria-label="Close delete confirmation dialog"
+            ></button>
+            
+            <!-- Modal -->
+            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
+                <div class="bg-surface-100 rounded-lg shadow-xl p-6 mx-4">
+                    <h3 class="text-lg font-semibold mb-4">Delete Scan</h3>
+                    <p class="mb-4">Are you sure you want to delete the scan for "{scanToDelete?.target}"? This action cannot be undone.</p>
+                    <div class="flex justify-end gap-2">
+                        <button 
+                            class="btn btn-sm variant-filled-error"
+                            on:click={confirmDelete}
+                        >
+                            Delete
+                        </button>
+                        <button 
+                            class="btn btn-sm variant-filled"
+                            on:click={cancelDelete}
+                        >
+                            Cancel
+                        </button>
+                    </div>
                 </div>
             </div>
-        {:else if selectedScan}
-            <div class="card p-4">
-                <p>No potential matches found in this scan.</p>
-            </div>
-        {/if}
+        </div>
     {/if}
 </div> 

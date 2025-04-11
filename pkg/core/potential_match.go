@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/szehnder/imagehoarder/pkg/models"
+	postgresdao "github.com/szehnder/imagehoarder/pkg/postgres-dao"
 	"gorm.io/gorm"
 )
 
@@ -41,13 +42,13 @@ func (s *PotentialMatchService) GetPotentialMatches(ctx context.Context, scanPas
 
 // IgnorePotentialMatch marks a potential match as ignored
 func (s *PotentialMatchService) IgnorePotentialMatch(ctx context.Context, matchID int64) error {
-	dao := models.NewPotentialMatchDAO(s.db)
+	dao := postgresdao.NewPotentialMatchDAO(s.db)
 	return dao.Ignore(matchID)
 }
 
 // ArchivePotentialMatch marks a potential match as archived
 func (s *PotentialMatchService) ArchivePotentialMatch(ctx context.Context, matchID int64) error {
-	dao := models.NewPotentialMatchDAO(s.db)
+	dao := postgresdao.NewPotentialMatchDAO(s.db)
 	return dao.Archive(matchID)
 }
 

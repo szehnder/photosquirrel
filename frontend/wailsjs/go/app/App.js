@@ -18,6 +18,10 @@ export function GetPotentialMatches(arg1) {
   return window['go']['app']['App']['GetPotentialMatches'](arg1);
 }
 
+export function GetScanImages(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['app']['App']['GetScanImages'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function GetScanPassDetails(arg1) {
   return window['go']['app']['App']['GetScanPassDetails'](arg1);
 }
@@ -32,10 +36,6 @@ export function IgnorePotentialMatch(arg1) {
 
 export function OpenDirectoryDialog() {
   return window['go']['app']['App']['OpenDirectoryDialog']();
-}
-
-export function SelectDirectory() {
-  return window['go']['app']['App']['SelectDirectory']();
 }
 
 export function StartScan(arg1) {

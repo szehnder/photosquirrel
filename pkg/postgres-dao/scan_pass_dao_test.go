@@ -1,20 +1,22 @@
-package models_test
+package postgresdao_test
 
 import (
 	"database/sql"
+	"regexp"
+	"time"
+
 	"github.com/DATA-DOG/go-sqlmock"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/szehnder/imagehoarder/pkg/models"
+	postgresdao "github.com/szehnder/imagehoarder/pkg/postgres-dao"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
-	"regexp"
-	"time"
 )
 
 var _ = Describe("ScanPass", func() {
 	const sqlSelectOne = `SELECT * FROM "scan_passes" WHERE "scan_passes"."id" = $1 AND "scan_passes"."deleted_at" IS NULL ORDER BY "scan_passes"."id" LIMIT 1`
-	var dao *models.ScanPassDAO
+	var dao *postgresdao.ScanPassDAO
 	var mock sqlmock.Sqlmock
 	BeforeEach(func() {
 		var db *sql.DB
@@ -24,7 +26,7 @@ var _ = Describe("ScanPass", func() {
 
 		gdb, err := gorm.Open(postgres.New(postgres.Config{Conn: db}), &gorm.Config{})
 		Expect(err).ShouldNot(HaveOccurred())
-		mDao := models.NewScanPassDAO(gdb)
+		mDao := postgresdao.NewScanPassDAO(gdb)
 		dao = &mDao
 	})
 	AfterEach(func() {

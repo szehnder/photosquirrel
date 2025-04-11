@@ -9,6 +9,10 @@
     "skipLibCheck": true,
     "sourceMap": true,
     "strict": true,
-    "types": ["node"]
+    "types": ["node", "svelte"],
+    "moduleResolution": "node",
+    "verbatimModuleSyntax": false,
+    "jsx": "preserve",
+    "jsxImportSource": "svelte"
   }
 }

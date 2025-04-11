@@ -3,12 +3,13 @@
     import '../app.css';
     import { page } from '$app/stores';
     import { onMount } from 'svelte';
-    import { OpenDirectoryDialog } from '../../wailsjs/go/app/App';
+    import { OpenDirectoryDialog, StartScan, GetScanPasses } from '../../wailsjs/go/app/App.js';
     import logo from '../assets/symbol.png';
 
     let isDarkMode = false;
     let showScanModal = false;
     let selectedFolder = '';
+    let recentScans = [];
 
     onMount(() => {
         // Check for saved theme preference or system preference
@@ -49,25 +50,32 @@
         }
     }
 
-    async function startScan() {
+     function startScan() {
         if (selectedFolder) {
-            // TODO: Call backend API to start scan
-            console.log('Starting scan for folder:', selectedFolder);
-            closeScanModal();
+            StartScan(selectedFolder).then(() => {
+                console.log('Scan started successfully');
+                // Refresh the list of scans
+                GetScanPasses().then((scans) => {
+                    recentScans = scans;
+                });
+            }).catch((error) => {
+                console.error('Error starting scan:', error);
+                error = 'Failed to start scan: ' + (error instanceof Error ? error.message : String(error));
+            });
         }
     }
 </script>
 
 <svelte:head>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
     <link href="https://fonts.googleapis.com/css2?family=Manifold+CF:wght@600&display=swap" rel="stylesheet">
 </svelte:head>
 
 <header class="header">
     <div class="header-content">
         <div class="logo-container">
-            <img src={logo} alt="Photo Squirrel Logo" class="logo-image" />
+            <img src={logo} alt="Squirrel Application Logo" class="logo-image" />
             <div class="logo-text">
                 <strong class="logo">Photo Squirrel</strong>
                 <span class="subtitle">Image Organizer</span>
@@ -76,6 +84,7 @@
         <nav>
             <a href="/" class="nav-link" class:active={$page.url.pathname === '/'}>Home</a>
             <a href="/about" class="nav-link" class:active={$page.url.pathname === '/about'}>About</a>
+            <a href="/test" class="nav-link" class:active={$page.url.pathname === '/test'}>Test</a>
             <button class="nav-button" on:click={openScanModal}>
                 <span class="button-icon">+</span>
                 Scan
@@ -96,26 +105,55 @@
 </main>
 
 {#if showScanModal}
-    <div class="modal-overlay" on:click={closeScanModal} role="dialog" aria-modal="true" aria-label="Scan folder selection">
-        <div class="modal-content" on:click|stopPropagation>
-            <h2>Start New Scan</h2>
+    <div 
+        class="modal-overlay" 
+        on:click={closeScanModal} 
+        on:keydown={(e) => e.key === 'Escape' && closeScanModal()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Scan folder selection"
+        tabindex="0"
+    >
+        <div 
+            class="modal-content" 
+            role="document"
+            aria-labelledby="modal-title"
+        >
+            <h2 id="modal-title">Start New Scan</h2>
             <div class="modal-body">
                 <div class="folder-input-group">
+                    <label for="folder-path" class="sr-only">Folder path to scan</label>
                     <input 
                         type="text" 
                         id="folder-path" 
                         bind:value={selectedFolder}
                         placeholder="Enter folder path to scan..."
+                        aria-required="true"
                     />
-                    <button class="browse-button" on:click={browseFolder}>
-                        <span class="folder-icon">📁</span>
+                    <button 
+                        class="browse-button" 
+                        on:click={browseFolder}
+                        aria-label="Browse for folder"
+                    >
+                        <span class="folder-icon" aria-hidden="true">📁</span>
                         Browse
                     </button>
                 </div>
             </div>
             <div class="modal-actions">
-                <button class="modal-button cancel" on:click={closeScanModal}>Cancel</button>
-                <button class="modal-button confirm" on:click={startScan} disabled={!selectedFolder}>
+                <button 
+                    class="modal-button cancel" 
+                    on:click={closeScanModal}
+                    aria-label="Cancel scan"
+                >
+                    Cancel
+                </button>
+                <button 
+                    class="modal-button confirm" 
+                    on:click={startScan} 
+                    disabled={!selectedFolder}
+                    aria-label="Start scan"
+                >
                     Start Scan
                 </button>
             </div>
@@ -146,6 +184,11 @@
         padding: 1rem;
         box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         color: var(--color-text);
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 1000;
     }
 
     .header-content {
@@ -196,10 +239,12 @@
 
     .container {
         max-width: 1200px;
-        margin: 0 auto;
         padding: 1rem;
         background-color: var(--color-bg-1);
         color: var(--color-text);
+        margin-top: 75px;
+        /* position: fixed;
+        top: 75px; */
     }
 
     .nav-link {

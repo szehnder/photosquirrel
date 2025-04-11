@@ -54,4 +54,40 @@ export interface ConfigResponse {
         Port: string;
     };
     Error?: string;
+}
+
+export interface ImageFile {
+    id: number;
+    filename: string;
+    file_path: string;
+    file_size: number;
+    extension: string;
+    scan_pass_id: number;
+    created_at: string;
+    modified_at: string;
+    thumbnail?: string;
+    image_hash?: string;
+    hash_kind?: number;
+    hash_error?: string;
+    decode_error?: string;
+    exif_error?: string;
+    exif_data?: any;
+}
+
+declare global {
+    interface Window {
+        go: {
+            main: {
+                App: {
+                    GetScanPasses(): Promise<ScanPass[]>;
+                    GetScanPassDetails(id: number): Promise<ScanPass>;
+                    GetPotentialMatches(scanPassID: number): Promise<PotentialMatchDetails[]>;
+                    IgnorePotentialMatch(matchID: number): Promise<void>;
+                    ArchivePotentialMatch(matchID: number): Promise<void>;
+                    DeleteScanPass(id: number): Promise<void>;
+                    GetScanImages(scanPassID: number, page: number, pageSize: number, sortBy: string, sortOrder: string): Promise<{ images: ImageFile[], total: number }>;
+                };
+            };
+        };
+    }
 } 

@@ -1,13 +1,43 @@
 export namespace app {
 	
+	export class RedisConfig {
+	    host: string;
+	    port: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RedisConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.host = source["host"];
+	        this.port = source["port"];
+	    }
+	}
+	export class PostgresConfig {
+	    host: string;
+	    port: string;
+	    database: string;
+	    options: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new PostgresConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.host = source["host"];
+	        this.port = source["port"];
+	        this.database = source["database"];
+	        this.options = source["options"];
+	    }
+	}
 	export class ConfigResponse {
 	    concurrent_workers: number;
 	    distance_threshold: number;
 	    size_threshold: number;
-	    // Go type: struct { Host string "json:\"host\""; Port string "json:\"port\""; Database string "json:\"database\""; Options string "json:\"options\"" }
-	    psql: any;
-	    // Go type: struct { Host string "json:\"host\""; Port string "json:\"port\"" }
-	    redis: any;
+	    psql: PostgresConfig;
+	    redis: RedisConfig;
 	    error?: string;
 	
 	    static createFrom(source: any = {}) {
@@ -19,9 +49,116 @@ export namespace app {
 	        this.concurrent_workers = source["concurrent_workers"];
 	        this.distance_threshold = source["distance_threshold"];
 	        this.size_threshold = source["size_threshold"];
-	        this.psql = this.convertValues(source["psql"], Object);
-	        this.redis = this.convertValues(source["redis"], Object);
+	        this.psql = this.convertValues(source["psql"], PostgresConfig);
+	        this.redis = this.convertValues(source["redis"], RedisConfig);
 	        this.error = source["error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class GetScanImagesResponse {
+	    images: models.ImageFile[];
+	    total: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new GetScanImagesResponse(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.images = this.convertValues(source["images"], models.ImageFile);
+	        this.total = source["total"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+
+}
+
+export namespace models {
+	
+	export class ImageFile {
+	    ID: number;
+	    // Go type: time
+	    CreatedAt: any;
+	    // Go type: time
+	    UpdatedAt: any;
+	    // Go type: gorm
+	    DeletedAt: any;
+	    filename: string;
+	    file_path: string;
+	    thumbnail: number[];
+	    file_size: number;
+	    // Go type: decimal
+	    image_hash: any;
+	    hash_kind: number;
+	    hash_error?: string;
+	    // Go type: time
+	    modified_at: any;
+	    extension: string;
+	    scan_pass_id: number;
+	    decode_error?: string;
+	    exif_error?: string;
+	    exif_data: number[];
+	    uuid: number[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ImageFile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ID = source["ID"];
+	        this.CreatedAt = this.convertValues(source["CreatedAt"], null);
+	        this.UpdatedAt = this.convertValues(source["UpdatedAt"], null);
+	        this.DeletedAt = this.convertValues(source["DeletedAt"], null);
+	        this.filename = source["filename"];
+	        this.file_path = source["file_path"];
+	        this.thumbnail = source["thumbnail"];
+	        this.file_size = source["file_size"];
+	        this.image_hash = this.convertValues(source["image_hash"], null);
+	        this.hash_kind = source["hash_kind"];
+	        this.hash_error = source["hash_error"];
+	        this.modified_at = this.convertValues(source["modified_at"], null);
+	        this.extension = source["extension"];
+	        this.scan_pass_id = source["scan_pass_id"];
+	        this.decode_error = source["decode_error"];
+	        this.exif_error = source["exif_error"];
+	        this.exif_data = source["exif_data"];
+	        this.uuid = source["uuid"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -55,6 +192,8 @@ export namespace app {
 	    match_extension: string;
 	    target_scan_pass_id: number;
 	    match_scan_pass_id: number;
+	    target_exif_data: number[];
+	    match_exif_data: number[];
 	    target_hash: string;
 	    match_hash: string;
 	    target_hashkind: string;
@@ -80,6 +219,8 @@ export namespace app {
 	        this.match_extension = source["match_extension"];
 	        this.target_scan_pass_id = source["target_scan_pass_id"];
 	        this.match_scan_pass_id = source["match_scan_pass_id"];
+	        this.target_exif_data = source["target_exif_data"];
+	        this.match_exif_data = source["match_exif_data"];
 	        this.target_hash = source["target_hash"];
 	        this.match_hash = source["match_hash"];
 	        this.target_hashkind = source["target_hashkind"];
@@ -89,14 +230,30 @@ export namespace app {
 	    }
 	}
 	export class ScanPass {
+	    ID: number;
+	    // Go type: time
+	    CreatedAt: any;
+	    // Go type: time
+	    UpdatedAt: any;
+	    // Go type: gorm
+	    DeletedAt: any;
 	    id: number;
 	    target: string;
-	    start_time: string;
-	    finished_time: string;
 	    files_found: number;
 	    images_found: number;
-	    potential_matches: number;
+	    // Go type: time
+	    start_time: any;
+	    // Go type: time
+	    finished_time: any;
+	    duration: number;
 	    error_msg: string;
+	    image_files: ImageFile[];
+	    // Go type: time
+	    archived_at?: any;
+	    size_threshold: number;
+	    distance_threshold: number;
+	    concurrent_workers: number;
+	    potential_matches: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new ScanPass(source);
@@ -104,15 +261,43 @@ export namespace app {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ID = source["ID"];
+	        this.CreatedAt = this.convertValues(source["CreatedAt"], null);
+	        this.UpdatedAt = this.convertValues(source["UpdatedAt"], null);
+	        this.DeletedAt = this.convertValues(source["DeletedAt"], null);
 	        this.id = source["id"];
 	        this.target = source["target"];
-	        this.start_time = source["start_time"];
-	        this.finished_time = source["finished_time"];
 	        this.files_found = source["files_found"];
 	        this.images_found = source["images_found"];
-	        this.potential_matches = source["potential_matches"];
+	        this.start_time = this.convertValues(source["start_time"], null);
+	        this.finished_time = this.convertValues(source["finished_time"], null);
+	        this.duration = source["duration"];
 	        this.error_msg = source["error_msg"];
+	        this.image_files = this.convertValues(source["image_files"], ImageFile);
+	        this.archived_at = this.convertValues(source["archived_at"], null);
+	        this.size_threshold = source["size_threshold"];
+	        this.distance_threshold = source["distance_threshold"];
+	        this.concurrent_workers = source["concurrent_workers"];
+	        this.potential_matches = source["potential_matches"];
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }
