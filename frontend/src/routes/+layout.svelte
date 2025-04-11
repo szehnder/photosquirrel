@@ -129,6 +129,7 @@
                         bind:value={selectedFolder}
                         placeholder="Enter folder path to scan..."
                         aria-required="true"
+                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                     />
                     <button 
                         class="browse-button" 
@@ -189,6 +190,8 @@
         left: 0;
         right: 0;
         z-index: 1000;
+        height: 75px;
+        width: 100%;
     }
 
     .header-content {
@@ -197,6 +200,7 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
+        height: 100%;
     }
 
     .logo-container {
@@ -238,13 +242,11 @@
     }
 
     .container {
-        max-width: 1200px;
-        padding: 1rem;
         background-color: var(--color-bg-1);
         color: var(--color-text);
+        height: calc(100vh - 75px); /* Viewport height minus header height */
         margin-top: 75px;
-        /* position: fixed;
-        top: 75px; */
+        box-sizing: border-box;
     }
 
     .nav-link {
@@ -339,7 +341,12 @@
         border: 1px solid var(--color-border);
         border-radius: 0.25rem;
         background-color: var(--color-bg-2);
-        color: var(--color-text);
+        color: #000000;
+    }
+
+    :global(.dark-theme) .modal-body input {
+        color: #000000;
+        background-color: #ffffff;
     }
 
     .modal-actions {

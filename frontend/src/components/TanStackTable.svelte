@@ -1,11 +1,11 @@
-<script lang="ts">
+<script lang="ts" generics="T">
     import { createTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel } from '@tanstack/table-core';
     import type { ColumnDef, Table, RowModel, CellContext } from '@tanstack/table-core';
     import { models } from '../../wailsjs/go/models';
     import { writable, derived } from 'svelte/store';
-
-    export let data: models.ImageFile[] = [];
-    export let columns: ColumnDef<models.ImageFile>[] = [];
+    // type T = $$Generic;
+    export let data: T[] = [];
+    export let columns: ColumnDef<T>[] = [];
     export let pageSize = 20;
     export let currentPage = 1;
     export let sortBy = 'filename';
@@ -19,8 +19,8 @@
     $: console.log('Initial Columns:', columns);
 
     // Create stores for data and columns
-    let dataStore = writable<models.ImageFile[]>(data);
-    let columnsStore = writable<ColumnDef<models.ImageFile>[]>(columns);
+    let dataStore = writable<T[]>(data);
+    let columnsStore = writable<ColumnDef<T>[]>(columns);
 
     // Update stores when props change
     $: {
@@ -30,7 +30,7 @@
     }
 
     // Create a store for the table instance
-    let tableStore = writable<Table<models.ImageFile> | null>(null);
+    let tableStore = writable<Table<T> | null>(null);
 
     // Initialize the table
     $: {
@@ -100,32 +100,34 @@
     }
 </script>
 
-<div class="space-y-4">
+<div>
     {#if $table}
-        <div class="overflow-x-auto rounded-lg border border-gray-200 shadow-sm">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
+        <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 shadow-sm">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <thead class="bg-gray-50 dark:bg-gray-800">
                     <tr>
                         {#each $headerGroups[0]?.headers ?? [] as header}
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <th scope="col" class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 <button
-                                    class="flex items-center gap-1 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                                    class="flex items-center gap-1 w-full text-left hover:text-gray-700 dark:hover:text-gray-300 focus:outline-none"
                                     on:click={() => onSort(header.id)}
                                 >
-                                    {header.column.columnDef.header}
-                                    {sortBy === header.id ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                                    <span class="truncate">{header.column.columnDef.header}</span>
+                                    {#if sortBy === header.id}
+                                        <span class="text-gray-400 dark:text-gray-500">{sortOrder === 'asc' ? '↑' : '↓'}</span>
+                                    {/if}
                                 </button>
                             </th>
                         {/each}
                     </tr>
                 </thead>
-                <tbody class="bg-white divide-y divide-gray-200">
+                <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
                     {#each $rows as row}
-                        <tr class="hover:bg-gray-50 transition-colors duration-150">
+                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors duration-150">
                             {#each row.getVisibleCells() as cell}
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
                                     {#if typeof cell.column.columnDef.cell === 'function'}
-                                        {cell.column.columnDef.cell(cell.getContext())}
+                                        {@html cell.column.columnDef.cell(cell.getContext())}
                                     {:else}
                                         {cell.getValue()}
                                     {/if}
@@ -137,64 +139,45 @@
             </table>
         </div>
 
-        <div class="flex items-center justify-between border-t border-gray-200 bg-white px-4 py-3 sm:px-6">
-            <div class="flex flex-1 justify-between sm:hidden">
-                <button 
-                    class="relative inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                    disabled={currentPage === 1}
-                    on:click={() => onPageChange(currentPage - 1)}
-                >
-                    Previous
-                </button>
-                <button 
-                    class="relative ml-3 inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                    disabled={currentPage >= Math.ceil(data.length / pageSize)}
-                    on:click={() => onPageChange(currentPage + 1)}
-                >
-                    Next
-                </button>
-            </div>
-            <div class="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
-                <div>
-                    <p class="text-sm text-gray-700">
-                        Showing <span class="font-medium">{currentPage}</span> to <span class="font-medium">{Math.ceil(data.length / pageSize)}</span> of{' '}
-                        <span class="font-medium">{data.length}</span> results
-                    </p>
+        <div class="flex items-center justify-between border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3">
+            {#if Math.ceil(data.length / pageSize) > 1}
+                <div class="flex items-center gap-4">
+                    <button 
+                        class="relative inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                        disabled={currentPage <= 1}
+                        on:click={() => onPageChange(currentPage - 1)}
+                    >
+                        Previous
+                    </button>
+                    <button 
+                        class="relative inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                        disabled={currentPage >= Math.ceil(data.length / pageSize)}
+                        on:click={() => onPageChange(currentPage + 1)}
+                    >
+                        Next
+                    </button>
                 </div>
+            {/if}
+            <div>
+                <p class="text-sm text-gray-700 dark:text-gray-300">
+                    {#if Math.ceil(data.length / pageSize) > 1}
+                        Showing <span class="font-medium">{currentPage}</span> to <span class="font-medium">{Math.ceil(data.length / pageSize)}</span> of{' '}
+                    {/if}
+                    <span class="font-medium">{data.length}</span> results
+                </p>
             </div>
         </div>
     {:else}
-        <div class="text-center p-8 bg-white rounded-lg border border-gray-200 shadow-sm">
-            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+        <div class="text-center p-8 bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm">
+            <svg class="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <h3 class="mt-2 text-sm font-semibold text-gray-900">No data available</h3>
-            <p class="mt-1 text-sm text-gray-500">There is no data to display at this time.</p>
+            <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-gray-100">No data available</h3>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">There is no data to display at this time.</p>
         </div>
     {/if}
 </div> 
 
 <style>
-    table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 1rem 0; /* Add some space around the table */
-  font-family: sans-serif; /* Choose a readable font */
-}
-
-th, td {
-  border: 1px solid #ddd; /* Light gray border */
-  padding: 0.75rem; /* Add padding for better readability */
-  text-align: left; /* Align text to the left */
-}
-
-th {
-  background-color: #f4f4f4; /* Light gray header background */
-  font-weight: bold; /* Make header text bold */
-  text-transform: uppercase; /* Uppercase header text */
-}
-
-td:hover {
-  background-color: #eee; /* Highlight on hover */
-}
+    /* Remove the previous style block as we're using Tailwind classes now */
 </style>

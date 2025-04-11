@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { app } from '../../wailsjs/go/models';
+    import { models } from '../../wailsjs/go/models';
     import { formatFileSize } from '../lib/utils';
 
-    export let match: app.PotentialMatchDetails;
+    export let match: models.PotentialMatchDetails;
     export let onClose: () => void;
 </script>
 
