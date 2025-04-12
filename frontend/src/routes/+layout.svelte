@@ -85,7 +85,6 @@
         <nav>
             <a href="/" class="nav-link" class:active={$page.url.pathname === '/'}>Home</a>
             <a href="/about" class="nav-link" class:active={$page.url.pathname === '/about'}>About</a>
-            <a href="/test" class="nav-link" class:active={$page.url.pathname === '/test'}>Test</a>
             <button class="nav-button" on:click={openScanModal}>
                 <span class="button-icon">+</span>
                 Scan
