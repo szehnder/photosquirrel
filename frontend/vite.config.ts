@@ -35,6 +35,6 @@ export default defineConfig({
       }
     }
   },
-  base: process.env.NODE_ENV === 'production' ? './' : '/',
-  publicDir: 'dist'
+  base: './',
+  publicDir: false
 })
