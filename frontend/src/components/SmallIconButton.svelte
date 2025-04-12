@@ -1,7 +1,7 @@
 <script lang="ts">
     import Icon from '@iconify/svelte';
     
-    // export let title: string;
+    export let title: string = '';
     export let onClick: () => void;
     export let icon: string = 'mdi:delete'; // Default to delete icon, but can be overridden
     export let color: string = 'text-red-700'; // Default color, can be overridden
@@ -18,6 +18,7 @@
     on:keydown={(e) => e.key === 'Enter' && handleClick()}
     tabindex="0"
     role="button"
+    title={title}
 >    
     <!-- {title} -->
     <Icon icon={icon} style="width: 20px; height: 20px;" />

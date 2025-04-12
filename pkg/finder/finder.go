@@ -139,7 +139,7 @@ func findImageFiles(folder string, scanPassID uint, conf config.AppConfig) ([]mo
 				FileSize:   fi.Size(),
 				FilePath:   absPath,
 				Extension:  filepath.Ext(path),
-				ModifiedAt: fi.ModTime(),
+				ModifiedAt: fi.ModTime().UTC().Unix(),
 				ScanPassID: scanPassID,
 			}
 			images = append(images, imgFile)

@@ -10,6 +10,7 @@
             const result = await OpenDirectoryDialog();
             if (result) {
                 selectedFolder = result;
+                console.log('Selected folder:', selectedFolder);
             }
         } catch (err) {
             console.error('Error selecting directory:', err);

@@ -279,8 +279,18 @@
                     <option value={String(scan.id)} selected={selectedScan?.id === scan.id}>{scan.target} - {formatDate(scan.start_time)}</option>
                 {/each}
             </select>
-            {#if selectedScan}
-                <div class="flex items-center">
+            <div class="flex items-center gap-2">
+                <SmallButton 
+                    onClick={() => {
+                        GetScanPasses().then((scans) => {
+                            recentScans = scans;
+                        });
+                    }}
+                    color="text-white"
+                    icon="mdi:refresh"
+                    title="Refresh scan list"
+                />
+                {#if selectedScan}
                     <SmallButton 
                         onClick={() => {
                             if (selectedScan) {
@@ -289,9 +299,10 @@
                         }}
                         color="text-white"
                         icon="mdi:delete"
+                        title="Delete scan"
                     />
-                </div>
-            {/if}
+                {/if}
+            </div>
         </div>
     </header>
     {#if showMatchComparison && selectedMatch}

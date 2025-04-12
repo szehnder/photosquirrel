@@ -188,7 +188,12 @@ func (a *App) GetConfig() ConfigResponse {
 
 // StartScan initiates a new scan of the specified folder
 func (a *App) StartScan(folderPath string) error {
-	return finder.Run(folderPath)
+	go func() {
+		if err := finder.Run(folderPath); err != nil {
+			log.Printf("Error running scan: %v", err)
+		}
+	}()
+	return nil
 }
 
 // OpenDirectoryDialog opens a native directory picker dialog and returns the selected path

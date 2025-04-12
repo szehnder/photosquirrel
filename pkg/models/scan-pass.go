@@ -4,18 +4,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// Wrapper types for Wails compatibility
-// type ScanPass struct {
-// 	ID               uint   `json:"id"`
-// 	Target           string `json:"target"`
-// 	StartTime        string `json:"start_time"`
-// 	FinishedTime     string `json:"finished_time"`
-// 	FilesFound       int64  `json:"files_found"`
-// 	ImagesFound      int64  `json:"images_found"`
-// 	PotentialMatches uint   `json:"potential_matches"`
-// 	ErrorMsg         string `json:"error_msg"`
-// }
-
 type ScanPass struct {
 	gorm.Model
 	ID                uint        `json:"id"`

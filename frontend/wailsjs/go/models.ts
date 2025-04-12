@@ -94,8 +94,7 @@ export namespace models {
 	    image_hash: any;
 	    hash_kind: number;
 	    hash_error?: string;
-	    // Go type: time
-	    modified_at: any;
+	    modified_at: number;
 	    extension: string;
 	    scan_pass_id: number;
 	    decode_error?: string;
@@ -120,7 +119,7 @@ export namespace models {
 	        this.image_hash = this.convertValues(source["image_hash"], null);
 	        this.hash_kind = source["hash_kind"];
 	        this.hash_error = source["hash_error"];
-	        this.modified_at = this.convertValues(source["modified_at"], null);
+	        this.modified_at = source["modified_at"];
 	        this.extension = source["extension"];
 	        this.scan_pass_id = source["scan_pass_id"];
 	        this.decode_error = source["decode_error"];

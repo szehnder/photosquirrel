@@ -40,20 +40,29 @@
         selectedFolder = '';
     }
 
-
-
-     function startScan() {
+    function startScan() {
+        console.log('startScan called with selectedFolder:', selectedFolder);
         if (selectedFolder) {
-            StartScan(selectedFolder).then(() => {
-                console.log('Scan started successfully');
-                // Refresh the list of scans
-                GetScanPasses().then((scans) => {
+            console.log('Starting scan for folder:', selectedFolder);
+            StartScan(selectedFolder)
+                .then((result) => {
+                    console.log('Scan started successfully, result:', result);
+                    // Refresh the list of scans
+                    return GetScanPasses();
+                })
+                .then((scans) => {
+                    console.log('Got updated scan list:', scans);
                     recentScans = scans;
+                    // Close the modal after successful scan start
+                    closeScanModal();
+                })
+                .catch((error) => {
+                    console.error('Error in scan process:', error);
+                    // Show error to user
+                    alert('Failed to start scan: ' + (error instanceof Error ? error.message : String(error)));
                 });
-            }).catch((error) => {
-                console.error('Error starting scan:', error);
-                error = 'Failed to start scan: ' + (error instanceof Error ? error.message : String(error));
-            });
+        } else {
+            console.warn('No folder selected for scan');
         }
     }
 </script>
@@ -98,7 +107,7 @@
 
 {#if showScanModal}
     <NewScanModal
-        selectedFolder={selectedFolder}
+        bind:selectedFolder
         onClose={closeScanModal}
         onStart={startScan}
     />
