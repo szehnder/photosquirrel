@@ -44,7 +44,7 @@ func Run(folder string) error {
 	p := mpb.New()
 
 	scan := models.ScanPass{
-		StartTime:         time.Now(),
+		StartTime:         time.Now().Unix(),
 		Target:            folder,
 		SizeThreshold:     uint(conf.SizeThreshold),
 		DistanceThreshold: uint(conf.DistanceThreshold),
@@ -116,8 +116,8 @@ func Run(folder string) error {
 		log.Fatalf("Error counting potential matches: %v", err)
 	}
 	scan.PotentialMatches = uint(cnt)
-	scan.FinishedTime = time.Now()
-	scan.Duration = scan.FinishedTime.Sub(scan.StartTime)
+	scan.FinishedTime = time.Now().Unix()
+	scan.Duration = scan.FinishedTime - scan.StartTime
 	if err := db.Save(&scan).Error; err != nil {
 		log.Fatalf("Error saving scan pass: %v", err)
 	}

@@ -11,7 +11,7 @@ export function GetConfig():Promise<app.ConfigResponse>;
 
 export function GetPotentialMatches(arg1:number):Promise<Array<models.PotentialMatchDetails>>;
 
-export function GetScanImages(arg1:number,arg2:number,arg3:number,arg4:string,arg5:string):Promise<app.GetScanImagesResponse>;
+export function GetScanImages(arg1:number,arg2:number,arg3:number,arg4:string,arg5:string):Promise<models.GetScanImagesResponse>;
 
 export function GetScanPassDetails(arg1:number):Promise<models.ScanPass>;
 

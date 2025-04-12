@@ -3,7 +3,8 @@
     import '../app.css';
     import { page } from '$app/stores';
     import { onMount } from 'svelte';
-    import { OpenDirectoryDialog, StartScan, GetScanPasses } from '../../wailsjs/go/app/App.js';
+    import NewScanModal from '../components/NewScanModal.svelte';
+    import { StartScan, GetScanPasses } from '../../wailsjs/go/app/App.js';
     import logo from '../assets/symbol.png';
 
     let isDarkMode = false;
@@ -39,16 +40,7 @@
         selectedFolder = '';
     }
 
-    async function browseFolder() {
-        try {
-            const result = await OpenDirectoryDialog();
-            if (result) {
-                selectedFolder = result;
-            }
-        } catch (err) {
-            console.error('Error selecting directory:', err);
-        }
-    }
+
 
      function startScan() {
         if (selectedFolder) {
@@ -72,7 +64,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Manifold+CF:wght@600&display=swap" rel="stylesheet">
 </svelte:head>
 
-<header class="header">
+<header class="main-header">
     <div class="header-content">
         <div class="logo-container">
             <img src={logo} alt="Squirrel Application Logo" class="logo-image" />
@@ -105,61 +97,11 @@
 </main>
 
 {#if showScanModal}
-    <div 
-        class="modal-overlay" 
-        on:click={closeScanModal} 
-        on:keydown={(e) => e.key === 'Escape' && closeScanModal()}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Scan folder selection"
-        tabindex="0"
-    >
-        <div 
-            class="modal-content" 
-            role="document"
-            aria-labelledby="modal-title"
-        >
-            <h2 id="modal-title">Start New Scan</h2>
-            <div class="modal-body">
-                <div class="folder-input-group">
-                    <label for="folder-path" class="sr-only">Folder path to scan</label>
-                    <input 
-                        type="text" 
-                        id="folder-path" 
-                        bind:value={selectedFolder}
-                        placeholder="Enter folder path to scan..."
-                        aria-required="true"
-                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                    />
-                    <button 
-                        class="browse-button" 
-                        on:click={browseFolder}
-                        aria-label="Browse for folder"
-                    >
-                        <span class="folder-icon" aria-hidden="true">📁</span>
-                        Browse
-                    </button>
-                </div>
-            </div>
-            <div class="modal-actions">
-                <button 
-                    class="modal-button cancel" 
-                    on:click={closeScanModal}
-                    aria-label="Cancel scan"
-                >
-                    Cancel
-                </button>
-                <button 
-                    class="modal-button confirm" 
-                    on:click={startScan} 
-                    disabled={!selectedFolder}
-                    aria-label="Start scan"
-                >
-                    Start Scan
-                </button>
-            </div>
-        </div>
-    </div>
+    <NewScanModal
+        selectedFolder={selectedFolder}
+        onClose={closeScanModal}
+        onStart={startScan}
+    />
 {/if}
 
 <style>
@@ -180,7 +122,7 @@
         --color-border: #404040;
     }
 
-    .header {
+    .main-header {
         background-color: #590d82;
         padding: 1rem;
         box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
@@ -189,7 +131,7 @@
         top: 0;
         left: 0;
         right: 0;
-        z-index: 1000;
+        /* z-index: 1000; */
         height: 75px;
         width: 100%;
     }
@@ -246,7 +188,12 @@
         color: var(--color-text);
         height: calc(100vh - 75px); /* Viewport height minus header height */
         margin-top: 75px;
+        margin-left: auto;
+        margin-right: auto;
+        max-width: 1200px; /* Maximum width for content */
+        width: 100%;
         box-sizing: border-box;
+        padding: 0 1rem; /* Add some padding on the sides */
     }
 
     .nav-link {
@@ -306,112 +253,5 @@
 
     .button-icon {
         margin-right: 0.5rem;
-    }
-
-    .modal-overlay {
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background-color: rgba(0, 0, 0, 0.5);
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        z-index: 1000;
-    }
-
-    .modal-content {
-        background-color: var(--color-bg-1);
-        padding: 2rem;
-        border-radius: 0.5rem;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-        width: 100%;
-        max-width: 500px;
-    }
-
-    .modal-body {
-        margin: 1.5rem 0;
-    }
-
-    .modal-body input {
-        width: 100%;
-        padding: 0.5rem;
-        margin-top: 0.5rem;
-        border: 1px solid var(--color-border);
-        border-radius: 0.25rem;
-        background-color: var(--color-bg-2);
-        color: #000000;
-    }
-
-    :global(.dark-theme) .modal-body input {
-        color: #000000;
-        background-color: #ffffff;
-    }
-
-    .modal-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 1rem;
-    }
-
-    .modal-button {
-        padding: 0.5rem 1rem;
-        border: none;
-        border-radius: 0.25rem;
-        cursor: pointer;
-        transition: background-color 0.2s;
-    }
-
-    .modal-button.cancel {
-        background-color: var(--color-bg-2);
-        color: var(--color-text);
-    }
-
-    .modal-button.confirm {
-        background-color: var(--color-accent);
-        color: var(--color-bg-1);
-    }
-
-    .modal-button.confirm:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-    }
-
-    .folder-input-group {
-        display: flex;
-        gap: 0.5rem;
-        margin: 1rem 0;
-    }
-
-    .folder-input-group input {
-        flex: 1;
-        padding: 0.5rem;
-        border: 1px solid var(--color-border);
-        border-radius: 0.25rem;
-        background-color: var(--color-bg-2);
-        color: var(--color-text);
-    }
-
-    .browse-button {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.5rem 1rem;
-        background-color: var(--color-accent);
-        color: var(--color-bg-1);
-        border: none;
-        border-radius: 0.25rem;
-        cursor: pointer;
-        transition: background-color 0.2s;
-    }
-
-    .browse-button:hover {
-        background-color: var(--color-accent);
-        opacity: 0.9;
-    }
-
-    .folder-icon {
-        font-size: 1rem;
     }
 </style> 

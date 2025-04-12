@@ -8,10 +8,14 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
 )
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+//go:embed appicon.png
+var icon []byte
 
 func main() {
 	// Create an instance of the app structure
@@ -19,7 +23,7 @@ func main() {
 
 	// Create application with options
 	err := wails.Run(&options.App{
-		Title:  "ImageHoarder",
+		Title:  "Photo Squirrel",
 		Width:  1024,
 		Height: 768,
 		AssetServer: &assetserver.Options{
@@ -29,6 +33,11 @@ func main() {
 		OnStartup:        app.Startup,
 		Bind: []interface{}{
 			app,
+		},
+		Linux: &linux.Options{
+			Icon:                icon,
+			WindowIsTranslucent: false,
+			ProgramName:         "Photo Squirrel",
 		},
 	})
 

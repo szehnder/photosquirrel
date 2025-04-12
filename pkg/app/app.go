@@ -199,12 +199,7 @@ func (a *App) OpenDirectoryDialog() (string, error) {
 }
 
 // GetScanImages returns paginated images for a scan pass
-func (a *App) GetScanImages(scanPassID uint, page int, pageSize int, sortBy string, sortOrder string) (GetScanImagesResponse, error) {
+func (a *App) GetScanImages(scanPassID uint, page int, pageSize int, sortBy string, sortOrder string) (models.GetScanImagesResponse, error) {
 	images, total, err := a.imageFileService.GetScanImages(a.ctx, int64(scanPassID), page, pageSize, sortBy, sortOrder)
-	return GetScanImagesResponse{Images: images, Total: total}, err
-}
-
-type GetScanImagesResponse struct {
-	Images []models.ImageFile `json:"images"`
-	Total  int64              `json:"total"`
+	return models.GetScanImagesResponse{Images: images, Total: total}, err
 }

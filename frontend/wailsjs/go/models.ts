@@ -72,38 +72,6 @@ export namespace app {
 		    return a;
 		}
 	}
-	export class GetScanImagesResponse {
-	    images: models.ImageFile[];
-	    total: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new GetScanImagesResponse(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.images = this.convertValues(source["images"], models.ImageFile);
-	        this.total = source["total"];
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
 	
 
 }
@@ -179,6 +147,39 @@ export namespace models {
 		    return a;
 		}
 	}
+	export class GetScanImagesResponse {
+	    images: ImageFile[];
+	    total: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new GetScanImagesResponse(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.images = this.convertValues(source["images"], ImageFile);
+	        this.total = source["total"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class PotentialMatchDetails {
 	    target_id: number;
 	    match_id: number;
@@ -241,15 +242,12 @@ export namespace models {
 	    target: string;
 	    files_found: number;
 	    images_found: number;
-	    // Go type: time
-	    start_time: any;
-	    // Go type: time
-	    finished_time: any;
+	    start_time: number;
+	    finished_time: number;
 	    duration: number;
 	    error_msg: string;
 	    image_files: ImageFile[];
-	    // Go type: time
-	    archived_at?: any;
+	    archived_at: number;
 	    size_threshold: number;
 	    distance_threshold: number;
 	    concurrent_workers: number;
@@ -269,12 +267,12 @@ export namespace models {
 	        this.target = source["target"];
 	        this.files_found = source["files_found"];
 	        this.images_found = source["images_found"];
-	        this.start_time = this.convertValues(source["start_time"], null);
-	        this.finished_time = this.convertValues(source["finished_time"], null);
+	        this.start_time = source["start_time"];
+	        this.finished_time = source["finished_time"];
 	        this.duration = source["duration"];
 	        this.error_msg = source["error_msg"];
 	        this.image_files = this.convertValues(source["image_files"], ImageFile);
-	        this.archived_at = this.convertValues(source["archived_at"], null);
+	        this.archived_at = source["archived_at"];
 	        this.size_threshold = source["size_threshold"];
 	        this.distance_threshold = source["distance_threshold"];
 	        this.concurrent_workers = source["concurrent_workers"];

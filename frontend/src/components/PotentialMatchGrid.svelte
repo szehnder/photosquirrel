@@ -1,53 +1,58 @@
 <script lang="ts">
-    import type { models } from '../../wailsjs/go/models';
+    import { createColumnHelper } from '@tanstack/table-core';
+    import { openMatchComparison } from '../lib/modalStore';
+    import type { PotentialMatch } from '../types';
     import TanStackTable from './TanStackTable.svelte';
     import type { ColumnDef } from '@tanstack/table-core';
 
-    export let matches: models.PotentialMatchDetails[] = [];
-    export let onMatchClick: (match: models.PotentialMatchDetails) => void;
+    export let matches: PotentialMatch[] = [];
+    export let onMatchClick: (match: PotentialMatch) => void;
 
-    interface ImageCell {
-        type: 'image';
-        props: {
-            base64: string | null;
-            alt: string;
-        };
-    }
+    const columnHelper = createColumnHelper<PotentialMatch>();
 
-    const columns: ColumnDef<models.PotentialMatchDetails>[] = [
+    const columns = [
         {
-            accessorKey: 'target_base64',
-            header: 'Preview',
-            cell: ({ row }) => {
-                const match = row.original;
-                if (match.target_base64) {
-                    return `<div class="w-24 h-24 overflow-hidden rounded"><img src="data:image/jpeg;base64,${match.target_base64}" alt="${match.target_filename}" class="w-full h-full object-cover" /></div>`;
-                } else {
-                    return `<div class="w-24 h-24 bg-surface-300 flex items-center justify-center rounded">No preview</div>`;
-                }
-            }
+            id: 'sourceImage',
+            header: 'Source Image',
+            accessorKey: 'sourceImage',
+            cell: info => `<img src="data:image/jpeg;base64,${info.getValue()}" alt="Source Image" class="w-8 h-8 object-cover rounded" />`
         },
         {
-            accessorKey: 'target_filename',
-            header: 'Filename',
-            cell: ({ row }) => row.original.target_filename
+            id: 'targetImage',
+            header: 'Target Image',
+            accessorKey: 'targetImage',
+            cell: info => `<img src="data:image/jpeg;base64,${info.getValue()}" alt="Target Image" class="w-8 h-8 object-cover rounded" />`
         },
         {
-            accessorKey: 'target_filepath',
-            header: 'Path',
-            cell: ({ row }) => row.original.target_filepath
+            id: 'similarity',
+            header: 'Similarity',
+            accessorKey: 'similarity',
+            cell: info => `${info.getValue()}%`
         },
         {
-            accessorKey: 'target_filesize',
-            header: 'Size',
-            cell: ({ row }) => {
-                const sizeInMB = (row.original.target_filesize / (1024 * 1024)).toFixed(2);
-                return `${sizeInMB} MB`;
+            id: 'decision',
+            header: 'Decision',
+            accessorKey: 'decision',
+            cell: info => {
+                const decision = info.getValue() as string | undefined;
+                if (!decision) return '-';
+                
+                const decisionMap = {
+                    'keep-original': 'Keep Original',
+                    'keep-match': 'Keep Match',
+                    'keep-both': 'Keep Both'
+                };
+                
+                return (
+                    `<span class="badge variant-filled-${decision === 'keep-both' ? 'tertiary' : 'success'}">
+                        ${decisionMap[decision as keyof typeof decisionMap]}
+                    </span>`
+                );
             }
         }
-    ];
+    ] as ColumnDef<PotentialMatch>[];
 
-    function handleRowClick(row: models.PotentialMatchDetails) {
+    function handleRowClick(row: PotentialMatch) {
         onMatchClick(row);
     }
 </script>
@@ -62,6 +67,7 @@
         sortOrder="asc"
         onPageChange={() => {}}
         onSort={() => {}}
+        onRowClick={handleRowClick}
     />
 </div>
 

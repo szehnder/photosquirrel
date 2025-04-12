@@ -9,12 +9,14 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5173,
     fs: {
-      allow: ['..']
+      allow: ['..', '../wailsjs']
     }
   },
   resolve: {
     alias: {
-      '@skeletonlabs/skeleton': resolve(__dirname, 'node_modules/@skeletonlabs/skeleton')
+      '@skeletonlabs/skeleton': resolve(__dirname, 'node_modules/@skeletonlabs/skeleton'),
+      '@wailsjs/go': resolve(__dirname, 'wailsjs/go'),
+      '@wailsjs/runtime': resolve(__dirname, 'wailsjs/runtime')
     }
   },
   optimizeDeps: {
@@ -26,6 +28,13 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    emptyOutDir: true
-  }
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks: undefined
+      }
+    }
+  },
+  base: process.env.NODE_ENV === 'production' ? './' : '/',
+  publicDir: 'dist'
 })

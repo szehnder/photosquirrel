@@ -44,11 +44,11 @@ var _ = Describe("ScanPass", func() {
 				Target:       "target",
 				FilesFound:   1,
 				ImagesFound:  1,
-				StartTime:    now,
-				FinishedTime: now.Add(time.Hour),
+				StartTime:    now.Unix(),
+				FinishedTime: now.Add(time.Hour).Unix(),
 				ErrorMsg:     "",
 				ImageFiles:   nil,
-				ArchivedAt:   nil,
+				ArchivedAt:   0,
 			}
 			rows = sqlmock.NewRows([]string{"id", "target", "files_found", "images_found", "start_time", "finished_time", "error_msg", "image_files", "archived_at"}).
 				AddRow(1, pass.Target, pass.FilesFound, pass.ImagesFound, pass.StartTime, pass.FinishedTime, pass.ErrorMsg, nil, nil)
@@ -64,10 +64,10 @@ var _ = Describe("ScanPass", func() {
 			Expect(first.Target).Should(Equal("target"))
 			Expect(first.FilesFound).Should(Equal(int64(1)))
 			Expect(first.ImagesFound).Should(Equal(int64(1)))
-			Expect(first.StartTime).Should(Equal(now))
-			Expect(first.FinishedTime).Should(Equal(now.Add(time.Hour)))
+			Expect(first.StartTime).Should(Equal(now.Unix()))
+			Expect(first.FinishedTime).Should(Equal(now.Add(time.Hour).Unix()))
 			Expect(first.ErrorMsg).Should(Equal(""))
-			Expect(first.ArchivedAt).Should(BeNil())
+			Expect(first.ArchivedAt).Should(Equal(int64(0)))
 		})
 		It("should return nil", func() {
 			noRows := sqlmock.NewRows([]string{"id", "target", "files_found", "images_found", "start_time", "finished_time", "error_msg", "image_files", "archived_at"})
@@ -92,11 +92,11 @@ var _ = Describe("ScanPass", func() {
 				Target:       "target",
 				FilesFound:   1,
 				ImagesFound:  1,
-				StartTime:    now,
-				FinishedTime: now.Add(time.Hour),
+				StartTime:    now.Unix(),
+				FinishedTime: now.Add(time.Hour).Unix(),
 				ErrorMsg:     "",
 				ImageFiles:   nil,
-				ArchivedAt:   nil,
+				ArchivedAt:   0,
 			}
 			rows = sqlmock.NewRows([]string{"id", "target", "files_found", "images_found", "start_time", "finished_time", "error_msg", "image_files", "archived_at", "deleted_at"}).
 				AddRow(1, pass.Target, pass.FilesFound, pass.ImagesFound, pass.StartTime, pass.FinishedTime, pass.ErrorMsg, nil, nil, nil)
@@ -138,11 +138,11 @@ var _ = Describe("ScanPass", func() {
 				Target:       "target",
 				FilesFound:   1,
 				ImagesFound:  1,
-				StartTime:    now,
-				FinishedTime: now.Add(time.Hour),
+				StartTime:    now.Unix(),
+				FinishedTime: now.Add(time.Hour).Unix(),
 				ErrorMsg:     "",
 				ImageFiles:   nil,
-				ArchivedAt:   nil,
+				ArchivedAt:   0,
 			}
 			rows = sqlmock.NewRows([]string{"id", "target", "files_found", "images_found", "start_time", "finished_time", "error_msg", "image_files", "archived_at", "deleted_at"}).
 				AddRow(1, pass.Target, pass.FilesFound, pass.ImagesFound, pass.StartTime, pass.FinishedTime, pass.ErrorMsg, nil, nil, nil)

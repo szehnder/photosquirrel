@@ -1,8 +1,6 @@
 package models
 
 import (
-	"time"
-
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -13,6 +11,6 @@ type PotentialMatch struct {
 	Match        int64          `gorm:"uniqueIndex:compositeindex;index;not null" json:"match"`
 	Confidence   uint           `json:"confidence"`
 	MatchDetails datatypes.JSON `json:"match_details"`
-	IgnoredAt    time.Time      `json:"ignored_at"`
-	ArchivedAt   time.Time      `json:"archived_at"`
+	IgnoredAt    int64         `json:"ignored_at"`
+	ArchivedAt   int64         `json:"archived_at"`
 }

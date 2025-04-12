@@ -1,16 +1,18 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { app, models } from '../../wailsjs/go/models';
+    import { models } from '../../wailsjs/go/models';
     import { GetScanPasses, GetPotentialMatches, DeleteScanPass, GetScanImages } from '../../wailsjs/go/app/App';
     import SmallButton from '../components/SmallIconButton.svelte';
     import ImagesGrid from '../components/ImagesGrid.svelte';
     import ImageComparisonModal from '../components/ImageComparisonModal.svelte';
     import ImageGrid from '../components/PotentialMatchGrid.svelte';
     import PotentialMatchGrid from '../components/PotentialMatchGrid.svelte';
+    import type { PotentialMatch } from '../types';
 
     let recentScans: models.ScanPass[] = [];
     let selectedScan: models.ScanPass | null = null;
     let matches: models.PotentialMatchDetails[] = [];
+    let transformedMatches: PotentialMatch[] = [];
     let images: models.ImageFile[] = [];
     let totalImages = 0;
     let currentPage = 1;
@@ -24,17 +26,13 @@
     let showMatchComparison = false;
     let selectedMatch: models.PotentialMatchDetails | null = null;
 
-    function formatDate(dateStr: string): string {
-        console.log('Formatting date:', dateStr);
+    function formatDate(dateInt: number): string {
         try {
-            const date = new Date(dateStr);
+            const date = new Date(dateInt);
             if (isNaN(date.getTime())) {
-                console.log('Invalid date string:', dateStr);
                 return 'Invalid date';
             }
-            
             const formatted = `${date.toLocaleDateString()} at ${date.toLocaleTimeString()}`;
-            console.log('Formatted date:', formatted);
             return formatted;
         } catch (e) {
             console.error('Error formatting date:', e);
@@ -60,7 +58,7 @@
             }
 
             console.log('Calling GetScanPasses...');
-             GetScanPasses().then((scans) => {
+             GetScanPasses().then((scans: models.ScanPass[]) => {
                 console.log('Got scan passes:', scans);
                 loading = false;
                 recentScans = scans;
@@ -68,7 +66,7 @@
                 // Restore the selected scan from localStorage
                 const savedScanId = localStorage.getItem('selectedScanId');
                 if (savedScanId) {
-                    const scan = scans.find(s => s.id === parseInt(savedScanId));
+                    const scan = scans.find((s: models.ScanPass) => s.id === parseInt(savedScanId));
                     if (scan) {
                         handleScanSelect(scan);
                     }
@@ -89,17 +87,27 @@
     function loadScanMatches(scanId: number): Promise<void> {
         console.log('Loading matches for scan:', scanId);
         return GetPotentialMatches(scanId)
-            .then((newMatches) => {
+            .then((newMatches: models.PotentialMatchDetails[]) => {
                 console.log('Got matches:', newMatches);
                 // Sort matches by target file size descending
-                newMatches.sort((a, b) => b.target_filesize - a.target_filesize);
+                newMatches.sort((a: models.PotentialMatchDetails, b: models.PotentialMatchDetails) => b.target_filesize - a.target_filesize);
                 matches = newMatches;
+                transformedMatches = newMatches.map((match: models.PotentialMatchDetails) => ({
+                    sourceImage: match.target_base64 || '',
+                    targetImage: match.match_base64 || '',
+                    similarity: match.target_filesize, // TODO: Replace with actual similarity metric
+                    originalMatch: match // Keep reference to original match
+                }));
             })
-            .catch((e) => {
+            .catch((e: unknown) => {
                 console.error('Error loading matches:', e);
                 error = 'Failed to load scan matches: ' + (e instanceof Error ? e.message : String(e));
                 throw e; // Re-throw to propagate the error
             });
+    }
+
+    function handleMatchClick(match: PotentialMatch) {
+        openMatchComparison(match.originalMatch);
     }
 
     function parseExifData(data: string | null | number[]): number[] {
@@ -117,12 +125,12 @@
 
     function loadScanImages(scanId: number): Promise<void> {
         return GetScanImages(scanId, currentPage, pageSize, sortBy, sortOrder)
-            .then((response: app.GetScanImagesResponse) => {
+            .then((response: models.GetScanImagesResponse) => {
                 console.log('Scan Images Response:', {
                     total: response.total,
                     page: currentPage,
                     pageSize: pageSize,
-                    images: response.images.map(img => ({
+                    images: response.images.map((img: models.ImageFile) => ({
                         id: img.ID,
                         filename: img.filename,
                         size: formatFileSize(img.file_size),
@@ -132,7 +140,7 @@
                 images = response.images;
                 totalImages = response.total;
             })
-            .catch((error) => {
+            .catch((error: unknown) => {
                 console.error('Error loading scan images:', error);
                 error = 'Failed to load scan images: ' + (error instanceof Error ? error.message : String(error));
                 throw error;
@@ -212,7 +220,7 @@
                     totalImages = 0;
                 }
             })
-            .catch((e) => {
+            .catch((e: unknown) => {
                 error = 'Failed to delete scan: ' + (e instanceof Error ? e.message : String(e));
             })
             .finally(() => {
@@ -235,6 +243,12 @@
         showMatchComparison = false;
         selectedMatch = null;
     }
+
+    function handleMatchDecision(decision: 'keep-original' | 'keep-match' | 'keep-both') {
+        // TODO: Implement the logic to handle the decision
+        console.log('Decision made:', decision);
+        // You might want to make an API call here to persist the decision
+    }
 </script>
 
 <div class=" flex flex-col">
@@ -253,7 +267,7 @@
                         images = [];
                         totalImages = 0;
                     } else {
-                        const scan = recentScans.find(s => s.id === parseInt(selectedOption.value));
+                        const scan = recentScans.find(s => s.id === parseInt(String(selectedOption.value)));
                         if (scan) {
                             handleScanSelect(scan);
                         }
@@ -262,7 +276,7 @@
             >
                 <option value="null">Select a scan...</option>
                 {#each recentScans as scan}
-                    <option value={scan.id} selected={selectedScan?.id === scan.id}>{scan.target} - {formatDate(scan.start_time)}</option>
+                    <option value={String(scan.id)} selected={selectedScan?.id === scan.id}>{scan.target} - {formatDate(scan.start_time)}</option>
                 {/each}
             </select>
             {#if selectedScan}
@@ -280,7 +294,15 @@
             {/if}
         </div>
     </header>
-
+    {#if showMatchComparison && selectedMatch}
+    <div class="fixed inset-0 z-50 border-2 border-gray-200 dark:border-gray-700">
+        <ImageComparisonModal 
+            match={selectedMatch} 
+            onClose={closeMatchComparison}
+            onDecision={handleMatchDecision}
+        />
+    </div>
+{/if}
     <!-- Content area with its own scrolling context -->
     <div class="flex-1 overflow-auto">
         <div class="p-4">
@@ -294,6 +316,15 @@
                 </div>
             {:else}
                 {#if selectedScan}
+                    {#if matches.length > 0}
+                    <h2>Potential Matches</h2>
+                        <PotentialMatchGrid 
+                            matches={transformedMatches}
+                            onMatchClick={handleMatchClick}
+                        />
+                    {/if}
+
+                    <h2 class="mt-6">All Images</h2>
                     <ImagesGrid
                         {images}
                         {currentPage}
@@ -303,14 +334,6 @@
                         onPageChange={handlePageChange}
                         onSort={handleSort}
                     />
-
-                    {#if matches.length > 0}
-                    <h2>Potential Matches</h2>
-                        <PotentialMatchGrid 
-                            matches={matches}
-                            onMatchClick={openMatchComparison}
-                        />
-                    {/if}
                 {:else}
                     <div class="card p-4">
                         <p>No scan selected.</p>
@@ -318,12 +341,7 @@
                 {/if}
             {/if}
 
-            {#if showMatchComparison && selectedMatch}
-                <ImageComparisonModal 
-                    match={selectedMatch} 
-                    onClose={closeMatchComparison} 
-                />
-            {/if}
+         
         </div>
     </div>
 

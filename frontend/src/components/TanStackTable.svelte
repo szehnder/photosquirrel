@@ -13,6 +13,7 @@
 
     export let onPageChange: (page: number) => void;
     export let onSort: (field: string) => void;
+    export let onRowClick: (row: T) => void = () => {};
 
     // Debug logging for initial props
     $: console.log('Initial Data:', data);
@@ -123,7 +124,10 @@
                 </thead>
                 <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
                     {#each $rows as row}
-                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors duration-150">
+                        <tr 
+                            class="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors duration-150 cursor-pointer"
+                            on:click={() => onRowClick(row.original)}
+                        >
                             {#each row.getVisibleCells() as cell}
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
                                     {#if typeof cell.column.columnDef.cell === 'function'}
