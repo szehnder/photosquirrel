@@ -1,14 +1,17 @@
 package models
 
 import (
+	"time"
+
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 	"gorm.io/datatypes"
-	"gorm.io/gorm"
 )
 
 type ImageFile struct {
-	gorm.Model
+	ID          uint `gorm:"primarykey"`
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 	FileName    string          `json:"filename"`
 	FilePath    string          `json:"file_path"`
 	Thumbnail   []byte          `json:"thumbnail"`
@@ -16,7 +19,7 @@ type ImageFile struct {
 	ImageHash   decimal.Decimal `gorm:"index;type:decimal(40,0)" json:"image_hash"`
 	HashKind    int             `json:"hash_kind"`
 	HashError   *string         `json:"hash_error"`
-	ModifiedAt  int64           `json:"modified_at"`
+	ModifiedAt  time.Time       `json:"modified_at"`
 	Extension   string          `json:"extension"`
 	ScanPassID  uint            `gorm:"index" json:"scan_pass_id"`
 	DecodeError *string         `json:"decode_error"`

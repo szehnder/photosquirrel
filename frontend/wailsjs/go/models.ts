@@ -84,8 +84,6 @@ export namespace models {
 	    CreatedAt: any;
 	    // Go type: time
 	    UpdatedAt: any;
-	    // Go type: gorm
-	    DeletedAt: any;
 	    filename: string;
 	    file_path: string;
 	    thumbnail: number[];
@@ -94,7 +92,8 @@ export namespace models {
 	    image_hash: any;
 	    hash_kind: number;
 	    hash_error?: string;
-	    modified_at: number;
+	    // Go type: time
+	    modified_at: any;
 	    extension: string;
 	    scan_pass_id: number;
 	    decode_error?: string;
@@ -111,7 +110,6 @@ export namespace models {
 	        this.ID = source["ID"];
 	        this.CreatedAt = this.convertValues(source["CreatedAt"], null);
 	        this.UpdatedAt = this.convertValues(source["UpdatedAt"], null);
-	        this.DeletedAt = this.convertValues(source["DeletedAt"], null);
 	        this.filename = source["filename"];
 	        this.file_path = source["file_path"];
 	        this.thumbnail = source["thumbnail"];
@@ -119,7 +117,7 @@ export namespace models {
 	        this.image_hash = this.convertValues(source["image_hash"], null);
 	        this.hash_kind = source["hash_kind"];
 	        this.hash_error = source["hash_error"];
-	        this.modified_at = source["modified_at"];
+	        this.modified_at = this.convertValues(source["modified_at"], null);
 	        this.extension = source["extension"];
 	        this.scan_pass_id = source["scan_pass_id"];
 	        this.decode_error = source["decode_error"];
@@ -235,18 +233,18 @@ export namespace models {
 	    CreatedAt: any;
 	    // Go type: time
 	    UpdatedAt: any;
-	    // Go type: gorm
-	    DeletedAt: any;
-	    id: number;
 	    target: string;
 	    files_found: number;
 	    images_found: number;
-	    start_time: number;
-	    finished_time: number;
+	    // Go type: time
+	    start_time: any;
+	    // Go type: time
+	    finished_time: any;
 	    duration: number;
 	    error_msg: string;
 	    image_files: ImageFile[];
-	    archived_at: number;
+	    // Go type: time
+	    archived_at?: any;
 	    size_threshold: number;
 	    distance_threshold: number;
 	    concurrent_workers: number;
@@ -261,17 +259,15 @@ export namespace models {
 	        this.ID = source["ID"];
 	        this.CreatedAt = this.convertValues(source["CreatedAt"], null);
 	        this.UpdatedAt = this.convertValues(source["UpdatedAt"], null);
-	        this.DeletedAt = this.convertValues(source["DeletedAt"], null);
-	        this.id = source["id"];
 	        this.target = source["target"];
 	        this.files_found = source["files_found"];
 	        this.images_found = source["images_found"];
-	        this.start_time = source["start_time"];
-	        this.finished_time = source["finished_time"];
+	        this.start_time = this.convertValues(source["start_time"], null);
+	        this.finished_time = this.convertValues(source["finished_time"], null);
 	        this.duration = source["duration"];
 	        this.error_msg = source["error_msg"];
 	        this.image_files = this.convertValues(source["image_files"], ImageFile);
-	        this.archived_at = source["archived_at"];
+	        this.archived_at = this.convertValues(source["archived_at"], null);
 	        this.size_threshold = source["size_threshold"];
 	        this.distance_threshold = source["distance_threshold"];
 	        this.concurrent_workers = source["concurrent_workers"];

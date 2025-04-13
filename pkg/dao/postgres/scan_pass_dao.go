@@ -26,12 +26,12 @@ func (dao *ScanPassDAO) FindAll(includeArchive bool) ([]models.ScanPass, error) 
 	var scanPasses []models.ScanPass
 	query := dao.DB.Debug().Model(&scanPasses)
 	if !includeArchive {
-		query = query.Where("archived_at IS NULL OR archived_at = 0")
+		query = query.Where("archived_at IS NULL")
 	}
 	err := query.Order("id desc").Find(&scanPasses).Error
 	return scanPasses, err
 }
 
 func (dao *ScanPassDAO) Archive(id uint) error {
-	return dao.DB.Debug().Exec("UPDATE scan_passes SET archived_at = EXTRACT(EPOCH FROM now()) WHERE id = ?", id).Error
+	return dao.DB.Debug().Exec("UPDATE scan_passes SET archived_at = NOW() WHERE id = ?", id).Error
 }
