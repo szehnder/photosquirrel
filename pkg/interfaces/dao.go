@@ -1,0 +1,25 @@
+package interfaces
+
+import (
+	models "github.com/szehnder/imagehoarder/pkg/models"
+)
+
+type ScanPassDAO interface {
+	Find(id uint) (models.ScanPass, error)
+	FindAll(includeArchive bool) ([]models.ScanPass, error)
+	Archive(id uint) error
+}
+
+type PotentialMatchDetailsDAO interface {
+	FindByScanPassId(scanPassID int64) ([]models.PotentialMatchDetails, error)
+}
+
+type PotentialMatchDAO interface {
+	Ignore(ID int64) error
+	Archive(ID int64) error
+}
+
+type ImageFileDAO interface {
+	Find(id uint) (models.ImageFile, error)
+	FindByScanPassId(scanPassID uint, page int, pageSize int, sortBy string, sortOrder string) ([]models.ImageFile, int64, error)
+}

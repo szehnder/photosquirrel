@@ -2,20 +2,28 @@ package core
 
 import (
 	"context"
-	"encoding/base64"
-	"os"
 
+	"github.com/samber/do"
+	"github.com/szehnder/imagehoarder/pkg/interfaces"
 	"github.com/szehnder/imagehoarder/pkg/models"
-	postgresdao "github.com/szehnder/imagehoarder/pkg/postgres-dao"
 	"gorm.io/gorm"
 )
 
 type PotentialMatchService struct {
-	db *gorm.DB
+	db         *gorm.DB
+	detailsDAO interfaces.PotentialMatchDetailsDAO
+	matchDAO   interfaces.PotentialMatchDAO
 }
 
-func NewPotentialMatchService(db *gorm.DB) *PotentialMatchService {
-	return &PotentialMatchService{db: db}
+func NewPotentialMatchService(injector *do.Injector) (*PotentialMatchService, error) {
+	db := do.MustInvoke[*gorm.DB](injector)
+	detailsDAO := do.MustInvoke[interfaces.PotentialMatchDetailsDAO](injector)
+	matchDAO := do.MustInvoke[interfaces.PotentialMatchDAO](injector)
+	return &PotentialMatchService{
+		db:         db,
+		detailsDAO: detailsDAO,
+		matchDAO:   matchDAO,
+	}, nil
 }
 
 // GetPotentialMatches retrieves all potential matches for a scan pass
@@ -28,11 +36,11 @@ func (s *PotentialMatchService) GetPotentialMatches(ctx context.Context, scanPas
 	// Load image thumbnails
 	for i := range matches {
 		// Load target image thumbnail
-		if targetThumb, err := loadImageThumbnail(matches[i].TargetFilepath); err == nil {
+		if targetThumb, err := LoadImageThumbnail(matches[i].TargetFilepath); err == nil {
 			matches[i].TargetBase64 = targetThumb
 		}
 		// Load match image thumbnail
-		if matchThumb, err := loadImageThumbnail(matches[i].MatchFilepath); err == nil {
+		if matchThumb, err := LoadImageThumbnail(matches[i].MatchFilepath); err == nil {
 			matches[i].MatchBase64 = matchThumb
 		}
 	}
@@ -42,21 +50,10 @@ func (s *PotentialMatchService) GetPotentialMatches(ctx context.Context, scanPas
 
 // IgnorePotentialMatch marks a potential match as ignored
 func (s *PotentialMatchService) IgnorePotentialMatch(ctx context.Context, matchID int64) error {
-	dao := postgresdao.NewPotentialMatchDAO(s.db)
-	return dao.Ignore(matchID)
+	return s.matchDAO.Ignore(matchID)
 }
 
 // ArchivePotentialMatch marks a potential match as archived
 func (s *PotentialMatchService) ArchivePotentialMatch(ctx context.Context, matchID int64) error {
-	dao := postgresdao.NewPotentialMatchDAO(s.db)
-	return dao.Archive(matchID)
-}
-
-// Helper function to load and encode image thumbnails
-func loadImageThumbnail(filepath string) (string, error) {
-	data, err := os.ReadFile(filepath)
-	if err != nil {
-		return "", err
-	}
-	return base64.StdEncoding.EncodeToString(data), nil
+	return s.matchDAO.Archive(matchID)
 }

@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"github.com/szehnder/imagehoarder/pkg/app"
+	"github.com/szehnder/imagehoarder/pkg/config"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
@@ -19,7 +20,12 @@ var icon []byte
 
 func main() {
 	// Create an instance of the app structure
-	app := app.NewApp()
+
+	// Setup dependencies before creating the app
+	injector := config.SetupDependencies(false)
+
+	// Create the app with the configured injector
+	app := app.NewApp(injector)
 
 	// Create application with options
 	err := wails.Run(&options.App{

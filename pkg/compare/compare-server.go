@@ -30,7 +30,8 @@ func StartServer() error {
 
 	// mux maps a type to a handler
 	mux := asynq.NewServeMux()
-	db, err := config.SetupDB(conf)
+	injector := config.SetupDependencies(false)
+	db, err := config.SetupDB(injector)
 	if err != nil {
 		return err
 	}

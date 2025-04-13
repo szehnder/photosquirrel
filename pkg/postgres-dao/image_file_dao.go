@@ -9,8 +9,8 @@ type ImageFileDAO struct {
 	DB *gorm.DB
 }
 
-func NewImageFileDAO(db *gorm.DB) ImageFileDAO {
-	return ImageFileDAO{DB: db}
+func NewImageFileDAO(db *gorm.DB) *ImageFileDAO {
+	return &ImageFileDAO{DB: db}
 }
 
 func (dao *ImageFileDAO) Find(id uint) (models.ImageFile, error) {

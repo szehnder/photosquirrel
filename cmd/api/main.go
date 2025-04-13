@@ -8,24 +8,17 @@ import (
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	"github.com/samber/do"
 	"github.com/szehnder/imagehoarder/pkg/config"
 	"github.com/szehnder/imagehoarder/pkg/core"
 )
 
 func main() {
-	conf, err := config.LoadConfig()
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	db, err := config.SetupDB(conf)
-	if err != nil {
-		log.Fatal(err)
-	}
+	injector := config.SetupDependencies(false)
 
 	// Initialize core services
-	scanPassService := core.NewScanPassService(db)
-	potentialMatchService := core.NewPotentialMatchService(db)
+	scanPassService := do.MustInvoke[*core.ScanPassService](injector)
+	potentialMatchService := do.MustInvoke[*core.PotentialMatchService](injector)
 
 	r := gin.Default()
 

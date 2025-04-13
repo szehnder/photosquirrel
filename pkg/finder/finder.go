@@ -6,6 +6,7 @@ import (
 
 	"github.com/rwcarlsen/goexif/exif"
 	"github.com/rwcarlsen/goexif/tiff"
+	"github.com/samber/do"
 	"github.com/shopspring/decimal"
 	"github.com/szehnder/imagehoarder/pkg/config"
 	image_handler "github.com/szehnder/imagehoarder/pkg/image-handler"
@@ -32,14 +33,10 @@ type ProcessImageResult struct {
 }
 
 func Run(folder string) error {
-	conf, err := config.LoadConfig()
-	if err != nil {
-		return err
-	}
-	db, err := config.SetupDB(conf)
-	if err != nil {
-		return err
-	}
+	injector := do.DefaultInjector
+	conf := do.MustInvoke[config.AppConfig](injector)
+
+	db := do.MustInvoke[*gorm.DB](injector)
 
 	p := mpb.New()
 
@@ -59,7 +56,7 @@ func Run(folder string) error {
 
 	query := db.Model(&scan).Create(&scan)
 	if query.Error != nil {
-		return err
+		return query.Error
 	}
 
 	var images []models.ImageFile

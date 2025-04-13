@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 
+	"github.com/samber/do"
 	"github.com/szehnder/imagehoarder/pkg/models"
 	"gorm.io/gorm"
 )
@@ -11,8 +12,9 @@ type ScanPassService struct {
 	db *gorm.DB
 }
 
-func NewScanPassService(db *gorm.DB) *ScanPassService {
-	return &ScanPassService{db: db}
+func NewScanPassService(injector *do.Injector) (*ScanPassService, error) {
+	db := do.MustInvoke[*gorm.DB](injector)
+	return &ScanPassService{db: db}, nil
 }
 
 // GetScanPasses retrieves all scan passes ordered by creation date

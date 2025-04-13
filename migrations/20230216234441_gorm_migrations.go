@@ -3,6 +3,7 @@ package migrations
 import (
 	"database/sql"
 	"fmt"
+
 	"github.com/pressly/goose/v3"
 	"github.com/szehnder/imagehoarder/pkg/config"
 	"github.com/szehnder/imagehoarder/pkg/models"
@@ -12,8 +13,9 @@ import (
 var db *gorm.DB
 
 func init() {
-	conf, _ := config.LoadConfig()
-	db2, _ := config.SetupDB(conf)
+
+	injector := config.SetupDependencies(false)
+	db2, _ := config.SetupDB(injector)
 	db = db2
 	goose.AddMigration(upGormMigrations, downGormMigrations)
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/samber/do"
 	"github.com/szehnder/imagehoarder/pkg/models"
 	"gorm.io/gorm"
 )
@@ -13,8 +14,9 @@ type ImageFileService struct {
 	db *gorm.DB
 }
 
-func NewImageFileService(db *gorm.DB) *ImageFileService {
-	return &ImageFileService{db: db}
+func NewImageFileService(injector *do.Injector) (*ImageFileService, error) {
+	db := do.MustInvoke[*gorm.DB](injector)
+	return &ImageFileService{db: db}, nil
 }
 
 // GetScanImages returns paginated images for a scan pass

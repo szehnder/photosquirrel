@@ -3,11 +3,13 @@ package proof_sheet
 import (
 	"bytes"
 	_ "embed"
+	"image/jpeg"
+
+	"github.com/samber/do"
 	"github.com/signintech/gopdf"
 	"github.com/szehnder/imagehoarder/pkg/config"
 	image_handler "github.com/szehnder/imagehoarder/pkg/image-handler"
 	"github.com/szehnder/imagehoarder/pkg/models"
-	"image/jpeg"
 )
 
 //go:embed ttf/Ubuntu-L.ttf
@@ -34,12 +36,9 @@ func DrawPDF(scanPassID uint) (gopdf.GoPdf, error) {
 	if err := pdf.SetFont("loma", "", 10); err != nil {
 		return pdf, err
 	}
+	injector := do.New()
 
-	conf, err := config.LoadConfig()
-	if err != nil {
-		return pdf, err
-	}
-	db, err := config.SetupDB(conf)
+	db, err := config.SetupDB(injector)
 	if err != nil {
 		return pdf, err
 	}

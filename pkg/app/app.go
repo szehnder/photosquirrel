@@ -4,12 +4,12 @@ import (
 	"context"
 	"log"
 
+	"github.com/samber/do"
 	"github.com/szehnder/imagehoarder/pkg/config"
-	"github.com/szehnder/imagehoarder/pkg/core"
 	"github.com/szehnder/imagehoarder/pkg/finder"
+	"github.com/szehnder/imagehoarder/pkg/interfaces"
 	"github.com/szehnder/imagehoarder/pkg/models"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
-	"gorm.io/gorm"
 )
 
 type ConfigResponse struct {
@@ -36,16 +36,26 @@ type RedisConfig struct {
 // App struct
 type App struct {
 	ctx context.Context
-	db  *gorm.DB
-
-	scanPassService       *core.ScanPassService
-	potentialMatchService *core.PotentialMatchService
-	imageFileService      *core.ImageFileService
+	// db  *gorm.DB
+	// scanPassService       *core.ScanPassService
+	// potentialMatchService *core.PotentialMatchService
+	// imageFileService      *core.ImageFileService
+	config                   *config.AppConfig
+	imageFileDAO             interfaces.ImageFileDAO
+	scanPassDAO              interfaces.ScanPassDAO
+	potentialMatchDAO        interfaces.PotentialMatchDAO
+	potentialMatchDetailsDAO interfaces.PotentialMatchDetailsDAO
 }
 
 // NewApp creates a new App application struct
-func NewApp() *App {
-	return &App{}
+func NewApp(injector *do.Injector) *App {
+	return &App{
+		config:                   do.MustInvoke[*config.AppConfig](injector),
+		imageFileDAO:             do.MustInvoke[interfaces.ImageFileDAO](injector),
+		scanPassDAO:              do.MustInvoke[interfaces.ScanPassDAO](injector),
+		potentialMatchDAO:        do.MustInvoke[interfaces.PotentialMatchDAO](injector),
+		potentialMatchDetailsDAO: do.MustInvoke[interfaces.PotentialMatchDetailsDAO](injector),
+	}
 }
 
 // Startup is called when the app starts. The context is saved
@@ -53,28 +63,12 @@ func NewApp() *App {
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 	log.Println("ImageHoarder Wails app started")
-
-	// Load config and setup database
-	conf, err := config.LoadConfig()
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	db, err := config.SetupDB(conf)
-	if err != nil {
-		log.Fatal(err)
-	}
-	a.db = db
-
-	// Initialize services
-	a.scanPassService = core.NewScanPassService(db)
-	a.potentialMatchService = core.NewPotentialMatchService(db)
-	a.imageFileService = core.NewImageFileService(db)
 }
 
 // GetScanPasses returns all scan passes
 func (a *App) GetScanPasses() ([]models.ScanPass, error) {
-	scanPasses, err := a.scanPassService.GetScanPasses(a.ctx)
+	dao := a.scanPassDAO
+	scanPasses, err := dao.FindAll(false)
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +91,8 @@ func (a *App) GetScanPasses() ([]models.ScanPass, error) {
 
 // GetScanPassDetails returns details for a specific scan pass
 func (a *App) GetScanPassDetails(id uint) (*models.ScanPass, error) {
-	sp, err := a.scanPassService.GetScanPassDetails(a.ctx, int64(id))
+	dao := a.scanPassDAO
+	sp, err := dao.Find(uint(id))
 	if err != nil {
 		return nil, err
 	}
@@ -116,12 +111,14 @@ func (a *App) GetScanPassDetails(id uint) (*models.ScanPass, error) {
 
 // DeleteScanPass deletes a scan pass and all related data
 func (a *App) DeleteScanPass(id uint) error {
-	return a.scanPassService.DeleteScanPass(a.ctx, int64(id))
+	dao := a.scanPassDAO
+	return dao.Archive(uint(id))
 }
 
 // GetPotentialMatches returns all potential matches for a scan pass
 func (a *App) GetPotentialMatches(scanPassID uint) ([]models.PotentialMatchDetails, error) {
-	matches, err := a.potentialMatchService.GetPotentialMatches(a.ctx, int64(scanPassID))
+	dao := a.potentialMatchDetailsDAO
+	matches, err := dao.FindByScanPassId(int64(scanPassID))
 	if err != nil {
 		return nil, err
 	}
@@ -154,12 +151,14 @@ func (a *App) GetPotentialMatches(scanPassID uint) ([]models.PotentialMatchDetai
 
 // IgnorePotentialMatch marks a potential match as ignored
 func (a *App) IgnorePotentialMatch(matchID uint) error {
-	return a.potentialMatchService.IgnorePotentialMatch(a.ctx, int64(matchID))
+	dao := a.potentialMatchDAO
+	return dao.Ignore(int64(matchID))
 }
 
 // ArchivePotentialMatch marks a potential match as archived
 func (a *App) ArchivePotentialMatch(matchID uint) error {
-	return a.potentialMatchService.ArchivePotentialMatch(a.ctx, int64(matchID))
+	dao := a.potentialMatchDAO
+	return dao.Archive(int64(matchID))
 }
 
 // GetConfig returns the current application configuration
@@ -205,6 +204,7 @@ func (a *App) OpenDirectoryDialog() (string, error) {
 
 // GetScanImages returns paginated images for a scan pass
 func (a *App) GetScanImages(scanPassID uint, page int, pageSize int, sortBy string, sortOrder string) (models.GetScanImagesResponse, error) {
-	images, total, err := a.imageFileService.GetScanImages(a.ctx, int64(scanPassID), page, pageSize, sortBy, sortOrder)
+	dao := a.imageFileDAO
+	images, total, err := dao.FindByScanPassId(scanPassID, page, pageSize, sortBy, sortOrder)
 	return models.GetScanImagesResponse{Images: images, Total: total}, err
 }

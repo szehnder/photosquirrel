@@ -2,12 +2,14 @@ package compare
 
 import (
 	"fmt"
+	"log"
+	"strconv"
+
 	"github.com/hibiken/asynq"
+	"github.com/samber/do"
 	"github.com/szehnder/imagehoarder/pkg/config"
 	"github.com/szehnder/imagehoarder/pkg/models"
 	"github.com/szehnder/imagehoarder/pkg/tasks"
-	"log"
-	"strconv"
 )
 
 func Run(args ...string) error {
@@ -24,7 +26,8 @@ func Run(args ...string) error {
 }
 
 func getScanPassId(conf config.AppConfig, args ...string) (uint, error) {
-	db, err := config.SetupDB(conf)
+	injector := config.SetupDependencies(false)
+	db, err := config.SetupDB(injector)
 	if err != nil {
 		return 0, err
 	}
@@ -46,11 +49,12 @@ func getScanPassId(conf config.AppConfig, args ...string) (uint, error) {
 }
 
 func enqueueTasks(scanPassId uint) error {
-	conf, err := config.LoadConfig()
+	injector := config.SetupDependencies(false)
+	conf := do.MustInvoke[config.AppConfig](injector)
+	db, err := config.SetupDB(injector)
 	if err != nil {
 		return err
 	}
-	db, err := config.SetupDB(conf)
 
 	client := asynq.NewClient(asynq.RedisClientOpt{
 		Addr:     conf.RedisAddr(),

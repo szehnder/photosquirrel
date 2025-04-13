@@ -1,6 +1,8 @@
-package postgresdao
+package postgres
 
 import (
+	"github.com/samber/do"
+	"github.com/szehnder/imagehoarder/pkg/interfaces"
 	"gorm.io/gorm"
 )
 
@@ -8,8 +10,9 @@ type PotentialMatchDAO struct {
 	DB *gorm.DB
 }
 
-func NewPotentialMatchDAO(db *gorm.DB) PotentialMatchDAO {
-	return PotentialMatchDAO{DB: db}
+func NewPotentialMatchDAO(injector *do.Injector) (interfaces.PotentialMatchDAO, error) {
+	db := do.MustInvoke[*gorm.DB](injector)
+	return &PotentialMatchDAO{DB: db}, nil
 }
 
 func (dao *PotentialMatchDAO) Ignore(ID int64) error {

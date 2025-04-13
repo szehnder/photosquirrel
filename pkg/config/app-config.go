@@ -1,6 +1,7 @@
 package config
 
 import (
+	"context"
 	_ "embed"
 	"fmt"
 	"log"
@@ -8,6 +9,12 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/samber/do"
+	"github.com/szehnder/imagehoarder/pkg/core"
+	mongodao "github.com/szehnder/imagehoarder/pkg/dao/mongo"
+	postgresdao "github.com/szehnder/imagehoarder/pkg/dao/postgres"
+	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -25,6 +32,10 @@ type AppConfig struct {
 		Password string
 		Database string
 		Options  string
+	}
+	MongoDB struct {
+		URI      string
+		Database string
 	}
 	Redis struct {
 		Password string
@@ -67,6 +78,13 @@ func LoadConfig() (AppConfig, error) {
 			Database: getEnvOrDefault("PSQL_DATABASE", "imagehoarder"),
 			Options:  getEnvOrDefault("PSQL_OPTIONS", "sslmode=disable"),
 		},
+		MongoDB: struct {
+			URI      string
+			Database string
+		}{
+			URI:      getEnvOrDefault("MONGODB_URI", "mongodb://localhost:27017"),
+			Database: getEnvOrDefault("MONGODB_DATABASE", "imagehoarder"),
+		},
 		Redis: struct {
 			Password string
 			Host     string
@@ -107,7 +125,8 @@ func (c AppConfig) PSQLConnectionString() string {
 	return fmt.Sprintf("host=%v port=%v user=%v dbname=%v password=%v %v", c.PSQL.Host, c.PSQL.Port, c.PSQL.User, c.PSQL.Database, c.PSQL.Password, c.PSQL.Options)
 }
 
-func SetupDB(c AppConfig) (*gorm.DB, error) {
+func SetupDB(injector *do.Injector) (*gorm.DB, error) {
+	c := do.MustInvoke[AppConfig](injector)
 	newLogger := logger.New(
 		log.New(os.Stdout, "\r\n", log.LstdFlags), // io writer
 		logger.Config{
@@ -130,4 +149,66 @@ func SetupDB(c AppConfig) (*gorm.DB, error) {
 	}
 	pdb.SetMaxIdleConns(100)
 	return db, nil
+}
+
+func SetupMongoDB(injector *do.Injector) (*mongo.Database, error) {
+	c := do.MustInvoke[AppConfig](injector)
+	clientOptions := options.Client().ApplyURI(c.MongoDB.URI)
+	client, err := mongo.Connect(context.Background(), clientOptions)
+	if err != nil {
+		return nil, err
+	}
+
+	// Ping the MongoDB server to verify the connection
+	err = client.Ping(context.Background(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return client.Database(c.MongoDB.Database), nil
+}
+
+func SetupDependencies(useMongoDB bool) *do.Injector {
+	injector := do.DefaultInjector
+	// Provide configuration
+	config, err := LoadConfig()
+	if err != nil {
+		log.Fatalf("Failed to load config: %v", err)
+	}
+	do.ProvideValue(injector, &config)
+	do.ProvideValue(injector, config)
+
+	// Provide database connections
+	if useMongoDB {
+		do.Provide(injector, SetupMongoDB)
+	} else {
+		do.Provide(injector, SetupDB)
+	}
+
+	// Provide DAOs based on database type
+	if useMongoDB {
+		// MongoDB DAOs
+		do.Provide(injector, mongodao.NewImageFileDAO)
+		do.Provide(injector, mongodao.NewScanPassDAO)
+		do.Provide(injector, mongodao.NewPotentialMatchDetailsDAO)
+		do.Provide(injector, mongodao.NewPotentialMatchDAO)
+	} else {
+		// PostgreSQL DAOs
+		do.Provide(injector, postgresdao.NewImageFileDAO)
+		do.Provide(injector, postgresdao.NewScanPassDAO)
+		do.Provide(injector, postgresdao.NewPotentialMatchDetailsDAO)
+		do.Provide(injector, postgresdao.NewPotentialMatchDAO)
+	}
+
+	do.Provide(injector, core.NewScanPassService)
+	do.Provide(injector, core.NewPotentialMatchService)
+	do.Provide(injector, core.NewImageFileService)
+	// // Ensure database connection is established
+	// if useMongoDB {
+	// 	do.MustInvoke[*mongo.Database](injector)
+	// } else {
+	// 	do.MustInvoke[*gorm.DB](injector)
+	// }
+
+	return injector
 }
