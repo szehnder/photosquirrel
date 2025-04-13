@@ -144,6 +144,7 @@ func (a *App) GetPotentialMatches(scanPassID uint) ([]models.PotentialMatchDetai
 			MatchHashkind:    m.MatchHashkind,
 			TargetBase64:     m.TargetBase64,
 			MatchBase64:      m.MatchBase64,
+			Confidence:       m.Confidence,
 		}
 	}
 	return result, nil

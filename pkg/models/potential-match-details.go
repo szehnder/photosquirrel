@@ -24,6 +24,7 @@ type PotentialMatchDetails struct {
 	MatchHash        string         `json:"match_hash"`
 	TargetHashkind   string         `json:"target_hashkind"`
 	MatchHashkind    string         `json:"match_hashkind"`
+	Confidence       uint           `json:"confidence"`
 	TargetBase64     string         `gorm:"-" json:"target_base64"` // not stored in the database
 	MatchBase64      string         `gorm:"-" json:"match_base64"`  // not stored in the database
 }

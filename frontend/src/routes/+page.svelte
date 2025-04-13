@@ -7,12 +7,12 @@
     import ImageComparisonModal from '../components/ImageComparisonModal.svelte';
     import ImageGrid from '../components/PotentialMatchGrid.svelte';
     import PotentialMatchGrid from '../components/PotentialMatchGrid.svelte';
-    import type { PotentialMatch } from '../types';
+   
 
     let recentScans: models.ScanPass[] = [];
     let selectedScan: models.ScanPass | null = null;
     let matches: models.PotentialMatchDetails[] = [];
-    let transformedMatches: PotentialMatch[] = [];
+    let transformedMatches: models.PotentialMatchDetails[] = [];
     let images: models.ImageFile[] = [];
     let totalImages = 0;
     let currentPage = 1;
@@ -89,15 +89,10 @@
         return GetPotentialMatches(scanId)
             .then((newMatches: models.PotentialMatchDetails[]) => {
                 console.log('Got matches:', newMatches);
-                // Sort matches by target file size descending
-                newMatches.sort((a: models.PotentialMatchDetails, b: models.PotentialMatchDetails) => b.target_filesize - a.target_filesize);
+                // Sort matches by confidence descending
+                newMatches.sort((a: models.PotentialMatchDetails, b: models.PotentialMatchDetails) => b.confidence - a.confidence);
                 matches = newMatches;
-                transformedMatches = newMatches.map((match: models.PotentialMatchDetails) => ({
-                    sourceImage: match.target_base64 || '',
-                    targetImage: match.match_base64 || '',
-                    similarity: match.target_filesize, // TODO: Replace with actual similarity metric
-                    originalMatch: match // Keep reference to original match
-                }));
+                transformedMatches = newMatches;
             })
             .catch((e: unknown) => {
                 console.error('Error loading matches:', e);
@@ -106,8 +101,8 @@
             });
     }
 
-    function handleMatchClick(match: PotentialMatch) {
-        openMatchComparison(match.originalMatch);
+    function handleMatchClick(match: models.PotentialMatchDetails) {
+        openMatchComparison(match);
     }
 
     function parseExifData(data: string | null | number[]): number[] {

@@ -1,58 +1,42 @@
 <script lang="ts">
     import { createColumnHelper } from '@tanstack/table-core';
     import { openMatchComparison } from '../lib/modalStore';
-    import type { PotentialMatch } from '../types';
+    import { models } from '../../wailsjs/go/models';
     import TanStackTable from './TanStackTable.svelte';
     import type { ColumnDef } from '@tanstack/table-core';
 
-    export let matches: PotentialMatch[] = [];
-    export let onMatchClick: (match: PotentialMatch) => void;
+    export let matches: models.PotentialMatchDetails[] = [];
+    export let onMatchClick: (match: models.PotentialMatchDetails) => void;
 
-    const columnHelper = createColumnHelper<PotentialMatch>();
+    const columnHelper = createColumnHelper<models.PotentialMatchDetails>();
 
     const columns = [
         {
             id: 'sourceImage',
             header: 'Source Image',
-            accessorKey: 'sourceImage',
+            accessorKey: 'target_base64',
             cell: info => `<img src="data:image/jpeg;base64,${info.getValue()}" alt="Source Image" class="w-8 h-8 object-cover rounded" />`
         },
         {
             id: 'targetImage',
             header: 'Target Image',
-            accessorKey: 'targetImage',
+            accessorKey: 'match_base64',
             cell: info => `<img src="data:image/jpeg;base64,${info.getValue()}" alt="Target Image" class="w-8 h-8 object-cover rounded" />`
         },
         {
-            id: 'similarity',
-            header: 'Similarity',
-            accessorKey: 'similarity',
-            cell: info => `${info.getValue()}%`
-        },
-        {
-            id: 'decision',
-            header: 'Decision',
-            accessorKey: 'decision',
+            id: 'confidence',
+            header: 'Confidence',
+            accessorKey: 'confidence',
             cell: info => {
-                const decision = info.getValue() as string | undefined;
-                if (!decision) return '-';
-                
-                const decisionMap = {
-                    'keep-original': 'Keep Original',
-                    'keep-match': 'Keep Match',
-                    'keep-both': 'Keep Both'
-                };
-                
-                return (
-                    `<span class="badge variant-filled-${decision === 'keep-both' ? 'tertiary' : 'success'}">
-                        ${decisionMap[decision as keyof typeof decisionMap]}
-                    </span>`
-                );
+                console.log('Row data:', info.row.original);
+                console.log('Confidence value:', info.getValue());
+                return `${info.getValue()}%`;
             }
         }
-    ] as ColumnDef<PotentialMatch>[];
+    ] as ColumnDef<models.PotentialMatchDetails>[];
 
-    function handleRowClick(row: PotentialMatch) {
+    function handleRowClick(row: models.PotentialMatchDetails) {
+
         onMatchClick(row);
     }
 </script>
@@ -63,8 +47,8 @@
         columns={columns}
         pageSize={20}
         currentPage={1}
-        sortBy="target_filename"
-        sortOrder="asc"
+        sortBy="confidence"
+        sortOrder="desc"
         onPageChange={() => {}}
         onSort={() => {}}
         onRowClick={handleRowClick}

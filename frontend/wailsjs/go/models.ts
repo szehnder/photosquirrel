@@ -196,6 +196,7 @@ export namespace models {
 	    match_hash: string;
 	    target_hashkind: string;
 	    match_hashkind: string;
+	    confidence: number;
 	    target_base64: string;
 	    match_base64: string;
 	
@@ -223,6 +224,7 @@ export namespace models {
 	        this.match_hash = source["match_hash"];
 	        this.target_hashkind = source["target_hashkind"];
 	        this.match_hashkind = source["match_hashkind"];
+	        this.confidence = source["confidence"];
 	        this.target_base64 = source["target_base64"];
 	        this.match_base64 = source["match_base64"];
 	    }
