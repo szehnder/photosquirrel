@@ -5,7 +5,7 @@ import (
 )
 
 type ScanPass struct {
-	ID                uint `gorm:"primarykey"`
+	ID                uint `gorm:"primarykey" json:"id"`
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 	Target            string      `json:"target"`

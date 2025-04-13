@@ -228,7 +228,7 @@ export namespace models {
 	    }
 	}
 	export class ScanPass {
-	    ID: number;
+	    id: number;
 	    // Go type: time
 	    CreatedAt: any;
 	    // Go type: time
@@ -256,7 +256,7 @@ export namespace models {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.ID = source["ID"];
+	        this.id = source["id"];
 	        this.CreatedAt = this.convertValues(source["CreatedAt"], null);
 	        this.UpdatedAt = this.convertValues(source["UpdatedAt"], null);
 	        this.target = source["target"];
