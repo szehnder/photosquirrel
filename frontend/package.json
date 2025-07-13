@@ -30,6 +30,8 @@
     "@tanstack/table-core": "^8.21.2",
     "ag-grid-enterprise": "^33.2.2",
     "axios": "^1.8.4",
-    "svelte-routing": "^2.13.0"
+    "svelte-routing": "^2.13.0",
+    "xterm": "^5.3.0",
+    "xterm-addon-fit": "^0.8.0"
   }
 }

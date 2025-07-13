@@ -7,6 +7,7 @@ import (
 type ScanPassDAO interface {
 	Find(id uint) (models.ScanPass, error)
 	FindAll(includeArchive bool) ([]models.ScanPass, error)
+	FindMostRecent() (models.ScanPass, error)
 	Archive(id uint) error
 }
 

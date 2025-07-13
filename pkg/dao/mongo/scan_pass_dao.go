@@ -10,6 +10,7 @@ import (
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
 type ScanPassDAO struct {
@@ -49,6 +50,15 @@ func (dao *ScanPassDAO) FindAll(includeArchive bool) ([]models.ScanPass, error) 
 
 	err = cursor.All(context.Background(), &scanPasses)
 	return scanPasses, err
+}
+
+func (dao *ScanPassDAO) FindMostRecent() (models.ScanPass, error) {
+	var scanPass models.ScanPass
+	filter := bson.M{"archived_at": bson.M{"$exists": false}}
+
+	opts := options.FindOne().SetSort(bson.M{"_id": -1})
+	err := dao.collection.FindOne(context.Background(), filter, opts).Decode(&scanPass)
+	return scanPass, err
 }
 
 func (dao *ScanPassDAO) Archive(id uint) error {

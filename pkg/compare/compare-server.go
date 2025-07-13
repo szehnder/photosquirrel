@@ -35,12 +35,12 @@ func StartServer() error {
 	if err != nil {
 		return err
 	}
-	worker := tasks.ImageComparator{
+	// Register image comparison handler only
+	comparisonWorker := tasks.ImageComparator{
 		Conf: conf,
 		DB:   db,
 	}
-	mux.Handle(tasks.TypeImageCompare, &worker)
-	// ...register other handlers...
+	mux.Handle(tasks.TypeImageCompare, &comparisonWorker)
 
 	return srv.Run(mux)
 }

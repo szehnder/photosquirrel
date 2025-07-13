@@ -1,13 +1,14 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import { models } from '../../wailsjs/go/models';
-    import { GetScanPasses, GetPotentialMatches, GetPotentialMatchesWithFilter, DeleteScanPass, GetScanImages, HandleDuplicateDecision } from '../../wailsjs/go/app/App';
+    import { GetScanPasses, GetPotentialMatches, GetPotentialMatchesWithFilter, DeleteScanPass, GetScanImages, HandleDuplicateDecision, ClassifyScanImages } from '../../wailsjs/go/app/App';
     import SmallButton from '../components/SmallIconButton.svelte';
     import ImagesGrid from '../components/ImagesGrid.svelte';
     import ImageComparisonModal from '../components/ImageComparisonModal.svelte';
     import ImageGrid from '../components/PotentialMatchGrid.svelte';
     import PotentialMatchGrid from '../components/PotentialMatchGrid.svelte';
     import Toast from '../components/Toast.svelte';
+    import ImageDetailsModal from '../components/ImageDetailsModal.svelte';
    
 
     let recentScans: models.ScanPass[] = [];
@@ -30,6 +31,8 @@
     let toastType: 'success' | 'error' | 'info' = 'success';
     let showToast = false;
     let showResolvedDuplicates = false;
+    let showImageDetails = false;
+    let selectedImage: models.ImageFile | null = null;
 
     function formatDate(dateInt: number): string {
         try {
@@ -314,6 +317,70 @@
             showToast = true;
         }
     }
+
+    function handleImageClick(image: models.ImageFile) {
+        selectedImage = image;
+        showImageDetails = true;
+    }
+    function closeImageDetails() {
+        showImageDetails = false;
+        selectedImage = null;
+    }
+
+    function handleClassifySelected(imageIds: number[]) {
+        console.log('Classifying selected images:', imageIds);
+        
+        // For now, we'll classify each image individually
+        // This is a temporary workaround until ClassifySelectedImages is properly exposed
+        const promises = imageIds.map(imageId => {
+            // We'll use a different approach - classify the scan pass but only process selected images
+            // For now, just show a message that this feature is coming
+            return Promise.resolve();
+        });
+        
+        Promise.all(promises)
+            .then(() => {
+                console.log('Classification started successfully');
+                toastMessage = `Classification feature coming soon! Selected ${imageIds.length} images`;
+                toastType = 'info';
+                showToast = true;
+                
+                // Refresh the images to show updated classifications
+                if (selectedScan) {
+                    loadScanImages(selectedScan.id);
+                }
+            })
+            .catch((error: unknown) => {
+                console.error('Error starting classification:', error);
+                toastMessage = 'Failed to start classification: ' + (error instanceof Error ? error.message : String(error));
+                toastType = 'error';
+                showToast = true;
+            });
+    }
+
+    function handleClassifyAll() {
+        if (!selectedScan) return;
+        
+        console.log('Classifying all images in scan pass:', selectedScan.id);
+        ClassifyScanImages(selectedScan.id)
+            .then(() => {
+                console.log('Classification started successfully');
+                toastMessage = `Started classification for all images in scan pass ${selectedScan?.id}`;
+                toastType = 'success';
+                showToast = true;
+                
+                // Refresh the images to show updated classifications
+                if (selectedScan) {
+                    loadScanImages(selectedScan.id);
+                }
+            })
+            .catch((error: unknown) => {
+                console.error('Error starting classification:', error);
+                toastMessage = 'Failed to start classification: ' + (error instanceof Error ? error.message : String(error));
+                toastType = 'error';
+                showToast = true;
+            });
+    }
 </script>
 
 <div class=" flex flex-col">
@@ -429,6 +496,16 @@
                     {/if}
 
                     <h2 class="mt-6">All Images</h2>
+                    <div class="mb-4 flex justify-between items-center">
+                        <div class="flex items-center gap-2">
+                            <button 
+                                class="btn btn-sm variant-filled-primary"
+                                on:click={handleClassifyAll}
+                            >
+                                Classify All Images
+                            </button>
+                        </div>
+                    </div>
                     <ImagesGrid
                         {images}
                         {currentPage}
@@ -437,7 +514,14 @@
                         {sortOrder}
                         onPageChange={handlePageChange}
                         onSort={handleSort}
+                        onImageClick={handleImageClick}
+                        onClassifySelected={handleClassifySelected}
                     />
+                    {#if showImageDetails && selectedImage}
+                        <div class="fixed inset-0 z-50 border-2 border-gray-200 dark:border-gray-700">
+                            <ImageDetailsModal image={selectedImage} onClose={closeImageDetails} />
+                        </div>
+                    {/if}
                 {:else}
                     <div class="card p-4">
                         <p>No scan selected.</p>

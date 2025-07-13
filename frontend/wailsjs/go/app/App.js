@@ -6,12 +6,36 @@ export function ArchivePotentialMatch(arg1) {
   return window['go']['app']['App']['ArchivePotentialMatch'](arg1);
 }
 
+export function CheckServiceStatus() {
+  return window['go']['app']['App']['CheckServiceStatus']();
+}
+
+export function ClassifyScanImages(arg1) {
+  return window['go']['app']['App']['ClassifyScanImages'](arg1);
+}
+
+export function ClassifySelectedImages(arg1) {
+  return window['go']['app']['App']['ClassifySelectedImages'](arg1);
+}
+
 export function DeleteScanPass(arg1) {
   return window['go']['app']['App']['DeleteScanPass'](arg1);
 }
 
+export function ExecuteTerminalCommand(arg1) {
+  return window['go']['app']['App']['ExecuteTerminalCommand'](arg1);
+}
+
 export function GetConfig() {
   return window['go']['app']['App']['GetConfig']();
+}
+
+export function GetImageClassification(arg1) {
+  return window['go']['app']['App']['GetImageClassification'](arg1);
+}
+
+export function GetImageThumbnail(arg1) {
+  return window['go']['app']['App']['GetImageThumbnail'](arg1);
 }
 
 export function GetPotentialMatches(arg1) {
@@ -42,10 +66,30 @@ export function IgnorePotentialMatch(arg1) {
   return window['go']['app']['App']['IgnorePotentialMatch'](arg1);
 }
 
+export function OpenAsyncMon() {
+  return window['go']['app']['App']['OpenAsyncMon']();
+}
+
 export function OpenDirectoryDialog() {
   return window['go']['app']['App']['OpenDirectoryDialog']();
 }
 
-export function StartScan(arg1, arg2) {
-  return window['go']['app']['App']['StartScan'](arg1, arg2);
+export function ReadFixedTerminalOutput(arg1) {
+  return window['go']['app']['App']['ReadFixedTerminalOutput'](arg1);
+}
+
+export function SendFixedTerminalInput(arg1, arg2) {
+  return window['go']['app']['App']['SendFixedTerminalInput'](arg1, arg2);
+}
+
+export function StartFixedTerminalSession(arg1) {
+  return window['go']['app']['App']['StartFixedTerminalSession'](arg1);
+}
+
+export function StartScan(arg1, arg2, arg3) {
+  return window['go']['app']['App']['StartScan'](arg1, arg2, arg3);
+}
+
+export function StopFixedTerminalSession(arg1) {
+  return window['go']['app']['App']['StopFixedTerminalSession'](arg1);
 }

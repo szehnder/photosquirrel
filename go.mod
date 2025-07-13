@@ -6,6 +6,7 @@ toolchain go1.24.1
 
 require (
 	github.com/corona10/goimagehash v1.1.0
+	github.com/creack/pty v1.1.24
 	github.com/gin-contrib/cors v1.7.5
 	github.com/gin-gonic/gin v1.10.0
 	github.com/google/uuid v1.6.0

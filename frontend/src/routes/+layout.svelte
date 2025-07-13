@@ -40,11 +40,11 @@
         selectedFolder = '';
     }
 
-    function startScan(sizeThreshold?: number) {
-        console.log('startScan called with selectedFolder:', selectedFolder, 'sizeThreshold:', sizeThreshold);
+    function startScan(sizeThreshold?: number, enableClassification?: boolean) {
+        console.log('startScan called with selectedFolder:', selectedFolder, 'sizeThreshold:', sizeThreshold, 'enableClassification:', enableClassification);
         if (selectedFolder) {
             console.log('Starting scan for folder:', selectedFolder);
-            StartScan(selectedFolder, sizeThreshold)
+            StartScan(selectedFolder, sizeThreshold, enableClassification)
                 .then((result) => {
                     console.log('Scan started successfully, result:', result);
                     // Refresh the list of scans
@@ -85,6 +85,9 @@
         <nav>
             <a href="/" class="nav-link" class:active={$page.url.pathname === '/'}>Home</a>
             <a href="/about" class="nav-link" class:active={$page.url.pathname === '/about'}>About</a>
+            <a href="/cpu" class="nav-link" class:active={$page.url.pathname === '/cpu'}>CPU</a>
+            <a href="/gpu" class="nav-link" class:active={$page.url.pathname === '/gpu'}>GPU</a>
+            <a href="/queue" class="nav-link" class:active={$page.url.pathname === '/queue'}>Queue</a>
             <button class="nav-button" on:click={openScanModal}>
                 <span class="button-icon">+</span>
                 Scan

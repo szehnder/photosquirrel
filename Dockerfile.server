@@ -1,15 +1,17 @@
-FROM golang:1.23 AS builder
+FROM golang:1.23-alpine AS builder
 
 WORKDIR /src
 COPY pkg ./pkg/
 COPY cmd ./cmd/
 COPY migrations ./migrations/
-COPY go.* .
+COPY go.mod .
+COPY go.sum .
 
 RUN go mod tidy
 RUN go build -o /dist/imagehoarder cmd/main.go
 
-FROM debian:bookworm-slim
-COPY --from=builder /dist/imagehoarder /dist/imagehoarder
-ENTRYPOINT ["/dist/imagehoarder", "compare-server"]
+#FROM alpine:latest
+#RUN apk add --no-cache curl
+#COPY --from=builder /dist/imagehoarder /dist/imagehoarder
+#ENTRYPOINT ["/dist/imagehoarder"]
 

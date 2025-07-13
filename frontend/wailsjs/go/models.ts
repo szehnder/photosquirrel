@@ -105,6 +105,7 @@ export namespace models {
 	    // Go type: decimal
 	    aspect_ratio?: any;
 	    status: string;
+	    classification?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new ImageFile(source);
@@ -133,6 +134,7 @@ export namespace models {
 	        this.height = source["height"];
 	        this.aspect_ratio = this.convertValues(source["aspect_ratio"], null);
 	        this.status = source["status"];
+	        this.classification = source["classification"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

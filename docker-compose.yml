@@ -15,20 +15,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-#  pgbouncer:
-#    image: docker.io/bitnami/pgbouncer:1
-#    ports:
-#      - 6432:6432
-#    environment:
-#      - POSTGRESQL_HOST=db
-#      - PGBOUNCER_AUTH_TYPE=trust
-#      - POSTGRES_USER=${SZ_PSQL_USER}
-#      - POSTGRES_PASSWORD=${SZ_PSQL_PASSWORD}
-#      - PGBOUNCER_SET_DATABASE_USER=1
-#      - PGBOUNCER_SET_DATABASE_PASSWORD=1
-#    depends_on:
-#      db:
-#        condition: service_healthy
   redis:
     image: redis:6.2-alpine
     restart: always
@@ -52,6 +38,8 @@ services:
         condition: service_healthy
       db:
         condition: service_healthy
+      ollama:
+        condition: service_started
    # image: szehnder/worker:latest
     build:
       dockerfile: Dockerfile.server
@@ -63,42 +51,68 @@ services:
       REDIS_HOST: 'redis'
       REDIS_PORT: '6379'
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Ollama connection for image processing
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llava:7b}
+    volumes:
+      # Mount the host filesystem to allow access to image files
+      - /:/host:ro
 
-  # api:
-  #   build:
-  #     context: .
-  #     dockerfile: Dockerfile.api
-  #   ports:
-  #     - "8081:8080"
-  #   depends_on:
-  #     db:
-  #       condition: service_healthy
-  #     redis:
-  #       condition: service_healthy
-  #   environment:
-  #     PSQL_USER: ${PSQL_USER}
-  #     PSQL_PASSWORD: ${PSQL_PASSWORD}
-  #     PSQL_DATABASE: ${PSQL_DATABASE}
-  #     PSQL_HOST: 'db'
-  #     REDIS_HOST: 'redis'
-  #     REDIS_PORT: '6379'
-  #     REDIS_PASSWORD: ${REDIS_PASSWORD}
+  classify-server:
+    depends_on:
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    build:
+      dockerfile: Dockerfile.server
+    command: /dist/imagehoarder classify-server
+    environment:
+      PSQL_USER: ${PSQL_USER}
+      PSQL_PASSWORD: ${PSQL_PASSWORD}
+      PSQL_DATABASE: ${PSQL_DATABASE}
+      PSQL_HOST: 'db'
+      REDIS_HOST: 'redis'
+      REDIS_PORT: '6379'
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Classification-specific environment variables
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llava:7b}
+    volumes:
+      # Mount the host filesystem to allow access to image files
+      - /:/host:ro
 
-  # frontend:
-  #   build:
-  #     context: ./frontend
-  #     dockerfile: Dockerfile
+
+  ollama:
+      image: ollama/ollama
+      ports:
+        - "11434:11434"
+      volumes:
+        - ollama-local:/root/.ollama
+      deploy:
+        resources:
+          reservations:
+            devices:
+              - driver: nvidia
+                count: all # Use 'all' for simplicity with Docker Desktop
+                capabilities: [gpu]
+
+  # openWebUI:
+  #   image: ghcr.io/open-webui/open-webui:main
+  #   restart: always
   #   ports:
-  #     - "5173:5173"
-  #   environment:
-  #     - VITE_API_URL=http://api:8080
+  #     - "3000:8080"
+  #   extra_hosts:
+  #     - "host.docker.internal:host-gateway"
   #   volumes:
-  #     - ./frontend:/app
-  #     - /app/node_modules
-  #     - /app/.svelte-kit
-  #   depends_on:
-  #     - api
+  #     - open-webui-local:/app/backend/data
 
-#volumes:
-#  cache:
-#    driver: local
+volumes:
+  ollama-local:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./ollama-data

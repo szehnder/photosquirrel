@@ -9,15 +9,90 @@ import (
 	"strings"
 	"time"
 
+	"os/exec"
+
+	"sync"
+
+	"github.com/creack/pty"
+	"github.com/hibiken/asynq"
 	"github.com/samber/do"
 	"github.com/szehnder/imagehoarder/pkg/config"
 	"github.com/szehnder/imagehoarder/pkg/core"
 	"github.com/szehnder/imagehoarder/pkg/finder"
 	"github.com/szehnder/imagehoarder/pkg/interfaces"
 	"github.com/szehnder/imagehoarder/pkg/models"
+	"github.com/szehnder/imagehoarder/pkg/tasks"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"gorm.io/gorm"
 )
+
+// Terminal session management
+var (
+	sessionLock sync.Mutex
+	sessions    = make(map[string]*ptySession)
+)
+
+type ptySession struct {
+	cmd *exec.Cmd
+	pty *os.File
+}
+
+// Start a fixed terminal session (htop/nvtop)
+func (a *App) StartFixedTerminalSession(command string) (string, error) {
+	sessionLock.Lock()
+	defer sessionLock.Unlock()
+	if _, ok := sessions[command]; ok {
+		return command, nil // Already running
+	}
+	cmd := exec.Command(command)
+	ptmx, err := pty.Start(cmd)
+	if err != nil {
+		return "", err
+	}
+	sessions[command] = &ptySession{cmd: cmd, pty: ptmx}
+	return command, nil
+}
+
+// Read output from the PTY (non-blocking, returns available output)
+func (a *App) ReadFixedTerminalOutput(sessionID string) (string, error) {
+	sessionLock.Lock()
+	sess, ok := sessions[sessionID]
+	sessionLock.Unlock()
+	if !ok {
+		return "", nil
+	}
+	buf := make([]byte, 4096)
+	n, _ := sess.pty.Read(buf)
+	if n > 0 {
+		return string(buf[:n]), nil
+	}
+	return "", nil
+}
+
+// Send input to the PTY
+func (a *App) SendFixedTerminalInput(sessionID string, input string) error {
+	sessionLock.Lock()
+	sess, ok := sessions[sessionID]
+	sessionLock.Unlock()
+	if !ok {
+		return nil
+	}
+	_, err := sess.pty.Write([]byte(input))
+	return err
+}
+
+// Optionally, add a cleanup function
+func (a *App) StopFixedTerminalSession(sessionID string) error {
+	sessionLock.Lock()
+	sess, ok := sessions[sessionID]
+	if ok {
+		sess.cmd.Process.Kill()
+		sess.pty.Close()
+		delete(sessions, sessionID)
+	}
+	sessionLock.Unlock()
+	return nil
+}
 
 type ConfigResponse struct {
 	ConcurrentWorkers int            `json:"concurrent_workers"`
@@ -52,6 +127,7 @@ type App struct {
 	scanPassDAO              interfaces.ScanPassDAO
 	potentialMatchDAO        interfaces.PotentialMatchDAO
 	potentialMatchDetailsDAO interfaces.PotentialMatchDetailsDAO
+	injector                 *do.Injector
 }
 
 // NewApp creates a new App application struct
@@ -62,6 +138,7 @@ func NewApp(injector *do.Injector) *App {
 		scanPassDAO:              do.MustInvoke[interfaces.ScanPassDAO](injector),
 		potentialMatchDAO:        do.MustInvoke[interfaces.PotentialMatchDAO](injector),
 		potentialMatchDetailsDAO: do.MustInvoke[interfaces.PotentialMatchDetailsDAO](injector),
+		injector:                 injector,
 	}
 }
 
@@ -205,10 +282,26 @@ func (a *App) GetConfig() ConfigResponse {
 }
 
 // StartScan initiates a new scan of the specified folder
-func (a *App) StartScan(folderPath string, sizeThreshold *int) error {
+func (a *App) StartScan(folderPath string, sizeThreshold *int, enableClassification *bool) error {
 	go func() {
 		if err := finder.Run(folderPath, sizeThreshold); err != nil {
 			log.Printf("Error running scan: %v", err)
+		}
+
+		// If classification is enabled, start classification after scan completes
+		if enableClassification != nil && *enableClassification {
+			// Get the most recent scan pass (the one we just created)
+			scanPassDAO := a.scanPassDAO
+			mostRecentScanPass, err := scanPassDAO.FindMostRecent()
+			if err != nil {
+				log.Printf("Failed to find most recent scan pass for classification: %v", err)
+				return
+			}
+
+			log.Printf("Starting classification for scan pass %d", mostRecentScanPass.ID)
+			if err := a.ClassifyScanImages(mostRecentScanPass.ID); err != nil {
+				log.Printf("Error starting classification: %v", err)
+			}
 		}
 	}()
 	return nil
@@ -356,4 +449,204 @@ func (a *App) HandleDuplicateDecision(matchID uint, decision string) error {
 	fmt.Printf("Decision saved successfully\n")
 
 	return nil
+}
+
+// ClassifyScanImages starts the classification process for all images in a scan pass
+func (a *App) ClassifyScanImages(scanPassID uint) error {
+	// Use async classification instead of synchronous
+	conf := do.MustInvoke[config.AppConfig](a.injector)
+	db := do.MustInvoke[*gorm.DB](a.injector)
+
+	// Create Redis client
+	client := asynq.NewClient(asynq.RedisClientOpt{
+		Addr:     conf.RedisAddr(),
+		Password: conf.Redis.Password,
+	})
+	defer client.Close()
+
+	// Get all images for the scan pass
+	var images []models.ImageFile
+	if err := db.Where("scan_pass_id = ?", scanPassID).Find(&images).Error; err != nil {
+		return fmt.Errorf("failed to fetch images: %w", err)
+	}
+
+	log.Printf("Enqueuing %d classification tasks for scan pass %d", len(images), scanPassID)
+
+	// Enqueue classification tasks
+	enqueuedCount := 0
+	for _, image := range images {
+		task, err := tasks.NewImageClassificationTask(
+			image.ID,
+			image.ScanPassID,
+			image.FilePath,
+			image.FileName,
+		)
+		if err != nil {
+			log.Printf("Failed to create classification task for image %s: %v", image.FileName, err)
+			continue
+		}
+
+		info, err := client.Enqueue(task)
+		if err != nil {
+			log.Printf("Failed to enqueue classification task for image %s: %v", image.FileName, err)
+			continue
+		}
+
+		enqueuedCount++
+		log.Printf("Enqueued classification task: id=%s queue=%s for image %s", info.ID, info.Queue, image.FileName)
+	}
+
+	log.Printf("Successfully enqueued %d classification tasks for scan pass %d", enqueuedCount, scanPassID)
+	return nil
+}
+
+// GetImageClassification returns the classification for a specific image
+func (a *App) GetImageClassification(imageID uint) (string, error) {
+	var image models.ImageFile
+	db := do.MustInvoke[*gorm.DB](do.DefaultInjector)
+
+	if err := db.First(&image, imageID).Error; err != nil {
+		return "", fmt.Errorf("image not found: %w", err)
+	}
+
+	if image.Classification == nil {
+		return "", nil
+	}
+
+	return *image.Classification, nil
+}
+
+// ClassifySelectedImages starts the classification process for selected images
+func (a *App) ClassifySelectedImages(imageIDs []uint) error {
+	// Use async classification instead of synchronous
+	conf := do.MustInvoke[config.AppConfig](a.injector)
+	db := do.MustInvoke[*gorm.DB](a.injector)
+
+	// Create Redis client
+	client := asynq.NewClient(asynq.RedisClientOpt{
+		Addr:     conf.RedisAddr(),
+		Password: conf.Redis.Password,
+	})
+	defer client.Close()
+
+	log.Printf("Enqueuing %d classification tasks for selected images", len(imageIDs))
+
+	// Get images and enqueue classification tasks
+	enqueuedCount := 0
+	for _, imageID := range imageIDs {
+		var image models.ImageFile
+		if err := db.First(&image, imageID).Error; err != nil {
+			log.Printf("Failed to find image %d: %v", imageID, err)
+			continue
+		}
+
+		task, err := tasks.NewImageClassificationTask(
+			image.ID,
+			image.ScanPassID,
+			image.FilePath,
+			image.FileName,
+		)
+		if err != nil {
+			log.Printf("Failed to create classification task for image %s: %v", image.FileName, err)
+			continue
+		}
+
+		info, err := client.Enqueue(task)
+		if err != nil {
+			log.Printf("Failed to enqueue classification task for image %s: %v", image.FileName, err)
+			continue
+		}
+
+		enqueuedCount++
+		log.Printf("Enqueued classification task: id=%s queue=%s for image %s", info.ID, info.Queue, image.FileName)
+	}
+
+	log.Printf("Successfully enqueued %d classification tasks for selected images", enqueuedCount)
+	return nil
+}
+
+// CheckServiceStatus checks if Redis and database services are running
+func (a *App) CheckServiceStatus() map[string]bool {
+	status := make(map[string]bool)
+
+	// Check Redis connection
+	conf := do.MustInvoke[config.AppConfig](a.injector)
+	client := asynq.NewClient(asynq.RedisClientOpt{
+		Addr:     conf.RedisAddr(),
+		Password: conf.Redis.Password,
+	})
+	defer client.Close()
+
+	// Try to ping Redis
+	if err := client.Close(); err == nil {
+		status["redis"] = true
+	} else {
+		status["redis"] = false
+	}
+
+	// Check database connection
+	db := do.MustInvoke[*gorm.DB](a.injector)
+	if sqlDB, err := db.DB(); err == nil {
+		if err := sqlDB.Ping(); err == nil {
+			status["database"] = true
+		} else {
+			status["database"] = false
+		}
+	} else {
+		status["database"] = false
+	}
+
+	return status
+}
+
+// OpenAsyncMon opens the asyncmon web interface in the default browser
+func (a *App) OpenAsyncMon() error {
+	url := "http://localhost:8080" // asyncmon runs on port 8080
+	runtime.BrowserOpenURL(a.ctx, url)
+	return nil
+}
+
+// GetImageThumbnail generates a thumbnail for an image file
+func (a *App) GetImageThumbnail(imageID uint) (string, error) {
+	var image models.ImageFile
+	db := do.MustInvoke[*gorm.DB](a.injector)
+
+	if err := db.First(&image, imageID).Error; err != nil {
+		return "", fmt.Errorf("image not found: %w", err)
+	}
+
+	// Generate thumbnail using the core function
+	thumbnail, err := core.LoadImageThumbnail(image.FilePath)
+	if err != nil {
+		return "", fmt.Errorf("failed to generate thumbnail: %w", err)
+	}
+
+	return thumbnail, nil
+}
+
+// ExecuteTerminalCommand executes a terminal command and returns the output
+func (a *App) ExecuteTerminalCommand(command string) (string, error) {
+	// Split the command into parts
+	parts := strings.Fields(command)
+	if len(parts) == 0 {
+		return "", fmt.Errorf("empty command")
+	}
+
+	// Create the command
+	cmd := exec.Command(parts[0], parts[1:]...)
+
+	// Set working directory to user's home directory
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		homeDir = "/"
+	}
+	cmd.Dir = homeDir
+
+	// Capture output
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return string(output), fmt.Errorf("command failed: %w", err)
+	}
+
+	return string(output), nil
 }

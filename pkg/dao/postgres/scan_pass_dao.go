@@ -32,6 +32,12 @@ func (dao *ScanPassDAO) FindAll(includeArchive bool) ([]models.ScanPass, error) 
 	return scanPasses, err
 }
 
+func (dao *ScanPassDAO) FindMostRecent() (models.ScanPass, error) {
+	var scanPass models.ScanPass
+	err := dao.DB.Debug().Model(&scanPass).Where("archived_at IS NULL").Order("id desc").First(&scanPass).Error
+	return scanPass, err
+}
+
 func (dao *ScanPassDAO) Archive(id uint) error {
 	return dao.DB.Debug().Exec("UPDATE scan_passes SET archived_at = NOW() WHERE id = ?", id).Error
 }

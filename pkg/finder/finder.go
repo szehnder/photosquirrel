@@ -3,6 +3,7 @@ package finder
 import (
 	"fmt"
 	"log"
+	"strings"
 
 	"github.com/rwcarlsen/goexif/exif"
 	"github.com/rwcarlsen/goexif/tiff"
@@ -162,7 +163,19 @@ func findImageFiles(folder string, scanPassID uint, conf config.AppConfig, sizeT
 }
 
 func extractEXIFData(path string) ([]byte, error) {
-	imageFile, err := os.Open(path)
+	// Handle Docker container file access
+	// If running in Docker, the host filesystem is mounted at /host
+	// Check if we're in a container and need to adjust the path
+	adjustedPath := path
+	if _, err := os.Stat("/host"); err == nil {
+		// We're in a container with host filesystem mounted
+		// If the path doesn't already start with /host, prepend it
+		if !strings.HasPrefix(path, "/host") {
+			adjustedPath = "/host" + path
+		}
+	}
+
+	imageFile, err := os.Open(adjustedPath)
 	if err != nil {
 		return nil, err
 	}

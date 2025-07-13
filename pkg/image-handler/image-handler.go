@@ -11,12 +11,24 @@ import (
 )
 
 func LoadImage(path string) (image.Image, error) {
-	imgFile, err := os.Open(path)
+	// Handle Docker container file access
+	// If running in Docker, the host filesystem is mounted at /host
+	// Check if we're in a container and need to adjust the path
+	adjustedPath := path
+	if _, err := os.Stat("/host"); err == nil {
+		// We're in a container with host filesystem mounted
+		// If the path doesn't already start with /host, prepend it
+		if !strings.HasPrefix(path, "/host") {
+			adjustedPath = "/host" + path
+		}
+	}
+
+	imgFile, err := os.Open(adjustedPath)
 	defer func() {
 		_ = imgFile.Close()
 	}()
 	if err != nil {
-		//log.Println("Cannot read file:", path, err)
+		//log.Println("Cannot read file:", adjustedPath, err)
 		return nil, err
 	}
 

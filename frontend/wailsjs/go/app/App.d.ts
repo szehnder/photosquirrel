@@ -5,9 +5,21 @@ import {models} from '../models';
 
 export function ArchivePotentialMatch(arg1:number):Promise<void>;
 
+export function CheckServiceStatus():Promise<Record<string, boolean>>;
+
+export function ClassifyScanImages(arg1:number):Promise<void>;
+
+export function ClassifySelectedImages(arg1:Array<number>):Promise<void>;
+
 export function DeleteScanPass(arg1:number):Promise<void>;
 
+export function ExecuteTerminalCommand(arg1:string):Promise<string>;
+
 export function GetConfig():Promise<app.ConfigResponse>;
+
+export function GetImageClassification(arg1:number):Promise<string>;
+
+export function GetImageThumbnail(arg1:number):Promise<string>;
 
 export function GetPotentialMatches(arg1:number):Promise<Array<models.PotentialMatchDetails>>;
 
@@ -23,6 +35,16 @@ export function HandleDuplicateDecision(arg1:number,arg2:string):Promise<void>;
 
 export function IgnorePotentialMatch(arg1:number):Promise<void>;
 
+export function OpenAsyncMon():Promise<void>;
+
 export function OpenDirectoryDialog():Promise<string>;
 
-export function StartScan(arg1:string,arg2:any):Promise<void>;
+export function ReadFixedTerminalOutput(arg1:string):Promise<string>;
+
+export function SendFixedTerminalInput(arg1:string,arg2:string):Promise<void>;
+
+export function StartFixedTerminalSession(arg1:string):Promise<string>;
+
+export function StartScan(arg1:string,arg2:any,arg3:any):Promise<void>;
+
+export function StopFixedTerminalSession(arg1:string):Promise<void>;

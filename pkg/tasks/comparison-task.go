@@ -8,6 +8,7 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/shopspring/decimal"
 	"github.com/szehnder/imagehoarder/pkg/config"
+	image_classifier "github.com/szehnder/imagehoarder/pkg/image-classifier"
 	"github.com/szehnder/imagehoarder/pkg/models"
 	"golang.org/x/net/context"
 	"gorm.io/datatypes"
@@ -17,7 +18,8 @@ import (
 
 // A list of task types.
 const (
-	TypeImageCompare = "image:compare"
+	TypeImageCompare  = "image:compare"
+	TypeImageClassify = "image:classify"
 )
 
 type ImageComparePayload struct {
@@ -25,6 +27,13 @@ type ImageComparePayload struct {
 	ScanPassId  uint            // also passing this on the payload for convenience
 	ImageHash   decimal.Decimal // also passing this on the payload for convenience
 	HashKind    uint            // also passing this on the payload for convenience
+}
+
+type ImageClassifyPayload struct {
+	ImageFileId uint
+	ScanPassId  uint
+	FilePath    string
+	FileName    string
 }
 
 //----------------------------------------------
@@ -43,6 +52,20 @@ func NewImageComparisonTask(targetID uint, scanPassID uint, hash decimal.Decimal
 		return nil, err
 	}
 	return asynq.NewTask(TypeImageCompare, payload), nil
+}
+
+func NewImageClassificationTask(imageFileID uint, scanPassID uint, filePath string, fileName string) (*asynq.Task, error) {
+	payload, err := json.Marshal(ImageClassifyPayload{
+		ImageFileId: imageFileID,
+		ScanPassId:  scanPassID,
+		FilePath:    filePath,
+		FileName:    fileName,
+	})
+	if err != nil {
+		return nil, err
+	}
+	// Use dedicated classification queue
+	return asynq.NewTask(TypeImageClassify, payload, asynq.Queue("classification")), nil
 }
 
 //---------------------------------------------------------------
@@ -291,4 +314,50 @@ type DistanceResult struct {
 	ComparisonWidth  *int
 	TargetHeight     *int
 	ComparisonHeight *int
+}
+
+// ImageClassifier implements asynq.Handler interface for image classification tasks
+type ImageClassifier struct {
+	Conf config.AppConfig
+	DB   *gorm.DB
+}
+
+func (proc *ImageClassifier) ProcessTask(ctx context.Context, t *asynq.Task) error {
+	var p ImageClassifyPayload
+	if err := json.Unmarshal(t.Payload(), &p); err != nil {
+		return fmt.Errorf("json.Unmarshal failed: %v: %w", err, asynq.SkipRetry)
+	}
+	return proc.ImageClassificationHandler(p)
+}
+
+func (proc *ImageClassifier) ImageClassificationHandler(p ImageClassifyPayload) error {
+	// Create a classifier instance
+	classifier, err := createImageClassifier(proc.Conf)
+	if err != nil {
+		return fmt.Errorf("failed to create classifier: %w", err)
+	}
+
+	// Classify the image
+	classification, err := classifier.ClassifyImage(p.FilePath)
+	if err != nil {
+		return fmt.Errorf("failed to classify image %s: %w", p.FileName, err)
+	}
+
+	// Update the image with classification
+	var image models.ImageFile
+	if err := proc.DB.First(&image, p.ImageFileId).Error; err != nil {
+		return fmt.Errorf("failed to find image %d: %w", p.ImageFileId, err)
+	}
+
+	image.Classification = &classification
+	if err := proc.DB.Save(&image).Error; err != nil {
+		return fmt.Errorf("failed to save classification for image %s: %w", p.FileName, err)
+	}
+
+	return nil
+}
+
+// createImageClassifier creates an ImageClassifier instance for the task
+func createImageClassifier(conf config.AppConfig) (*image_classifier.ImageClassifier, error) {
+	return image_classifier.NewImageClassifierSimple()
 }

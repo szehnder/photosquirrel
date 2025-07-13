@@ -39,6 +39,7 @@ export class ImageFile {
     height?: number;
     aspect_ratio?: Decimal;
     status: string;
+    classification?: string;
 
     constructor(source: any = {}) {
         if ('string' === typeof source) source = JSON.parse(source);
@@ -63,6 +64,7 @@ export class ImageFile {
         this.height = source["height"];
         this.aspect_ratio = this.convertValues(source["aspect_ratio"], Decimal);
         this.status = source["status"];
+        this.classification = source["classification"];
     }
 
 	convertValues(a: any, classs: any, asMap: boolean = false): any {

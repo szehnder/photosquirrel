@@ -3,10 +3,11 @@
 
     export let selectedFolder: string;
     export let onClose: () => void;
-    export let onStart: (sizeThreshold?: number) => void;
+    export let onStart: (sizeThreshold?: number, enableClassification?: boolean) => void;
     
     let sizeThreshold: number = 100000; // Default value
     let useCustomSizeThreshold = false;
+    let enableClassification = false;
 
     async function browseFolder() {
         try {
@@ -81,6 +82,20 @@
                     </div>
                 {/if}
             </div>
+
+            <div class="classification-group">
+                <label class="checkbox-label">
+                    <input 
+                        type="checkbox" 
+                        bind:checked={enableClassification}
+                        aria-label="Enable image classification"
+                    />
+                    <span>Enable image classification (requires Ollama with llava model)</span>
+                </label>
+                <p class="classification-hint">
+                    Uses AI to categorize images as logo, icon, people, nature, photo, diagram, screenshot, etc.
+                </p>
+            </div>
         </div>
         <div class="modal-actions">
             <button 
@@ -92,7 +107,7 @@
             </button>
             <button 
                 class="modal-button confirm" 
-                on:click={() => onStart(useCustomSizeThreshold ? sizeThreshold : undefined)} 
+                on:click={() => onStart(useCustomSizeThreshold ? sizeThreshold : undefined, enableClassification)} 
                 disabled={!selectedFolder}
                 aria-label="Start scan"
             >
@@ -206,6 +221,21 @@
         font-size: 0.75rem;
         color: var(--color-text-muted, #6b7280);
         white-space: nowrap;
+    }
+
+    .classification-group {
+        margin: 1rem 0;
+        padding: 1rem;
+        border: 1px solid var(--color-border, #e2e8f0);
+        border-radius: 0.25rem;
+        background-color: var(--color-bg-2, #f8fafc);
+    }
+
+    .classification-hint {
+        margin-top: 0.5rem;
+        font-size: 0.75rem;
+        color: var(--color-text-muted, #6b7280);
+        line-height: 1.4;
     }
 
     .modal-actions {

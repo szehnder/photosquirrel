@@ -5,3 +5,6 @@ bin
 build
 dist
 node_modules
+ollama-data
+imagehoarder
+main
