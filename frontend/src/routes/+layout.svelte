@@ -40,11 +40,11 @@
         selectedFolder = '';
     }
 
-    function startScan() {
-        console.log('startScan called with selectedFolder:', selectedFolder);
+    function startScan(sizeThreshold?: number) {
+        console.log('startScan called with selectedFolder:', selectedFolder, 'sizeThreshold:', sizeThreshold);
         if (selectedFolder) {
             console.log('Starting scan for folder:', selectedFolder);
-            StartScan(selectedFolder)
+            StartScan(selectedFolder, sizeThreshold)
                 .then((result) => {
                     console.log('Scan started successfully, result:', result);
                     // Refresh the list of scans

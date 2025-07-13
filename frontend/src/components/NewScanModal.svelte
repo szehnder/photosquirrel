@@ -3,7 +3,10 @@
 
     export let selectedFolder: string;
     export let onClose: () => void;
-    export let onStart: () => void;
+    export let onStart: (sizeThreshold?: number) => void;
+    
+    let sizeThreshold: number = 100000; // Default value
+    let useCustomSizeThreshold = false;
 
     async function browseFolder() {
         try {
@@ -52,6 +55,32 @@
                     Browse
                 </button>
             </div>
+            
+            <div class="size-threshold-group">
+                <label class="checkbox-label">
+                    <input 
+                        type="checkbox" 
+                        bind:checked={useCustomSizeThreshold}
+                        aria-label="Use custom size threshold"
+                    />
+                    <span>Use custom size threshold</span>
+                </label>
+                
+                {#if useCustomSizeThreshold}
+                    <div class="size-input-group">
+                        <label for="size-threshold" class="sr-only">Size threshold in bytes</label>
+                        <input 
+                            type="number" 
+                            id="size-threshold" 
+                            bind:value={sizeThreshold}
+                            placeholder="Size threshold in bytes"
+                            min="0"
+                            aria-required="true"
+                        />
+                        <span class="size-hint">bytes (minimum file size to include)</span>
+                    </div>
+                {/if}
+            </div>
         </div>
         <div class="modal-actions">
             <button 
@@ -63,7 +92,7 @@
             </button>
             <button 
                 class="modal-button confirm" 
-                on:click={onStart} 
+                on:click={() => onStart(useCustomSizeThreshold ? sizeThreshold : undefined)} 
                 disabled={!selectedFolder}
                 aria-label="Start scan"
             >
@@ -134,6 +163,49 @@
 
     .folder-icon {
         font-size: 1rem;
+    }
+
+    .size-threshold-group {
+        margin: 1rem 0;
+        padding: 1rem;
+        border: 1px solid var(--color-border, #e2e8f0);
+        border-radius: 0.25rem;
+        background-color: var(--color-bg-2, #f8fafc);
+    }
+
+    .checkbox-label {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        cursor: pointer;
+        font-size: 0.875rem;
+        color: var(--color-text, #1a1a1a);
+    }
+
+    .checkbox-label input[type="checkbox"] {
+        margin: 0;
+    }
+
+    .size-input-group {
+        margin-top: 0.75rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .size-input-group input {
+        flex: 1;
+        padding: 0.5rem;
+        border: 1px solid var(--color-border, #e2e8f0);
+        border-radius: 0.25rem;
+        background-color: var(--color-bg-1, #ffffff);
+        color: var(--color-text, #1a1a1a);
+    }
+
+    .size-hint {
+        font-size: 0.75rem;
+        color: var(--color-text-muted, #6b7280);
+        white-space: nowrap;
     }
 
     .modal-actions {

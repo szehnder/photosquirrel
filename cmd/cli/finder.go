@@ -3,6 +3,7 @@ package cli
 import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+	"github.com/szehnder/imagehoarder/pkg/config"
 	"github.com/szehnder/imagehoarder/pkg/finder"
 )
 
@@ -16,8 +17,15 @@ var finderCmd = &cobra.Command{
 		viper.BindPFlag("distance_threshold", cmd.Flags().Lookup("distance-threshold"))
 		viper.BindPFlag("size_threshold", cmd.Flags().Lookup("size-threshold"))
 		viper.BindPFlag("concurrent_workers", cmd.Flags().Lookup("concurrent-workers"))
-		//fmt.Println("target: ", target)
-		CheckError(finder.Run(target))
+
+		// Set up dependencies
+		injector := config.SetupDependencies(false)
+
+		// Set the injector as the default for the finder
+		config.SetDefaultInjector(injector)
+
+		sizeThreshold := viper.GetInt("size_threshold")
+		CheckError(finder.Run(target, &sizeThreshold))
 	},
 }
 

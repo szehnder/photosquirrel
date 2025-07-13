@@ -100,6 +100,11 @@ export namespace models {
 	    exif_error?: string;
 	    exif_data: number[];
 	    uuid: number[];
+	    width?: number;
+	    height?: number;
+	    // Go type: decimal
+	    aspect_ratio?: any;
+	    status: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new ImageFile(source);
@@ -124,6 +129,10 @@ export namespace models {
 	        this.exif_error = source["exif_error"];
 	        this.exif_data = source["exif_data"];
 	        this.uuid = source["uuid"];
+	        this.width = source["width"];
+	        this.height = source["height"];
+	        this.aspect_ratio = this.convertValues(source["aspect_ratio"], null);
+	        this.status = source["status"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -196,9 +205,18 @@ export namespace models {
 	    match_hash: string;
 	    target_hashkind: string;
 	    match_hashkind: string;
+	    target_width?: number;
+	    target_height?: number;
+	    match_width?: number;
+	    match_height?: number;
 	    confidence: number;
+	    match_details: number[];
 	    target_base64: string;
 	    match_base64: string;
+	    selected_image_id?: number;
+	    moved_image_id?: number;
+	    decision_type?: string;
+	    decision_made_at?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new PotentialMatchDetails(source);
@@ -224,9 +242,18 @@ export namespace models {
 	        this.match_hash = source["match_hash"];
 	        this.target_hashkind = source["target_hashkind"];
 	        this.match_hashkind = source["match_hashkind"];
+	        this.target_width = source["target_width"];
+	        this.target_height = source["target_height"];
+	        this.match_width = source["match_width"];
+	        this.match_height = source["match_height"];
 	        this.confidence = source["confidence"];
+	        this.match_details = source["match_details"];
 	        this.target_base64 = source["target_base64"];
 	        this.match_base64 = source["match_base64"];
+	        this.selected_image_id = source["selected_image_id"];
+	        this.moved_image_id = source["moved_image_id"];
+	        this.decision_type = source["decision_type"];
+	        this.decision_made_at = source["decision_made_at"];
 	    }
 	}
 	export class ScanPass {

@@ -37,6 +37,12 @@ export interface PotentialMatchDetails {
     match_hashkind: string;
     target_base64?: string;
     match_base64?: string;
+    selected_image_id?: number;
+    moved_image_id?: number;
+    decision_type?: string;
+    decision_made_at?: string;
+    target_status?: string;
+    match_status?: string;
 }
 
 export interface ConfigResponse {
@@ -86,6 +92,7 @@ declare global {
                     ArchivePotentialMatch(matchID: number): Promise<void>;
                     DeleteScanPass(id: number): Promise<void>;
                     GetScanImages(scanPassID: number, page: number, pageSize: number, sortBy: string, sortOrder: string): Promise<{ images: ImageFile[], total: number }>;
+                    HandleDuplicateDecision(matchID: number, decision: string): Promise<void>;
                 };
             };
         };

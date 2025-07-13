@@ -1,12 +1,13 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import { models } from '../../wailsjs/go/models';
-    import { GetScanPasses, GetPotentialMatches, DeleteScanPass, GetScanImages } from '../../wailsjs/go/app/App';
+    import { GetScanPasses, GetPotentialMatches, GetPotentialMatchesWithFilter, DeleteScanPass, GetScanImages, HandleDuplicateDecision } from '../../wailsjs/go/app/App';
     import SmallButton from '../components/SmallIconButton.svelte';
     import ImagesGrid from '../components/ImagesGrid.svelte';
     import ImageComparisonModal from '../components/ImageComparisonModal.svelte';
     import ImageGrid from '../components/PotentialMatchGrid.svelte';
     import PotentialMatchGrid from '../components/PotentialMatchGrid.svelte';
+    import Toast from '../components/Toast.svelte';
    
 
     let recentScans: models.ScanPass[] = [];
@@ -25,6 +26,10 @@
     let scanToDelete: models.ScanPass | null = null;
     let showMatchComparison = false;
     let selectedMatch: models.PotentialMatchDetails | null = null;
+    let toastMessage = '';
+    let toastType: 'success' | 'error' | 'info' = 'success';
+    let showToast = false;
+    let showResolvedDuplicates = false;
 
     function formatDate(dateInt: number): string {
         try {
@@ -85,10 +90,17 @@
     });
 
     function loadScanMatches(scanId: number): Promise<void> {
-        console.log('Loading matches for scan:', scanId);
-        return GetPotentialMatches(scanId)
+        console.log('Loading matches for scan:', scanId, 'showResolved:', showResolvedDuplicates);
+        return GetPotentialMatchesWithFilter(scanId, showResolvedDuplicates)
             .then((newMatches: models.PotentialMatchDetails[]) => {
                 console.log('Got matches:', newMatches);
+                console.log('Match details:', newMatches.map(m => ({
+                    target_id: m.target_id,
+                    match_id: m.match_id,
+                    decision_type: m.decision_type,
+                    selected_image_id: m.selected_image_id,
+                    moved_image_id: m.moved_image_id
+                })));
                 // Sort matches by confidence descending
                 newMatches.sort((a: models.PotentialMatchDetails, b: models.PotentialMatchDetails) => b.confidence - a.confidence);
                 matches = newMatches;
@@ -239,10 +251,68 @@
         selectedMatch = null;
     }
 
-    function handleMatchDecision(decision: 'keep-original' | 'keep-match' | 'keep-both') {
-        // TODO: Implement the logic to handle the decision
-        console.log('Decision made:', decision);
-        // You might want to make an API call here to persist the decision
+    function toggleResolvedDuplicates() {
+        showResolvedDuplicates = !showResolvedDuplicates;
+        if (selectedScan) {
+            loadScanMatches(selectedScan.id).catch((e) => {
+                console.error('Error reloading matches after filter change:', e);
+                error = 'Failed to reload matches: ' + (e instanceof Error ? e.message : String(e));
+            });
+        }
+    }
+
+    async function handleMatchDecision(decision: 'keep-original' | 'keep-match' | 'keep-both') {
+        if (!selectedMatch) return;
+        
+        // Capture match information before clearing it
+        const matchInfo = {
+            target_filename: selectedMatch.target_filename,
+            match_filename: selectedMatch.match_filename
+        };
+        
+        try {
+            // Call the backend function to handle the decision
+            await HandleDuplicateDecision(selectedMatch.target_id, decision);
+            
+            // Refresh the matches to get updated data with moved/selected info
+            if (selectedScan) {
+                // Add a small delay to ensure the database transaction is committed
+                await new Promise(resolve => setTimeout(resolve, 100));
+                await loadScanMatches(selectedScan.id);
+            }
+            
+            // Close the modal
+            closeMatchComparison();
+            
+            // Show success toast with appropriate message
+            let message = '';
+            switch (decision) {
+                case 'keep-original':
+                    				message = `Kept original image. Moved "${matchInfo.match_filename}" to PhotoSquirrel-Duplicates folder.`;
+                    break;
+                case 'keep-match':
+                    				message = `Kept matched image. Moved "${matchInfo.target_filename}" to PhotoSquirrel-Duplicates folder.`;
+                    break;
+                case 'keep-both':
+                    message = 'Both images kept. Match archived.';
+                    break;
+            }
+            
+            toastMessage = message;
+            toastType = 'success';
+            showToast = true;
+            
+            console.log('Decision handled successfully:', decision);
+        } catch (error) {
+            console.error('Error handling decision:', error);
+            const errorMessage = 'Failed to handle decision: ' + (error instanceof Error ? error.message : String(error));
+            error = errorMessage;
+            
+            // Show error toast
+            toastMessage = errorMessage;
+            toastType = 'error';
+            showToast = true;
+        }
     }
 </script>
 
@@ -308,7 +378,15 @@
             onDecision={handleMatchDecision}
         />
     </div>
-{/if}
+    {/if}
+
+    <!-- Toast Notification -->
+    <Toast 
+        message={toastMessage}
+        type={toastType}
+        show={showToast}
+        on:close={() => showToast = false}
+    />
     <!-- Content area with its own scrolling context -->
     <div class="flex-1 overflow-auto">
         <div class="p-4">
@@ -322,12 +400,32 @@
                 </div>
             {:else}
                 {#if selectedScan}
-                    {#if matches.length > 0}
+                    {#if matches.length > 0 || showResolvedDuplicates}
                     <h2>Potential Matches</h2>
+                    <div class="mb-4 flex items-center gap-4">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input 
+                                type="checkbox" 
+                                bind:checked={showResolvedDuplicates}
+                                on:change={toggleResolvedDuplicates}
+                                class="checkbox"
+                            />
+                            <span>Show resolved duplicates</span>
+                        </label>
+                        <span class="text-sm text-gray-600">
+                            {matches.length} {matches.length === 1 ? 'match' : 'matches'} found
+                        </span>
+                    </div>
+                    {#if matches.length > 0}
                         <PotentialMatchGrid 
                             matches={transformedMatches}
                             onMatchClick={handleMatchClick}
                         />
+                    {:else}
+                        <div class="card p-4">
+                            <p>No {showResolvedDuplicates ? 'resolved' : 'pending'} matches found.</p>
+                        </div>
+                    {/if}
                     {/if}
 
                     <h2 class="mt-6">All Images</h2>

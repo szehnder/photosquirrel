@@ -35,6 +35,10 @@ export class ImageFile {
     exif_error?: string;
     exif_data: number[];
     uuid: number[];
+    width?: number;
+    height?: number;
+    aspect_ratio?: Decimal;
+    status: string;
 
     constructor(source: any = {}) {
         if ('string' === typeof source) source = JSON.parse(source);
@@ -55,6 +59,10 @@ export class ImageFile {
         this.exif_error = source["exif_error"];
         this.exif_data = source["exif_data"];
         this.uuid = source["uuid"];
+        this.width = source["width"];
+        this.height = source["height"];
+        this.aspect_ratio = this.convertValues(source["aspect_ratio"], Decimal);
+        this.status = source["status"];
     }
 
 	convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -85,6 +93,10 @@ export class PotentialMatch {
     match_details: number[];
     ignored_at: number;
     archived_at?: Time;
+    selected_image_id?: number;
+    moved_image_id?: number;
+    decision_type?: string;
+    decision_made_at?: Time;
 
     constructor(source: any = {}) {
         if ('string' === typeof source) source = JSON.parse(source);
@@ -97,6 +109,10 @@ export class PotentialMatch {
         this.match_details = source["match_details"];
         this.ignored_at = source["ignored_at"];
         this.archived_at = this.convertValues(source["archived_at"], Time);
+        this.selected_image_id = source["selected_image_id"];
+        this.moved_image_id = source["moved_image_id"];
+        this.decision_type = source["decision_type"];
+        this.decision_made_at = this.convertValues(source["decision_made_at"], Time);
     }
 
 	convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -192,9 +208,18 @@ export class PotentialMatchDetails {
     match_hash: string;
     target_hashkind: string;
     match_hashkind: string;
+    target_width?: number;
+    target_height?: number;
+    match_width?: number;
+    match_height?: number;
     confidence: number;
+    match_details: number[];
     target_base64: string;
     match_base64: string;
+    selected_image_id?: number;
+    moved_image_id?: number;
+    decision_type?: string;
+    decision_made_at?: string;
 
     constructor(source: any = {}) {
         if ('string' === typeof source) source = JSON.parse(source);
@@ -216,8 +241,17 @@ export class PotentialMatchDetails {
         this.match_hash = source["match_hash"];
         this.target_hashkind = source["target_hashkind"];
         this.match_hashkind = source["match_hashkind"];
+        this.target_width = source["target_width"];
+        this.target_height = source["target_height"];
+        this.match_width = source["match_width"];
+        this.match_height = source["match_height"];
         this.confidence = source["confidence"];
+        this.match_details = source["match_details"];
         this.target_base64 = source["target_base64"];
         this.match_base64 = source["match_base64"];
+        this.selected_image_id = source["selected_image_id"];
+        this.moved_image_id = source["moved_image_id"];
+        this.decision_type = source["decision_type"];
+        this.decision_made_at = source["decision_made_at"];
     }
 }

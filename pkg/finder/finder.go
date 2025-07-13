@@ -32,7 +32,7 @@ type ProcessImageResult struct {
 	err error
 }
 
-func Run(folder string) error {
+func Run(folder string, sizeThreshold *int) error {
 	injector := do.DefaultInjector
 	conf := do.MustInvoke[config.AppConfig](injector)
 
@@ -40,15 +40,21 @@ func Run(folder string) error {
 
 	p := mpb.New()
 
+	// Use custom size threshold if provided, otherwise use default from config
+	scanSizeThreshold := conf.SizeThreshold
+	if sizeThreshold != nil {
+		scanSizeThreshold = *sizeThreshold
+	}
+
 	scan := models.ScanPass{
 		StartTime:         time.Now(),
 		Target:            folder,
-		SizeThreshold:     uint(conf.SizeThreshold),
+		SizeThreshold:     uint(scanSizeThreshold),
 		DistanceThreshold: uint(conf.DistanceThreshold),
 		ConcurrentWorkers: uint(conf.ConcurrentWorkers),
 	}
 	fmt.Println("----------------[Configuration]--------------------")
-	fmt.Println("Size threshold: ", conf.SizeThreshold)
+	fmt.Println("Size threshold: ", scanSizeThreshold)
 	fmt.Println("Distance threshold: ", conf.DistanceThreshold)
 	fmt.Println("Concurrent workers: ", conf.ConcurrentWorkers)
 	fmt.Println("---------------------------------------------------")
@@ -60,7 +66,7 @@ func Run(folder string) error {
 	}
 
 	var images []models.ImageFile
-	images, fileCounter, err := findImageFiles(folder, scan.ID, conf)
+	images, fileCounter, err := findImageFiles(folder, scan.ID, conf, scanSizeThreshold)
 	if err != nil {
 		scan.ErrorMsg = err.Error()
 	}
@@ -122,15 +128,20 @@ func Run(folder string) error {
 	return nil
 }
 
-func findImageFiles(folder string, scanPassID uint, conf config.AppConfig) ([]models.ImageFile, uint, error) {
+func findImageFiles(folder string, scanPassID uint, conf config.AppConfig, sizeThreshold int) ([]models.ImageFile, uint, error) {
 	fileCounter := 0
 	var images []models.ImageFile
 	err := filepath.Walk(folder, func(path string, fi fs.FileInfo, err error) error {
+		// Skip "PhotoSquirrel-Duplicates" directories
+		if fi != nil && fi.IsDir() && fi.Name() == "PhotoSquirrel-Duplicates" {
+			return filepath.SkipDir
+		}
+
 		absPath, err := filepath.Abs(path)
 		if err != nil {
 			return err
 		}
-		if fi != nil && image_handler.IsImageFile(fi) && fi.Size() >= int64(conf.SizeThreshold) {
+		if fi != nil && image_handler.IsImageFile(fi) && fi.Size() >= int64(sizeThreshold) {
 			imgFile := models.ImageFile{
 				FileName:   fi.Name(),
 				FileSize:   fi.Size(),
@@ -181,6 +192,7 @@ func hashImage(path string) (*goimagehash.ImageHash, error) {
 
 // This is the worker function that will be called by the worker pool
 func ProcessImage(img models.ImageFile, conf config.AppConfig, db *gorm.DB, resultC chan ProcessImageResult) {
+	// Generate hash
 	hash, err := hashImage(img.FilePath)
 	if err != nil {
 		errMsg := err.Error()
@@ -188,6 +200,8 @@ func ProcessImage(img models.ImageFile, conf config.AppConfig, db *gorm.DB, resu
 	} else {
 		img.ImageHash = decimal.New(int64(hash.GetHash()), 0)
 	}
+
+	// Extract EXIF data
 	exifData, err := extractEXIFData(img.FilePath)
 	img.ExifData = exifData
 	if err != nil {
@@ -195,11 +209,41 @@ func ProcessImage(img models.ImageFile, conf config.AppConfig, db *gorm.DB, resu
 		img.ExifError = &errMsg
 	}
 
+	// Extract image dimensions
+	width, height, err := extractImageDimensions(img.FilePath)
+	if err != nil {
+		errMsg := err.Error()
+		img.DecodeError = &errMsg
+	} else {
+		img.Width = &width
+		img.Height = &height
+
+		// Calculate aspect ratio
+		if width > 0 && height > 0 {
+			aspectRatio := decimal.NewFromFloat(float64(width) / float64(height))
+			img.AspectRatio = &aspectRatio
+		}
+	}
+
 	if err := db.Save(&img).Error; err != nil {
 		resultC <- ProcessImageResult{img.ID, err}
 	}
 
 	resultC <- ProcessImageResult{img.ID, nil}
+}
+
+// extractImageDimensions extracts width and height from an image file
+func extractImageDimensions(path string) (int, int, error) {
+	img, err := image_handler.LoadImage(path)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	bounds := img.Bounds()
+	width := bounds.Dx()
+	height := bounds.Dy()
+
+	return width, height, nil
 }
 
 // This function listens for results from the worker pool

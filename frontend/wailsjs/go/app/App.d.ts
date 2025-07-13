@@ -11,14 +11,18 @@ export function GetConfig():Promise<app.ConfigResponse>;
 
 export function GetPotentialMatches(arg1:number):Promise<Array<models.PotentialMatchDetails>>;
 
+export function GetPotentialMatchesWithFilter(arg1:number,arg2:boolean):Promise<Array<models.PotentialMatchDetails>>;
+
 export function GetScanImages(arg1:number,arg2:number,arg3:number,arg4:string,arg5:string):Promise<models.GetScanImagesResponse>;
 
 export function GetScanPassDetails(arg1:number):Promise<models.ScanPass>;
 
 export function GetScanPasses():Promise<Array<models.ScanPass>>;
 
+export function HandleDuplicateDecision(arg1:number,arg2:string):Promise<void>;
+
 export function IgnorePotentialMatch(arg1:number):Promise<void>;
 
 export function OpenDirectoryDialog():Promise<string>;
 
-export function StartScan(arg1:string):Promise<void>;
+export function StartScan(arg1:string,arg2:any):Promise<void>;

@@ -18,6 +18,10 @@ export function GetPotentialMatches(arg1) {
   return window['go']['app']['App']['GetPotentialMatches'](arg1);
 }
 
+export function GetPotentialMatchesWithFilter(arg1, arg2) {
+  return window['go']['app']['App']['GetPotentialMatchesWithFilter'](arg1, arg2);
+}
+
 export function GetScanImages(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['app']['App']['GetScanImages'](arg1, arg2, arg3, arg4, arg5);
 }
@@ -30,6 +34,10 @@ export function GetScanPasses() {
   return window['go']['app']['App']['GetScanPasses']();
 }
 
+export function HandleDuplicateDecision(arg1, arg2) {
+  return window['go']['app']['App']['HandleDuplicateDecision'](arg1, arg2);
+}
+
 export function IgnorePotentialMatch(arg1) {
   return window['go']['app']['App']['IgnorePotentialMatch'](arg1);
 }
@@ -38,6 +46,6 @@ export function OpenDirectoryDialog() {
   return window['go']['app']['App']['OpenDirectoryDialog']();
 }
 
-export function StartScan(arg1) {
-  return window['go']['app']['App']['StartScan'](arg1);
+export function StartScan(arg1, arg2) {
+  return window['go']['app']['App']['StartScan'](arg1, arg2);
 }

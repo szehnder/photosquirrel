@@ -20,6 +20,11 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+// SetDefaultInjector sets the default injector for the application
+func SetDefaultInjector(injector *do.Injector) {
+	do.DefaultInjector = injector
+}
+
 type AppConfig struct {
 	TargetPath        string
 	DistanceThreshold int

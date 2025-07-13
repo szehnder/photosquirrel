@@ -24,7 +24,16 @@ type PotentialMatchDetails struct {
 	MatchHash        string         `json:"match_hash"`
 	TargetHashkind   string         `json:"target_hashkind"`
 	MatchHashkind    string         `json:"match_hashkind"`
+	TargetWidth      *int           `json:"target_width"`
+	TargetHeight     *int           `json:"target_height"`
+	MatchWidth       *int           `json:"match_width"`
+	MatchHeight      *int           `json:"match_height"`
 	Confidence       uint           `json:"confidence"`
+	MatchDetails     datatypes.JSON `json:"match_details"`
 	TargetBase64     string         `gorm:"-" json:"target_base64"` // not stored in the database
 	MatchBase64      string         `gorm:"-" json:"match_base64"`  // not stored in the database
+	SelectedImageID  *int64         `json:"selected_image_id"`      // Which image was selected to keep
+	MovedImageID     *int64         `json:"moved_image_id"`         // Which image was moved to duplicates
+	DecisionType     *string        `json:"decision_type"`          // 'keep-original', 'keep-match', 'keep-both'
+	DecisionMadeAt   *string        `json:"decision_made_at"`       // When the decision was made
 }
