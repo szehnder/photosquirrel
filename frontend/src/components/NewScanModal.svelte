@@ -1,5 +1,6 @@
 <script lang="ts">
     import { OpenDirectoryDialog } from '../../wailsjs/go/app/App.js';
+    import LearnMore from './LearnMore.svelte';
 
     export let selectedFolder: string;
     export let onClose: () => void;
@@ -66,6 +67,7 @@
                         aria-label="Set minimum file size"
                     />
                     <span>Set minimum file size</span>
+                    <LearnMore topic="file-size-threshold" position="bottom" />
                 </label>
 
                 {#if useCustomSizeThreshold}
@@ -92,6 +94,7 @@
                         aria-label="Enable AI categorization"
                     />
                     <span>🤖 Enable AI categorization</span>
+                    <LearnMore topic="ai-classification" position="bottom" />
                 </label>
                 <p class="classification-hint">
                     Automatically sorts images as photos, screenshots, logos, documents, and more
@@ -196,6 +199,10 @@
         cursor: pointer;
         font-size: 0.875rem;
         color: var(--color-text, #1a1a1a);
+    }
+
+    .checkbox-label span {
+        flex: 1;
     }
 
     .checkbox-label input[type="checkbox"] {

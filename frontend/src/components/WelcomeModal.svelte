@@ -29,15 +29,15 @@
                     <div class="feature-icon">🔍</div>
                     <div class="feature-text">
                         <h3>Find Duplicates</h3>
-                        <p>Discover duplicate images using advanced perceptual hashing</p>
+                        <p>Discover duplicate images even with different names, sizes, or slight edits</p>
                     </div>
                 </div>
 
                 <div class="feature-item">
                     <div class="feature-icon">🤖</div>
                     <div class="feature-text">
-                        <h3>AI Classification</h3>
-                        <p>Automatically categorize images as screenshots, photos, logos, and more</p>
+                        <h3>AI Categorization</h3>
+                        <p>Automatically sort images as screenshots, photos, logos, documents, and more</p>
                     </div>
                 </div>
 
@@ -45,14 +45,15 @@
                     <div class="feature-icon">📊</div>
                     <div class="feature-text">
                         <h3>Smart Analysis</h3>
-                        <p>View detailed EXIF data and image metadata</p>
+                        <p>Extract detailed information including location, camera settings, and dates</p>
                     </div>
                 </div>
             </div>
 
             <div class="getting-started">
                 <h3>Ready to get started?</h3>
-                <p>Choose a folder to scan for images and let Photo Squirrel work its magic!</p>
+                <p>1. Choose a folder → 2. We analyze your images → 3. Review and organize results</p>
+                <p class="time-estimate">⏱️ Most folders take just a few minutes to analyze</p>
             </div>
         </div>
 
@@ -67,9 +68,9 @@
             <button
                 class="modal-button primary"
                 on:click={onGetStarted}
-                aria-label="Start first scan"
+                aria-label="Start analyzing images"
             >
-                Get Started
+                📁 Scan My Photos
             </button>
         </div>
     </div>
@@ -210,6 +211,13 @@
         color: var(--color-text-muted, #6b7280);
         line-height: 1.4;
         font-size: 0.85rem;
+    }
+
+    .time-estimate {
+        margin-top: 0.5rem !important;
+        font-size: 0.8rem !important;
+        font-style: italic;
+        opacity: 0.8;
     }
 
     .welcome-actions {
