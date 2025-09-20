@@ -2,7 +2,7 @@
 # Supports multi-architecture builds (amd64, arm64)
 
 # Build stage for frontend
-FROM --platform=$BUILDPLATFORM node:20-alpine AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:24-alpine AS frontend-builder
 WORKDIR /app/frontend
 
 # Copy package files and install dependencies
