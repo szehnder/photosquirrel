@@ -24,7 +24,13 @@ func Run() error {
 		Add(models.PotentialMatchDetails{}).
 		Add(models.GetScanImagesResponse{}).
 		Add(models.AppSettings{}).
-		Add(models.ClassificationConfig{})
+		Add(models.ClassificationConfig{}).
+		Add(models.FolderScanHistory{}).
+		Add(models.FileChangeReport{}).
+		Add(models.FileInfo{}).
+		Add(models.ChangeSummary{}).
+		Add(models.ScanOptions{}).
+		Add(models.ScanPreview{})
 
 	return converter.ConvertToFile("generated-ts/imagehoarder-models.gen.ts")
 }
