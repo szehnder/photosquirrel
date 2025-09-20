@@ -245,14 +245,17 @@
 					<div class="space-y-6">
 						<div>
 							<h3 class="text-lg font-medium text-gray-900 dark:text-white mb-4">
-								Vision/Classification API
+								🤖 AI Image Categorization
 							</h3>
+							<p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
+								Choose how images are automatically sorted into categories like photos, screenshots, logos, etc.
+							</p>
 
 							<!-- Provider Selection -->
 							<div class="grid grid-cols-1 gap-4">
 								<div>
 									<label for="provider" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-										Provider
+										AI Service
 									</label>
 									<select
 										id="provider"

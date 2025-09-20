@@ -38,6 +38,7 @@
     let selectedImage: models.ImageFile | null = null;
     let showWelcome = false;
     let activeScan: models.ScanPass | null = null;
+    let completedScan: models.ScanPass | null = null;
     let showConsole = false;
     let consoleActiveScan: models.ScanPass | null = null;
     let progressPollingInterval: number | null = null;
@@ -432,7 +433,26 @@
         try {
             const active = await GetActiveScan();
             if (active) {
+                // Check if the current scan has completed since last poll
+                if (activeScan && activeScan.id === active.id) {
+                    // Check if this update shows completion
+                    const finishedTime = active.finished_time;
+                    const isFinished = finishedTime &&
+                        finishedTime !== '0001-01-01T00:00:00Z' &&
+                        finishedTime !== '0001-01-01T00:00:00.000Z' &&
+                        new Date(finishedTime).getTime() > 0;
+
+                    if (isFinished) {
+                        // Scan just completed, move to completed state
+                        completedScan = active;
+                        activeScan = null;
+                        await refreshScanList();
+                        return;
+                    }
+                }
+
                 activeScan = active;
+                completedScan = null; // Clear completed scan when new one starts
                 // Update scan data if we already have it in recentScans
                 const existingIndex = recentScans.findIndex(s => s.id === active.id);
                 if (existingIndex >= 0) {
@@ -442,8 +462,19 @@
                     recentScans = [active, ...recentScans];
                 }
             } else {
-                // No active scan - if we had one, refresh the scan list
+                // No active scan - if we had one, check if it completed
                 if (activeScan) {
+                    // Since GetActiveScan stopped returning it, it likely completed
+                    // Get the latest scan data to check completion
+                    try {
+                        const scans = await GetScanPasses();
+                        const lastScan = scans.find(s => s.id === activeScan.id);
+                        if (lastScan && lastScan.finished_time) {
+                            completedScan = lastScan;
+                        }
+                    } catch (err) {
+                        console.error('Error fetching scan passes:', err);
+                    }
                     await refreshScanList();
                 }
                 activeScan = null;
@@ -473,6 +504,12 @@
     function handleCloseConsole() {
         showConsole = false;
         consoleActiveScan = null;
+    }
+
+    function handleCompletedScanSelect(scan: models.ScanPass) {
+        // Select the completed scan and clear the completed state
+        handleScanSelect(scan);
+        completedScan = null;
     }
 </script>
 
@@ -550,11 +587,18 @@
     <!-- Content area with its own scrolling context -->
     <div class="flex-1 overflow-auto">
         <div class="p-4">
-            <!-- Progress indicator for active scan -->
+            <!-- Progress indicator for active or completed scan -->
             {#if activeScan}
                 <ScanProgressIndicator
-                    {activeScan}
+                    activeScan={activeScan}
                     onShowConsole={handleShowConsole}
+                    onSelectScan={handleScanSelect}
+                />
+            {:else if completedScan}
+                <ScanProgressIndicator
+                    activeScan={completedScan}
+                    onShowConsole={handleShowConsole}
+                    onSelectScan={handleCompletedScanSelect}
                 />
             {/if}
 
@@ -625,7 +669,12 @@
                     {/if}
                 {:else}
                     <div class="card p-4">
-                        <p>No scan selected.</p>
+                        <div class="empty-state">
+                            <h3>🏁 Ready to get started?</h3>
+                            <p>📁 Click "Scan Folder for Images" above to analyze your photos</p>
+                            <p>🔍 We'll find duplicates and organize everything for you</p>
+                            <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">⏱️ Most folders take just a few minutes to analyze</p>
+                        </div>
                     </div>
                 {/if}
             {/if}
@@ -853,5 +902,30 @@
         .delete-modal-button {
             width: 100%;
         }
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 2rem;
+    }
+
+    .empty-state h3 {
+        font-size: 1.2rem;
+        font-weight: 600;
+        margin-bottom: 1rem;
+        color: #374151;
+    }
+
+    :global(.dark-theme) .empty-state h3 {
+        color: #e5e7eb;
+    }
+
+    .empty-state p {
+        margin-bottom: 0.5rem;
+        color: #6b7280;
+    }
+
+    :global(.dark-theme) .empty-state p {
+        color: #9ca3af;
     }
 </style> 

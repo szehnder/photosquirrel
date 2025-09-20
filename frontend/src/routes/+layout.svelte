@@ -146,11 +146,11 @@
             <div class="nav-section action-section">
                 <button class="primary-action-btn" on:click={openScanModal}>
                     <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="10"/>
-                        <line x1="12" y1="8" x2="12" y2="16"/>
-                        <line x1="8" y1="12" x2="16" y2="12"/>
+                        <path d="M3 7V5C3 3.89543 3.89543 3 5 3H9L11 5H19C20.1046 5 21 5.89543 21 7V7"/>
+                        <path d="M3 7H21V17C21 18.1046 20.1046 19 19 19H5C3.89543 19 3 18.1046 3 17V7Z"/>
+                        <circle cx="12" cy="12" r="2"/>
                     </svg>
-                    <span>New Scan</span>
+                    <span>Scan Folder for Images</span>
                 </button>
             </div>
 
@@ -190,7 +190,7 @@
                                     <line x1="1" y1="9" x2="4" y2="9"/>
                                     <line x1="1" y1="14" x2="4" y2="14"/>
                                 </svg>
-                                CPU Monitor
+                                System Performance
                             </a>
                             <a href="/gpu" class="dropdown-item" class:active={$page.url.pathname === '/gpu'} role="menuitem">
                                 <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -199,7 +199,7 @@
                                     <line x1="12" y1="17" x2="12" y2="21"/>
                                     <path d="M7 7H17V13H7Z"/>
                                 </svg>
-                                GPU Monitor
+                                Graphics Performance
                             </a>
                             <a href="/queue" class="dropdown-item" class:active={$page.url.pathname === '/queue'} role="menuitem">
                                 <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -210,7 +210,7 @@
                                     <line x1="3" y1="12" x2="3.01" y2="12"/>
                                     <line x1="3" y1="18" x2="3.01" y2="18"/>
                                 </svg>
-                                Task Queue
+                                Background Tasks
                             </a>
                         </div>
                     {/if}
