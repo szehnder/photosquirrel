@@ -6,3 +6,11 @@
 - update the documentation with details about the GHA and include a mermaid syntax sequence diagram that illustrates how the GHA jobs work
 - if you can do this with a matrix or optimizations in the GHA that would be great
 - also output code coverage report in a meaningful place/way
+
+# Update the documentation
+- include meaningful README and other .md files
+- include one that explains the architecture with diagrams
+- include instructions as well for configuring the different classification providers with recommendation if any (at this time)
+- include an .md file for plugins, explaining that
+
+
