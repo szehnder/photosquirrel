@@ -1,244 +1,378 @@
-# Photo Squirrel
+# Photo Squirrel 🐿️
 
-A desktop application for finding and managing duplicate images using perceptual hashing and EXIF data analysis. Built with Go (backend) and Svelte (frontend) using the Wails framework.
+A desktop application for finding and managing duplicate images using advanced perceptual hashing, AI-powered classification, and intelligent duplicate detection.
 
-## What is Photo Squirrel?
+![Build Status](https://github.com/your-username/imagehoarder/workflows/CI%2FCD%20Pipeline/badge.svg)
+[![Coverage](https://codecov.io/gh/your-username/imagehoarder/branch/main/graph/badge.svg)](https://codecov.io/gh/your-username/imagehoarder)
+[![Go Report Card](https://goreportcard.com/badge/github.com/your-username/imagehoarder)](https://goreportcard.com/report/github.com/your-username/imagehoarder)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Photo Squirrel is an intelligent image deduplication tool that helps you find and manage duplicate images in your photo library. It uses advanced image hashing algorithms to detect similar images even when they have been resized, compressed, or slightly modified.
+## 🌟 Features
 
-### Key Features
+### Core Capabilities
+- **Intelligent Duplicate Detection**: Advanced perceptual hashing with multiple algorithms (Average, Difference, Perception, Wavelet)
+- **AI-Powered Classification**: Multi-provider support (OpenAI, Anthropic, Google, Ollama) for automatic image categorization
+- **High Performance**: Concurrent processing with configurable worker pools for large image collections
+- **Cross-Platform**: Native desktop application for Windows, macOS, and Linux using Wails framework
+- **Modern UI**: Responsive Svelte frontend with dark/light themes and accessibility features
 
-- **Perceptual Image Hashing**: Detects similar images using average hash algorithms
-- **EXIF Data Extraction**: Analyzes camera metadata, GPS coordinates, and other image properties
-- **Batch Processing**: Efficiently processes large photo libraries with configurable worker pools
-- **Interactive UI**: Modern desktop interface for browsing and comparing potential duplicates
-- **Database Storage**: Persistent storage of image metadata and scan results
-- **Configurable Thresholds**: Adjustable similarity and file size thresholds
+### Advanced Features
+- **Content-Based Image Retrieval (CBIR)**: Deep learning features for semantic image search
+- **Machine Learning Pipeline**: Scene classification, object detection, and quality assessment
+- **Plugin Architecture**: Extensible system for custom processing and classification providers
+- **Real-time Analytics**: Comprehensive dashboard with insights and recommendations
+- **Command Palette**: Universal ⌘K interface for quick actions and navigation
 
-## How It Works
+## 🚀 Quick Start
 
-### 1. Image Discovery
-The application scans specified directories for image files (JPEG, PNG, TIFF, etc.) and creates a database record for each image found.
+### Prerequisites
+- Go 1.21 or higher
+- Node.js 20 or higher
+- Wails CLI (`go install github.com/wailsapp/wails/v2/cmd/wails@latest`)
+- PostgreSQL or MongoDB database
+- Redis server
 
-### 2. Image Analysis
-For each image, Photo Squirrel:
-- Generates a perceptual hash using the average hash algorithm
-- Extracts EXIF metadata (camera settings, GPS data, timestamps)
-- Calculates file size and other properties
-- Stores all data in a PostgreSQL database
+### Development Setup
 
-### 3. Duplicate Detection
-The system compares image hashes using Hamming distance to find similar images:
-- Images with hash distance below the configured threshold are flagged as potential duplicates
-- Confidence scores are calculated based on hash similarity
-- Results are stored for review in the UI
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/your-username/imagehoarder.git
+   cd imagehoarder
+   ```
 
-### 4. Interactive Review
-The desktop interface allows you to:
-- Browse all scanned images with pagination and sorting
-- View potential duplicate pairs with confidence scores
-- Compare images side-by-side with thumbnails
-- Archive or ignore duplicate matches
+2. **Install dependencies**
+   ```bash
+   # Go dependencies
+   go mod download
 
-## Architecture
+   # Frontend dependencies
+   cd frontend && npm install && cd ..
+   ```
+
+3. **Configure environment**
+   ```bash
+   # Copy example configuration
+   cp .env.example .env
+
+   # Edit configuration for your setup
+   vim .env
+   ```
+
+4. **Set up database**
+   ```bash
+   # Install Task runner (if not already installed)
+   go install github.com/go-task/task/v3/cmd/task@latest
+
+   # Run database migrations
+   task db-up
+   ```
+
+5. **Start development server**
+   ```bash
+   wails dev
+   ```
+
+## 🏗️ Architecture
+
+Photo Squirrel is built with a modern, layered architecture designed for performance and extensibility:
 
 ```mermaid
-graph TD
-    A[User Interface - Svelte/Wails] --> B[Go Backend]
-    B --> C[Image Scanner]
-    B --> D[Hash Generator]
-    B --> E[EXIF Extractor]
-    B --> F[Duplicate Detector]
-    
-    C --> G[File System]
-    D --> H[Image Processing]
-    E --> I[EXIF Parser]
-    F --> J[Hash Comparison]
-    
-    B --> K[PostgreSQL Database]
-    K --> L[Image Metadata]
-    K --> M[Scan Passes]
-    K --> N[Potential Matches]
-    
-    subgraph "Image Processing Pipeline"
-        O[Worker Pool] --> P[Concurrent Processing]
-        P --> Q[Hash Generation]
-        P --> R[EXIF Extraction]
-        P --> S[Database Storage]
+graph TB
+    subgraph "Frontend Layer"
+        UI[Svelte UI Components]
+        CP[Command Palette]
+        VG[Virtual Grid]
+        TH[Theme System]
     end
-    
-    subgraph "Duplicate Detection"
-        T[Hash Comparison Engine] --> U[Distance Calculation]
-        U --> V[Threshold Filtering]
-        V --> W[Match Generation]
+
+    subgraph "Application Layer"
+        API[Wails API Bindings]
+        APP[Application Controller]
+        WS[WebSocket Handler]
     end
-    
-    subgraph "User Interface"
-        X[Scan Management] --> Y[Image Browser]
-        Y --> Z[Match Viewer]
-        Z --> AA[Comparison Modal]
+
+    subgraph "Business Logic Layer"
+        FIND[Image Finder]
+        CLS[Classification Engine]
+        CMP[Comparison Engine]
+        ML[ML Pipeline]
+        CBIR[CBIR System]
     end
+
+    subgraph "Infrastructure Layer"
+        POOL[Worker Pools]
+        CACHE[Multi-layer Cache]
+        QUEUE[Redis Queues]
+        PLUGIN[Plugin System]
+    end
+
+    subgraph "Data Layer"
+        DAO[Data Access Objects]
+        PG[(PostgreSQL)]
+        MONGO[(MongoDB)]
+        REDIS[(Redis Cache)]
+    end
+
+    subgraph "External Services"
+        OPENAI[OpenAI API]
+        ANTHROPIC[Anthropic API]
+        GOOGLE[Google API]
+        OLLAMA[Local Ollama]
+    end
+
+    UI --> API
+    CP --> API
+    VG --> API
+    TH --> API
+
+    API --> APP
+    APP --> WS
+
+    APP --> FIND
+    APP --> CLS
+    APP --> CMP
+    APP --> ML
+    APP --> CBIR
+
+    FIND --> POOL
+    CLS --> CACHE
+    CMP --> QUEUE
+    ML --> PLUGIN
+
+    POOL --> DAO
+    CACHE --> REDIS
+    QUEUE --> REDIS
+    PLUGIN --> DAO
+
+    DAO --> PG
+    DAO --> MONGO
+
+    CLS --> OPENAI
+    CLS --> ANTHROPIC
+    CLS --> GOOGLE
+    CLS --> OLLAMA
 ```
+
+### Key Design Patterns
+
+- **Plugin Architecture**: Extensible providers for classification, hashing, and processing
+- **Event-Driven Architecture**: Loose coupling with event sourcing and CQRS
+- **Worker Pool Concurrency**: Configurable parallelism without mutex contention
+- **Multi-Database Support**: PostgreSQL and MongoDB via DAO pattern
+- **Dependency Injection**: Clean architecture with `github.com/samber/do`
 
 ## Technology Stack
 
 ### Backend
 - **Go**: Core application logic and image processing
 - **Wails**: Desktop application framework
-- **PostgreSQL**: Database for image metadata and scan results
+- **PostgreSQL/MongoDB**: Database for image metadata and scan results
+- **Redis**: Async task queues and caching
 - **GORM**: Object-relational mapping
 - **goimagehash**: Perceptual hashing library
-- **goexif**: EXIF data extraction
+- **Asynq**: Redis-based task processing
 
 ### Frontend
-- **Svelte**: Modern reactive UI framework
-- **TypeScript**: Type-safe JavaScript
-- **Tailwind CSS**: Utility-first styling
-- **TanStack Table**: Data table component
-- **Vite**: Build tool and development server
+- **Svelte 5**: Modern reactive UI framework with TypeScript
+- **Tailwind CSS**: Utility-first styling with theme system
+- **TanStack Table**: Advanced data grids
+- **ag-grid-enterprise**: Enterprise table features
+- **xterm.js**: Terminal integration
 
-## Installation & Setup
+## 🔧 Configuration
 
-### Prerequisites
-- Go 1.16 or later
-- Node.js 16 or later
-- PostgreSQL database
-- Git
-
-### Quick Start
-
-1. **Clone the repository**:
-   ```bash
-   git clone <repository-url>
-   cd imagehoarder
-   ```
-
-2. **Install dependencies**:
-   ```bash
-   # Install Go dependencies
-   go mod download
-   
-   # Install frontend dependencies
-   cd frontend
-   npm install
-   cd ..
-   ```
-
-3. **Set up the database**:
-   ```bash
-   # Run database migrations
-   task db-up
-   ```
-
-4. **Build and run**:
-   ```bash
-   # Generate TypeScript definitions
-   task gen-ts
-   
-   # Build the application
-   wails build
-   
-   # Run in development mode
-   wails dev
-   ```
-
-## Configuration
-
-The application can be configured through environment variables or configuration files:
+### Environment Variables
 
 ```bash
-# Database Configuration
+# Database Configuration (PostgreSQL)
 SZ_PSQL_HOST=localhost
 SZ_PSQL_PORT=5432
-SZ_PSQL_USER=your_db_user
-SZ_PSQL_PASSWORD=your_db_password
-SZ_PSQL_DATABASE=your_db_name
+SZ_PSQL_USER=username
+SZ_PSQL_PASSWORD=password
+SZ_PSQL_DATABASE=imagehoarder
+
+# Alternative: MongoDB
+SZ_MONGO_URI=mongodb://localhost:27017/imagehoarder
+
+# Redis Configuration
+SZ_REDIS_HOST=localhost
+SZ_REDIS_PORT=6379
+SZ_REDIS_PASSWORD=
 
 # Processing Configuration
 SZ_CONCURRENT_WORKERS=4
 SZ_DISTANCE_THRESHOLD=10
 SZ_SIZE_THRESHOLD=1024
+SZ_BATCH_SIZE=100
+
+# Classification Provider (see CLASSIFICATION_SETUP.md)
+CLASSIFICATION_PROVIDER=openai
+CLASSIFICATION_API_KEY=sk-...
+CLASSIFICATION_MODEL=gpt-4o
 ```
 
-## Usage
+### AI Classification Providers
 
-### Desktop Application
-1. Launch the Photo Squirrel desktop application
-2. Click "New Scan" to select a folder to scan
-3. Wait for the scan to complete
-4. Browse the results in the main interface
-5. Click on potential matches to compare images side-by-side
+Photo Squirrel supports multiple AI providers for image classification. See [CLASSIFICATION_SETUP.md](CLASSIFICATION_SETUP.md) for detailed configuration instructions.
 
-### Command Line Interface
-The application also provides CLI commands for batch processing:
+| Provider | Accuracy | Cost | Privacy | Setup Complexity |
+|----------|----------|------|---------|------------------|
+| OpenAI   | ⭐⭐⭐⭐⭐ | 💰💰💰 | ☁️ | Easy |
+| Anthropic| ⭐⭐⭐⭐⭐ | 💰💰💰 | ☁️ | Easy |
+| Google   | ⭐⭐⭐⭐ | 💰💰 | ☁️ | Easy |
+| Ollama   | ⭐⭐⭐ | Free | 🏠 | Medium |
+
+**Recommendation**: Start with Google Gemini for cost-effectiveness, upgrade to OpenAI GPT-4o for maximum accuracy.
+
+## 🧪 Testing
+
+### Running Tests
 
 ```bash
-# Scan a directory for images
-task find-downloads /path/to/photos
-
-# Generate TypeScript definitions
-task gen-ts
-
-# Database management
-task db-up      # Run migrations
-task db-down    # Rollback migrations
-task db-reset   # Reset database
-```
-
-## Development
-
-### Project Structure
-```
-imagehoarder/
-├── cmd/                    # Command-line applications
-├── frontend/              # Svelte frontend application
-├── pkg/                   # Go packages
-│   ├── app/              # Main application logic
-│   ├── compare/          # Image comparison engine
-│   ├── finder/           # Image discovery and processing
-│   ├── models/           # Data models and types
-│   └── ...
-├── migrations/           # Database migrations
-└── testdata/            # Test images and data
-```
-
-### Development Commands
-```bash
-# Start development server
-wails dev
-
-# Build for production
-wails build
-
-# Run tests
+# All tests
 go test ./...
 
-# Generate TypeScript types
-task gen-ts
+# Specific package tests
+go test ./pkg/finder
+go test ./pkg/compare
+
+# With coverage
+go test -race -coverprofile=coverage.out ./...
+go tool cover -html=coverage.out
+
+# Frontend tests
+cd frontend && npm test
 ```
 
-## Database Schema
+### Test Categories
 
-The application uses PostgreSQL with the following main tables:
-- `image_files`: Stores image metadata and hashes
-- `scan_passes`: Tracks scanning sessions
-- `potential_matches`: Stores detected duplicate pairs
-- `potential_match_details`: Detailed match information with thumbnails
+- **Unit Tests**: Individual component testing with mocks
+- **Integration Tests**: End-to-end workflow testing
+- **Performance Tests**: Load testing with large image sets
+- **Database Tests**: Both PostgreSQL and MongoDB backends
 
-## Contributing
+## 📦 Building and Deployment
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests if applicable
-5. Submit a pull request
+### Local Builds
 
-## License
+```bash
+# Development build
+wails build
 
-[Add your license information here]
+# Production build with optimizations
+wails build -ldflags "-s -w"
 
-## Acknowledgments
+# Cross-platform builds
+wails build -platform windows/amd64
+wails build -platform darwin/arm64
+wails build -platform linux/amd64
+```
 
-- Built with [Wails](https://wails.io/) for cross-platform desktop development
-- Uses [goimagehash](https://github.com/corona10/goimagehash) for perceptual hashing
-- Powered by [Svelte](https://svelte.dev/) for the user interface
+### Docker Deployment
+
+```bash
+# Build multi-architecture image
+docker buildx build --platform linux/amd64,linux/arm64 -t photo-squirrel .
+
+# Run with Docker Compose
+docker-compose up -d
+```
+
+### CI/CD Pipeline
+
+The project includes a comprehensive GitHub Actions workflow that:
+
+- 🔒 **Security Scanning**: Trivy vulnerability scanning and CodeQL analysis
+- 🧪 **Testing**: Unit tests, integration tests, and coverage reporting
+- 🏗️ **Multi-Platform Builds**: Windows, macOS, and Linux binaries
+- 🐳 **Docker**: Multi-architecture container builds
+- 📊 **Coverage**: Automated coverage reporting to Codecov
+- 🚀 **Releases**: Automated GitHub releases with artifacts
+
+```mermaid
+sequenceDiagram
+    participant Dev as Developer
+    participant GH as GitHub
+    participant GA as GitHub Actions
+    participant SEC as Security Scan
+    participant TEST as Test Suite
+    participant BUILD as Build Matrix
+    participant DOCKER as Docker Build
+    participant REL as Release
+
+    Dev->>GH: Push code / Create PR
+    GH->>GA: Trigger workflow
+
+    par Security & Testing
+        GA->>SEC: Run Trivy + CodeQL
+        GA->>TEST: Run unit/integration tests
+    end
+
+    TEST->>GA: Coverage report
+
+    par Multi-platform Builds
+        GA->>BUILD: Linux AMD64/ARM64
+        GA->>BUILD: Windows AMD64
+        GA->>BUILD: macOS AMD64/ARM64
+        GA->>DOCKER: Multi-arch containers
+    end
+
+    BUILD->>GA: Build artifacts
+    DOCKER->>GA: Container images
+
+    alt Tag push
+        GA->>REL: Create GitHub release
+        REL->>GH: Publish artifacts
+    end
+```
+
+## 📚 Documentation
+
+- **[Architecture Guide](docs/ARCHITECTURE.md)**: Detailed system design and patterns
+- **[Classification Setup](CLASSIFICATION_SETUP.md)**: AI provider configuration
+- **[Plugin Development](docs/PLUGINS.md)**: Creating custom plugins
+- **[API Reference](docs/API.md)**: Backend API documentation
+- **[Contributing](CONTRIBUTING.md)**: Development guidelines and standards
+
+## 🤝 Contributing
+
+We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) for details on:
+
+- Code standards and conventions
+- Testing requirements
+- Pull request process
+- Development environment setup
+
+### Development Commands
+
+```bash
+# Task runner commands (see Taskfile.yaml)
+task db-up              # Run migrations
+task db-down            # Rollback migrations
+task db-reset           # Reset database
+task gen-ts             # Generate TypeScript definitions
+task find-downloads     # Scan directory for images
+task enqueue-comparison # Queue duplicate detection
+task compare-server     # Start comparison worker
+
+# Development workflows
+wails dev               # Hot reload development
+wails build             # Production build
+go test ./...           # Run tests
+```
+
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## 🙏 Acknowledgments
+
+- **Wails Framework**: Cross-platform desktop application framework
+- **Svelte**: Reactive UI framework
+- **GORM**: Go ORM for database operations
+- **Asynq**: Redis-based task queue
+- **goimagehash**: Perceptual hashing algorithms
+
+---
+
+**Photo Squirrel** - Because managing your image collection shouldn't be nuts! 🐿️🌰
