@@ -647,7 +647,7 @@
                                 class="btn btn-sm variant-filled-primary"
                                 on:click={handleClassifyAll}
                             >
-                                Classify All Images
+                                🤖 Categorize All Images
                             </button>
                         </div>
                     </div>
@@ -697,11 +697,11 @@
             <div class="delete-modal-container">
                 <div class="delete-modal-content">
                     <div class="delete-modal-header">
-                        <h3 class="delete-modal-title">⚠️ Delete Scan</h3>
+                        <h3 class="delete-modal-title">⚠️ Delete Analysis</h3>
                     </div>
                     <div class="delete-modal-body">
                         <p class="delete-modal-message">
-                            Are you sure you want to delete the scan for <strong>"{scanToDelete?.target}"</strong>?
+                            Are you sure you want to delete the analysis for <strong>"{scanToDelete?.target}"</strong>?
                         </p>
                         <p class="delete-modal-warning">
                             This action cannot be undone.

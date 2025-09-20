@@ -4,10 +4,12 @@
 
     export let activeScan: models.ScanPass | null = null;
     export let onShowConsole: (scanId: number) => void;
+    export let onSelectScan: (scan: models.ScanPass) => void;
 
     let progress = 0;
     let currentStep = '';
     let isProcessing = false;
+    let isCompleted = false;
     let scanDetails = {
         filesFound: 0,
         imagesProcessed: 0,
@@ -35,7 +37,7 @@
 
         isProcessing = true;
         startTime = new Date(activeScan.start_time);
-        currentStep = 'Scanning directory...';
+        currentStep = 'Looking for images in your folder...';
 
         // Start polling for updates every second
         intervalId = setInterval(updateProgress, 1000);
@@ -53,17 +55,30 @@
         if (activeScan.files_found > 0) {
             scanDetails.filesFound = activeScan.files_found;
             scanDetails.totalImages = activeScan.images_found;
-            currentStep = `Processing ${scanDetails.totalImages} images...`;
 
-            // Mock progress calculation (replace with real data)
-            progress = Math.min((scanDetails.imagesProcessed / scanDetails.totalImages) * 100, 90);
+            if (scanDetails.totalImages > 0) {
+                currentStep = `Analyzing ${scanDetails.totalImages} images for duplicates...`;
+                // Mock progress calculation (replace with real data)
+                progress = Math.min((scanDetails.imagesProcessed / scanDetails.totalImages) * 100, 90);
+            } else {
+                currentStep = 'Searching for image files...';
+            }
         }
 
         // Check if scan is completed
-        if (activeScan.finished_time && activeScan.finished_time > 0) {
+        // Go sends zero time as either null, 0, or '0001-01-01T00:00:00Z'
+        const finishedTime = activeScan.finished_time;
+        const isFinished = finishedTime &&
+            finishedTime !== '0001-01-01T00:00:00Z' &&
+            finishedTime !== '0001-01-01T00:00:00.000Z' &&
+            new Date(finishedTime).getTime() > 0;
+
+
+        if (isFinished && !isCompleted) {
             progress = 100;
-            currentStep = 'Scan completed!';
+            currentStep = 'Scan completed! Click to view results';
             isProcessing = false;
+            isCompleted = true;
             if (intervalId) {
                 clearInterval(intervalId);
                 intervalId = null;
@@ -85,18 +100,53 @@
         }
     }
 
+    function handleSelectScan() {
+        if (activeScan && isCompleted) {
+            onSelectScan(activeScan);
+        }
+    }
+
     $: if (activeScan) {
         startTracking();
     }
+
+    // Check completion status whenever activeScan changes
+    $: if (activeScan && !isCompleted) {
+        const finishedTime = activeScan.finished_time;
+        const isFinished = finishedTime &&
+            finishedTime !== '0001-01-01T00:00:00Z' &&
+            finishedTime !== '0001-01-01T00:00:00.000Z' &&
+            new Date(finishedTime).getTime() > 0;
+
+        if (isFinished) {
+            progress = 100;
+            currentStep = 'Scan completed! Click to view results';
+            isProcessing = false;
+            isCompleted = true;
+            if (intervalId) {
+                clearInterval(intervalId);
+                intervalId = null;
+            }
+        }
+    }
 </script>
 
-{#if activeScan && isProcessing}
-    <div class="progress-container">
+{#if activeScan && (isProcessing || isCompleted)}
+    <div
+        class="progress-container"
+        class:completed={isCompleted}
+        class:clickable={isCompleted}
+        on:click={handleSelectScan}
+        on:keydown={(e) => e.key === 'Enter' && handleSelectScan()}
+        role={isCompleted ? 'button' : undefined}
+        tabindex={isCompleted ? 0 : undefined}
+        aria-label={isCompleted ? 'Click to view scan results' : undefined}
+    >
         <div class="progress-header">
             <div class="progress-info">
                 <h3 class="progress-title">
-                    <span class="scan-icon">🔍</span>
-                    Scanning: {activeScan.target}
+                    <span class="scan-icon">{isCompleted ? '✅' : '🔍'}</span>
+                    {isCompleted ? 'Analysis Complete:' : 'Analyzing:'} {activeScan.target}
                 </h3>
                 <p class="progress-step">{currentStep}</p>
             </div>
@@ -127,11 +177,11 @@
                 <span class="stat-value">{scanDetails.filesFound.toLocaleString()}</span>
             </div>
             <div class="stat-item">
-                <span class="stat-label">Images:</span>
+                <span class="stat-label">Images to analyze:</span>
                 <span class="stat-value">{scanDetails.totalImages.toLocaleString()}</span>
             </div>
             <div class="stat-item">
-                <span class="stat-label">Elapsed:</span>
+                <span class="stat-label">Time elapsed:</span>
                 <span class="stat-value">{scanDetails.elapsedTime}</span>
             </div>
         </div>
@@ -148,6 +198,25 @@
         box-shadow: 0 4px 12px rgba(138, 43, 226, 0.3);
         border: 1px solid rgba(255, 255, 255, 0.1);
         backdrop-filter: blur(10px);
+        transition: all 0.3s ease;
+    }
+
+    .progress-container.completed {
+        background: linear-gradient(135deg, #059669, #10b981);
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+    }
+
+    .progress-container.clickable {
+        cursor: pointer;
+    }
+
+    .progress-container.clickable:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4);
+    }
+
+    .progress-container.clickable:active {
+        transform: translateY(-1px);
     }
 
     .progress-header {
