@@ -78,6 +78,84 @@ export namespace app {
 
 export namespace models {
 	
+	export class AppSettings {
+	    id: number;
+	    // Go type: time
+	    created_at: any;
+	    // Go type: time
+	    updated_at: any;
+	    classification_provider: string;
+	    classification_base_url: string;
+	    classification_model: string;
+	    classification_max_retries: number;
+	    classification_timeout: number;
+	    concurrent_workers: number;
+	    distance_threshold: number;
+	    size_threshold: number;
+	    hash_algorithm: string;
+	    extra_config: number[];
+	
+	    static createFrom(source: any = {}) {
+	        return new AppSettings(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.created_at = this.convertValues(source["created_at"], null);
+	        this.updated_at = this.convertValues(source["updated_at"], null);
+	        this.classification_provider = source["classification_provider"];
+	        this.classification_base_url = source["classification_base_url"];
+	        this.classification_model = source["classification_model"];
+	        this.classification_max_retries = source["classification_max_retries"];
+	        this.classification_timeout = source["classification_timeout"];
+	        this.concurrent_workers = source["concurrent_workers"];
+	        this.distance_threshold = source["distance_threshold"];
+	        this.size_threshold = source["size_threshold"];
+	        this.hash_algorithm = source["hash_algorithm"];
+	        this.extra_config = source["extra_config"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class ClassificationConfig {
+	    provider: string;
+	    api_key?: string;
+	    base_url?: string;
+	    model?: string;
+	    max_retries: number;
+	    timeout: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ClassificationConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.provider = source["provider"];
+	        this.api_key = source["api_key"];
+	        this.base_url = source["base_url"];
+	        this.model = source["model"];
+	        this.max_retries = source["max_retries"];
+	        this.timeout = source["timeout"];
+	    }
+	}
 	export class ImageFile {
 	    ID: number;
 	    // Go type: time

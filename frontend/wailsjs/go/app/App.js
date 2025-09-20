@@ -26,8 +26,24 @@ export function ExecuteTerminalCommand(arg1) {
   return window['go']['app']['App']['ExecuteTerminalCommand'](arg1);
 }
 
+export function GetActiveScan() {
+  return window['go']['app']['App']['GetActiveScan']();
+}
+
+export function GetClassificationConfig() {
+  return window['go']['app']['App']['GetClassificationConfig']();
+}
+
+export function GetClassificationProviders() {
+  return window['go']['app']['App']['GetClassificationProviders']();
+}
+
 export function GetConfig() {
   return window['go']['app']['App']['GetConfig']();
+}
+
+export function GetDefaultModelsForProvider(arg1) {
+  return window['go']['app']['App']['GetDefaultModelsForProvider'](arg1);
 }
 
 export function GetImageClassification(arg1) {
@@ -58,6 +74,10 @@ export function GetScanPasses() {
   return window['go']['app']['App']['GetScanPasses']();
 }
 
+export function GetSettings() {
+  return window['go']['app']['App']['GetSettings']();
+}
+
 export function HandleDuplicateDecision(arg1, arg2) {
   return window['go']['app']['App']['HandleDuplicateDecision'](arg1, arg2);
 }
@@ -78,6 +98,14 @@ export function ReadFixedTerminalOutput(arg1) {
   return window['go']['app']['App']['ReadFixedTerminalOutput'](arg1);
 }
 
+export function SaveClassificationConfig(arg1) {
+  return window['go']['app']['App']['SaveClassificationConfig'](arg1);
+}
+
+export function SaveSettings(arg1) {
+  return window['go']['app']['App']['SaveSettings'](arg1);
+}
+
 export function SendFixedTerminalInput(arg1, arg2) {
   return window['go']['app']['App']['SendFixedTerminalInput'](arg1, arg2);
 }
@@ -92,4 +120,8 @@ export function StartScan(arg1, arg2, arg3) {
 
 export function StopFixedTerminalSession(arg1) {
   return window['go']['app']['App']['StopFixedTerminalSession'](arg1);
+}
+
+export function TestClassificationConnection() {
+  return window['go']['app']['App']['TestClassificationConnection']();
 }
