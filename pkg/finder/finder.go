@@ -10,6 +10,7 @@ import (
 	"github.com/samber/do"
 	"github.com/shopspring/decimal"
 	"github.com/szehnder/imagehoarder/pkg/config"
+	"github.com/szehnder/imagehoarder/pkg/hasher"
 	image_handler "github.com/szehnder/imagehoarder/pkg/image-handler"
 	"github.com/szehnder/imagehoarder/pkg/models"
 	"github.com/szehnder/imagehoarder/pkg/tasks"
@@ -199,26 +200,21 @@ func (w *MyWalker) Walk(name exif.FieldName, tag *tiff.Tag) error {
 	return nil
 }
 
-func hashImage(conf config.AppConfig, path string) (*goimagehash.ImageHash, error) {
+func hashImage(conf config.AppConfig, path string, fileSize int64) (*goimagehash.ImageHash, error) {
 	img, err := image_handler.LoadImage(path)
 	if err != nil {
 		return nil, err
 	}
 
-	switch conf.HashAlgorithm {
-	case "difference":
-		return goimagehash.DifferenceHash(img)
-	case "perception":
-		return goimagehash.PerceptionHash(img)
-	default:
-		return goimagehash.AverageHash(img)
-	}
+	// Use the new advanced hashing system
+	hashManager := hasher.NewHashManager(conf)
+	return hashManager.ComputeHash(img, path, fileSize)
 }
 
 // This is the worker function that will be called by the worker pool
 func ProcessImage(img models.ImageFile, conf config.AppConfig, db *gorm.DB, resultC chan ProcessImageResult) {
 	// Generate hash
-	hash, err := hashImage(conf, img.FilePath)
+	hash, err := hashImage(conf, img.FilePath, img.FileSize)
 	if err != nil {
 		errMsg := err.Error()
 		img.HashError = &errMsg
