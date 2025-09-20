@@ -1,0 +1,244 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Overview
+
+Photo Squirrel is a desktop application built with Go (backend) and Svelte (frontend) using the Wails framework for cross-platform desktop deployment. It finds and manages duplicate images using perceptual hashing, EXIF analysis, and AI-powered classification.
+
+## Core Development Commands
+
+### Building and Running
+```bash
+# Development mode (hot reload)
+wails dev
+
+# Production build
+wails build
+
+# Frontend development (if working on UI only)
+cd frontend && npm run dev
+```
+
+### Task Runner Commands
+The project uses [Task](https://taskfile.dev/) for common operations via `Taskfile.yaml`:
+
+```bash
+# Database management
+task db-up          # Run migrations
+task db-down        # Rollback migrations
+task db-reset       # Reset database
+
+# Code generation
+task gen-ts         # Generate TypeScript definitions from Go models
+
+# Processing commands
+task find-downloads /path/to/scan    # Scan directory for images
+task enqueue-comparison              # Queue duplicate detection
+task compare-server                  # Start comparison worker server
+```
+
+### Testing
+```bash
+# Run all tests
+go test ./...
+
+# Run specific package tests
+go test ./pkg/finder
+go test ./pkg/compare
+
+# Frontend type checking
+cd frontend && npm run check
+```
+
+## Architecture Overview
+
+### Core Processing Pipeline
+1. **Image Discovery** (`pkg/finder`) - Scans directories, extracts EXIF, generates hashes
+2. **Async Processing** (`pkg/tasks`) - Redis-backed queues for classification and comparison
+3. **Duplicate Detection** (`pkg/compare`) - Hamming distance comparison with confidence scoring
+4. **UI Management** (`pkg/app`) - Wails bindings between Go backend and Svelte frontend
+
+### Key Architectural Patterns
+
+**Dependency Injection**: Uses `github.com/samber/do` throughout
+- All services injected via `pkg/config/SetupDependencies()`
+- Database can be PostgreSQL or MongoDB via configuration
+- Services are interfaces defined in `pkg/interfaces/`
+
+**Worker Pool Concurrency**: Configurable worker pools with channels (avoid mutexes/semaphores)
+- `pkg/workerpool` provides the base worker pool implementation
+- `pkg/finder` uses pools for image processing
+- `pkg/tasks` handles async processing via Redis/Asynq
+
+**Database Abstraction**: DAO pattern with dual database support
+- `pkg/dao/postgres/` - PostgreSQL implementation
+- `pkg/dao/mongo/` - MongoDB implementation
+- Interfaces in `pkg/interfaces/dao.go`
+- Migrations in `migrations/` using goose
+
+### Configuration System
+
+Environment variables with `SZ_` prefix or direct names:
+```bash
+# Database (supports both PostgreSQL and MongoDB)
+SZ_PSQL_HOST=localhost
+SZ_PSQL_USER=username
+SZ_PSQL_DATABASE=imagehoarder
+
+# Processing
+SZ_CONCURRENT_WORKERS=4
+SZ_DISTANCE_THRESHOLD=10
+SZ_SIZE_THRESHOLD=1024
+
+# Classification (new multi-provider system)
+CLASSIFICATION_PROVIDER=openai|anthropic|google|ollama
+CLASSIFICATION_API_KEY=your-key-here
+CLASSIFICATION_MODEL=gpt-4o
+```
+
+## Key Package Functions
+
+### `pkg/app/` - Main Application Logic
+- `App` struct with Wails bindings
+- Frontend API methods: `GetScanPasses()`, `StartScan()`, `ClassifyScanImages()`
+- Terminal integration with PTY sessions for system monitoring
+- File operations and duplicate resolution logic
+
+### `pkg/finder/` - Image Processing
+- `Run()` function orchestrates directory scanning
+- Concurrent image processing with configurable worker pools
+- Hash generation using `goimagehash` library
+- EXIF extraction and metadata analysis
+
+### `pkg/compare/` - Duplicate Detection
+- Hamming distance calculation between image hashes
+- Advanced confidence scoring with multiple factors
+- Async comparison task enqueuing via Redis
+- Results stored in `potential_matches` table
+
+### `pkg/image-classifier/` - AI Classification
+- **New multi-provider architecture** (replaces hardcoded Ollama)
+- Supports OpenAI, Anthropic, Google, and local Ollama
+- Plugin-based system with `ClassificationProvider` interface
+- Async processing via Redis queues
+
+### `pkg/models/` - Data Models
+- GORM models for all database entities
+- TypeScript generation via `task gen-ts`
+- JSON tags for API serialization
+- Support for both PostgreSQL and MongoDB
+
+## Frontend Architecture
+
+### Technology Stack
+- **Svelte 5** with TypeScript
+- **Tailwind CSS** for styling
+- **TanStack Table** for data grids
+- **ag-grid-enterprise** for advanced tables
+- **xterm.js** for terminal integration
+
+### Key Components
+- `ImagesGrid.svelte` - Main image browser with virtual scrolling
+- `ImageComparisonModal.svelte` - Side-by-side duplicate comparison
+- `PotentialMatchGrid.svelte` - Duplicate match interface
+- `ScanModal.svelte` - Scan configuration and progress
+
+### Type Safety
+- Generated TypeScript definitions from Go models via `task gen-ts`
+- Types automatically updated when Go models change
+- Wails provides type-safe Go↔TypeScript binding
+
+## Database Schema
+
+### Core Tables
+- `image_files` - Image metadata, hashes, classifications
+- `scan_passes` - Scan sessions with progress tracking
+- `potential_matches` - Duplicate pairs with confidence scores
+- `potential_match_details` - Detailed match info with thumbnails
+
+### Views and Indexes
+- `hash_distance_view` - Optimized duplicate detection queries
+- `potential_match_details_view` - Join view for match display
+- Custom indexes for performance (see `migrations/`)
+
+## Development Guidelines
+
+### Concurrency
+- Always use configurable worker pools with channels
+- Avoid mutexes and semaphores per project convention
+- Example pattern in `pkg/workerpool/workerpool.go`
+
+### Database Operations
+- Use DAO pattern with interfaces for database abstraction
+- Support both PostgreSQL and MongoDB backends
+- Inject database dependencies via DI container
+
+### Error Handling
+- Return errors up the call stack, don't log and return
+- Use structured error types where appropriate
+- Frontend displays user-friendly error messages
+
+### Code Generation
+- Run `task gen-ts` after modifying Go model structs
+- Ensures frontend TypeScript types stay in sync
+- Required before frontend compilation
+
+## Testing Patterns
+
+### Backend Testing
+- Use Ginkgo/Gomega for BDD-style tests
+- Test files in `pkg/models/models_suite_test.go` pattern
+- Mock external dependencies (database, Redis, etc.)
+
+### Integration Testing
+- Test complete workflows (scan → classify → compare)
+- Use test data in `testdata/` directory
+- Test both PostgreSQL and MongoDB backends
+
+## Image Classification System
+
+### Multi-Provider Support (New)
+The classification system now supports multiple AI providers:
+
+```bash
+# OpenAI (recommended for accuracy)
+CLASSIFICATION_PROVIDER=openai
+CLASSIFICATION_API_KEY=sk-xxx
+
+# Anthropic Claude
+CLASSIFICATION_PROVIDER=anthropic
+CLASSIFICATION_API_KEY=sk-ant-xxx
+
+# Google Gemini (cost-effective)
+CLASSIFICATION_PROVIDER=google
+CLASSIFICATION_API_KEY=xxx
+
+# Local Ollama (privacy-focused)
+CLASSIFICATION_PROVIDER=ollama
+CLASSIFICATION_BASE_URL=http://localhost:11434
+CLASSIFICATION_MODEL=llava:7b
+```
+
+### Categories
+Images are classified into: screenshot, logo, icon, people, nature, photo, diagram, art, document, other
+
+### Implementation
+- `pkg/image-classifier/interfaces.go` - Provider interface
+- `pkg/image-classifier/providers/` - Provider implementations
+- `pkg/image-classifier/manager.go` - Unified management
+- `pkg/tasks/comparison-task.go` - Async processing
+
+## Important File Locations
+
+- `wails.json` - Wails configuration
+- `Taskfile.yaml` - Development task definitions
+- `migrations/` - Database schema versions
+- `frontend/src/` - Svelte application
+- `pkg/config/app-config.go` - Configuration management
+- `CLASSIFICATION_SETUP.md` - AI provider setup guide
+
+
+## Preferences
+- When concurrency is called for I always prefer configurable worker pools with goroutines and channels, never mutexes or semaphores.  
+- I like to be reminded and/or prompted to do meaningful commits before I change gears and do some new major change.
