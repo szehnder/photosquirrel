@@ -12,6 +12,8 @@
     import WelcomeModal from '../components/WelcomeModal.svelte';
     import ScanProgressIndicator from '../components/ScanProgressIndicator.svelte';
     import ScanConsoleModal from '../components/ScanConsoleModal.svelte';
+    import DuplicateDetectionGuide from '../components/DuplicateDetectionGuide.svelte';
+    import AICategorization from '../components/AICategorization.svelte';
    
 
     let recentScans: models.ScanPass[] = [];
@@ -42,6 +44,8 @@
     let showConsole = false;
     let consoleActiveScan: models.ScanPass | null = null;
     let progressPollingInterval: number | null = null;
+    let showDuplicateGuide = false;
+    let showAIGuide = false;
 
     function formatDate(dateInt: number): string {
         try {
@@ -613,7 +617,17 @@
             {:else}
                 {#if selectedScan}
                     {#if matches.length > 0 || showResolvedDuplicates}
-                    <h2>Potential Matches</h2>
+                    <div class="section-header">
+                        <h2>Potential Matches</h2>
+                        <button
+                            class="help-button"
+                            on:click={() => showDuplicateGuide = true}
+                            title="Learn how duplicate detection works"
+                            aria-label="Learn how duplicate detection works"
+                        >
+                            ❓
+                        </button>
+                    </div>
                     <div class="mb-4 flex items-center gap-4">
                         <label class="flex items-center gap-2 cursor-pointer">
                             <input 
@@ -640,14 +654,24 @@
                     {/if}
                     {/if}
 
-                    <h2 class="mt-6">All Images</h2>
+                    <div class="section-header mt-6">
+                        <h2>All Images</h2>
+                    </div>
                     <div class="mb-4 flex justify-between items-center">
                         <div class="flex items-center gap-2">
-                            <button 
+                            <button
                                 class="btn btn-sm variant-filled-primary"
                                 on:click={handleClassifyAll}
                             >
                                 🤖 Categorize All Images
+                            </button>
+                            <button
+                                class="help-button"
+                                on:click={() => showAIGuide = true}
+                                title="Learn about AI categorization"
+                                aria-label="Learn about AI categorization"
+                            >
+                                ❓
                             </button>
                         </div>
                     </div>
@@ -739,6 +763,15 @@
             onClose={handleCloseConsole}
         />
     {/if}
+
+    <!-- Help Modals -->
+    <DuplicateDetectionGuide
+        bind:isOpen={showDuplicateGuide}
+    />
+
+    <AICategorization
+        bind:isOpen={showAIGuide}
+    />
 </div>
 
 <style>
@@ -927,5 +960,46 @@
 
     :global(.dark-theme) .empty-state p {
         color: #9ca3af;
+    }
+
+    /* Section headers and help buttons */
+    .section-header {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+    }
+
+    .section-header h2 {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: var(--color-text, #1a1a1a);
+    }
+
+    .help-button {
+        background: linear-gradient(135deg, #8a2be2, #9d3cf3);
+        color: white;
+        border: none;
+        border-radius: 50%;
+        width: 24px;
+        height: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 0.75rem;
+        transition: all 0.2s ease;
+        flex-shrink: 0;
+    }
+
+    .help-button:hover {
+        background: linear-gradient(135deg, #9d3cf3, #b347f0);
+        transform: translateY(-1px);
+        box-shadow: 0 2px 8px rgba(138, 43, 226, 0.3);
+    }
+
+    :global(.dark-theme) .section-header h2 {
+        color: #e5e7eb;
     }
 </style> 
