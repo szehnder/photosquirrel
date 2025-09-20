@@ -67,3 +67,11 @@ func (d *ImageFileDAO) FindByScanPassId(scanPassID uint, page int, pageSize int,
 
 	return images, total, nil
 }
+
+func (d *ImageFileDAO) FindByScanPassIdAll(scanPassID uint) ([]models.ImageFile, error) {
+	var images []models.ImageFile
+	if err := d.db.Where("scan_pass_id = ?", scanPassID).Find(&images).Error; err != nil {
+		return nil, fmt.Errorf("failed to find all image files for scan pass id %d: %w", scanPassID, err)
+	}
+	return images, nil
+}

@@ -116,6 +116,9 @@ export class ScanPass {
     distance_threshold: number;
     concurrent_workers: number;
     potential_matches: number;
+    previous_scan_id?: number;
+    scan_type: string;
+    baseline_created: boolean;
 
     constructor(source: any = {}) {
         if ('string' === typeof source) source = JSON.parse(source);
@@ -135,6 +138,9 @@ export class ScanPass {
         this.distance_threshold = source["distance_threshold"];
         this.concurrent_workers = source["concurrent_workers"];
         this.potential_matches = source["potential_matches"];
+        this.previous_scan_id = source["previous_scan_id"];
+        this.scan_type = source["scan_type"];
+        this.baseline_created = source["baseline_created"];
     }
 
 	convertValues(a: any, classs: any, asMap: boolean = false): any {

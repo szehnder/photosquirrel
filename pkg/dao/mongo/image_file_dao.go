@@ -74,3 +74,18 @@ func (d *ImageFileDAO) FindByScanPassId(scanPassID uint, page int, pageSize int,
 
 	return images, total, nil
 }
+
+func (d *ImageFileDAO) FindByScanPassIdAll(scanPassID uint) ([]models.ImageFile, error) {
+	cursor, err := d.collection.Find(context.Background(), bson.M{"scan_pass_id": scanPassID})
+	if err != nil {
+		return nil, err
+	}
+	defer cursor.Close(context.Background())
+
+	var images []models.ImageFile
+	if err = cursor.All(context.Background(), &images); err != nil {
+		return nil, err
+	}
+
+	return images, nil
+}

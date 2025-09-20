@@ -21,4 +21,7 @@ type ScanPass struct {
 	DistanceThreshold uint        `json:"distance_threshold"`
 	ConcurrentWorkers uint        `json:"concurrent_workers"`
 	PotentialMatches  uint        `json:"potential_matches"`
+	PreviousScanID    *uint       `json:"previous_scan_id" gorm:"index"`
+	ScanType          string      `json:"scan_type" gorm:"default:full"`
+	BaselineCreated   bool        `json:"baseline_created" gorm:"default:false"`
 }

@@ -245,12 +245,14 @@ func SetupDependencies(useMongoDB bool) (*do.Injector, error) {
 		do.Provide(injector, mongodao.NewScanPassDAO)
 		do.Provide(injector, mongodao.NewPotentialMatchDetailsDAO)
 		do.Provide(injector, mongodao.NewPotentialMatchDAO)
+		do.Provide(injector, mongodao.NewFolderScanHistoryDAO)
 	} else {
 		// PostgreSQL DAOs
 		do.Provide(injector, postgresdao.NewImageFileDAO)
 		do.Provide(injector, postgresdao.NewScanPassDAO)
 		do.Provide(injector, postgresdao.NewPotentialMatchDetailsDAO)
 		do.Provide(injector, postgresdao.NewPotentialMatchDAO)
+		do.Provide(injector, postgresdao.NewFolderScanHistoryDAO)
 	}
 
 	do.Provide(injector, core.NewScanPassService)
