@@ -256,6 +256,7 @@ func SetupDependencies(useMongoDB bool) (*do.Injector, error) {
 	do.Provide(injector, core.NewScanPassService)
 	do.Provide(injector, core.NewPotentialMatchService)
 	do.Provide(injector, core.NewImageFileService)
+	do.Provide(injector, core.NewSettingsService)
 
 	// // Ensure database connection is established
 	// if useMongoDB {

@@ -281,6 +281,25 @@ func (a *App) GetConfig() ConfigResponse {
 	return response
 }
 
+// GetActiveScan returns the currently running scan if any
+func (a *App) GetActiveScan() (*models.ScanPass, error) {
+	dao := a.scanPassDAO
+	// Find scans that have started but not finished (don't include archived scans)
+	scans, err := dao.FindAll(false)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, scan := range scans {
+		// Check if scan is running (has start time but no finish time)
+		if scan.StartTime.Unix() > 0 && (scan.FinishedTime.IsZero() || scan.FinishedTime.Unix() == 0) {
+			return &scan, nil
+		}
+	}
+
+	return nil, nil // No active scan found
+}
+
 // StartScan initiates a new scan of the specified folder
 func (a *App) StartScan(folderPath string, sizeThreshold *int, enableClassification *bool) error {
 	go func() {
@@ -649,4 +668,92 @@ func (a *App) ExecuteTerminalCommand(command string) (string, error) {
 	}
 
 	return string(output), nil
+}
+
+// Settings Management API endpoints
+
+// GetSettings returns the current application settings (with masked sensitive data)
+func (a *App) GetSettings() (*models.AppSettings, error) {
+	settingsService, err := core.NewSettingsService(a.injector)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create settings service: %w", err)
+	}
+	defer settingsService.Close()
+
+	settings, err := settingsService.GetSettings()
+	if err != nil {
+		return nil, err
+	}
+
+	// Mask sensitive data for frontend display
+	if settings.ClassificationAPIKey != "" {
+		settings.ClassificationAPIKey = "••••••••"
+	}
+
+	return settings, nil
+}
+
+// SaveSettings saves the application settings
+func (a *App) SaveSettings(settings models.AppSettings) error {
+	settingsService, err := core.NewSettingsService(a.injector)
+	if err != nil {
+		return fmt.Errorf("failed to create settings service: %w", err)
+	}
+	defer settingsService.Close()
+
+	return settingsService.SaveSettings(&settings)
+}
+
+// GetClassificationConfig returns the current classification configuration (with masked API key)
+func (a *App) GetClassificationConfig() (models.ClassificationConfig, error) {
+	settingsService, err := core.NewSettingsService(a.injector)
+	if err != nil {
+		return models.ClassificationConfig{}, fmt.Errorf("failed to create settings service: %w", err)
+	}
+	defer settingsService.Close()
+
+	return settingsService.GetClassificationConfigMasked()
+}
+
+// SaveClassificationConfig saves the classification configuration
+func (a *App) SaveClassificationConfig(config models.ClassificationConfig) error {
+	settingsService, err := core.NewSettingsService(a.injector)
+	if err != nil {
+		return fmt.Errorf("failed to create settings service: %w", err)
+	}
+	defer settingsService.Close()
+
+	return settingsService.UpdateClassificationConfig(config)
+}
+
+// TestClassificationConnection tests the connection to the configured classification provider
+func (a *App) TestClassificationConnection() error {
+	settingsService, err := core.NewSettingsService(a.injector)
+	if err != nil {
+		return fmt.Errorf("failed to create settings service: %w", err)
+	}
+	defer settingsService.Close()
+
+	return settingsService.TestClassificationConnection()
+}
+
+// GetClassificationProviders returns the available classification providers
+func (a *App) GetClassificationProviders() []string {
+	return []string{"ollama", "openai", "anthropic", "google"}
+}
+
+// GetDefaultModelsForProvider returns default models for a given provider
+func (a *App) GetDefaultModelsForProvider(provider string) []string {
+	switch provider {
+	case "ollama":
+		return []string{"llava:7b", "llava:13b", "llava:34b", "moondream", "bakllava"}
+	case "openai":
+		return []string{"gpt-4o", "gpt-4o-mini", "gpt-4-turbo", "gpt-4-vision-preview"}
+	case "anthropic":
+		return []string{"claude-3-5-sonnet-20241022", "claude-3-sonnet-20240229", "claude-3-haiku-20240307"}
+	case "google":
+		return []string{"gemini-pro-vision", "gemini-1.5-pro", "gemini-1.5-flash"}
+	default:
+		return []string{}
+	}
 }
