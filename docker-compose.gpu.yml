@@ -1,0 +1,112 @@
+services:
+  db:
+    image: timescale/timescaledb:latest-pg14
+    restart: always
+    ports:
+      - 5432:5432
+    environment:
+      POSTGRES_USER: ${PSQL_USER}
+      PGUSER: ${PSQL_USER}
+      POSTGRES_PASSWORD: ${PSQL_PASSWORD}
+    volumes:
+      - ./db.sql:/docker-entrypoint-initdb.d/db.sql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:6.2-alpine
+    restart: always
+    ports:
+      - 6379:6379
+    command: redis-server --save 20 1 --loglevel warning --requirepass ${REDIS_PASSWORD}
+    healthcheck:
+      test: [ "CMD", "redis-cli", "--raw", "incr", "ping" ]
+
+  asyncmon:
+    image: hibiken/asynqmon
+    depends_on:
+      - redis
+    environment:
+      REDIS_ADDR: 'redis:6379'
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    ports:
+      - 8080:8080
+
+  worker:
+    depends_on:
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    # image: szehnder/worker:latest
+    build:
+      dockerfile: Dockerfile.server
+    environment:
+      PSQL_USER: ${PSQL_USER}
+      PSQL_PASSWORD: ${PSQL_PASSWORD}
+      PSQL_DATABASE: ${PSQL_DATABASE}
+      PSQL_HOST: 'db'
+      REDIS_HOST: 'redis'
+      REDIS_PORT: '6379'
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Ollama connection for image processing
+      CLASSIFICATION_PROVIDER: ${CLASSIFICATION_PROVIDER:-ollama}
+      CLASSIFICATION_BASE_URL: ${OLLAMA_URL:-http://ollama:11434}
+      CLASSIFICATION_MODEL: ${OLLAMA_MODEL:-llava:7b}
+    volumes:
+      # Mount the host filesystem to allow access to image files
+      - /:/host:ro
+
+  classify-server:
+    depends_on:
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    build:
+      dockerfile: Dockerfile.server
+    command: /dist/imagehoarder classify-server
+    environment:
+      PSQL_USER: ${PSQL_USER}
+      PSQL_PASSWORD: ${PSQL_PASSWORD}
+      PSQL_DATABASE: ${PSQL_DATABASE}
+      PSQL_HOST: 'db'
+      REDIS_HOST: 'redis'
+      REDIS_PORT: '6379'
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Classification-specific environment variables
+      CLASSIFICATION_PROVIDER: ${CLASSIFICATION_PROVIDER:-ollama}
+      CLASSIFICATION_BASE_URL: ${OLLAMA_URL:-http://ollama:11434}
+      CLASSIFICATION_MODEL: ${OLLAMA_MODEL:-llava:7b}
+    volumes:
+      # Mount the host filesystem to allow access to image files
+      - /:/host:ro
+
+  ollama:
+    image: ollama/ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-local:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all # Use 'all' for simplicity with Docker Desktop
+              capabilities: [gpu]
+
+volumes:
+  ollama-local:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./ollama-data

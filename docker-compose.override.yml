@@ -1,0 +1,53 @@
+# This file provides GPU-enabled Ollama service
+# Remove this file or rename it to disable GPU support
+services:
+  ollama:
+    image: ollama/ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-local:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # Override worker and classify-server to depend on ollama
+  worker:
+    depends_on:
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    environment:
+      # Override to use Ollama
+      CLASSIFICATION_PROVIDER: ollama
+      CLASSIFICATION_BASE_URL: http://ollama:11434
+      CLASSIFICATION_MODEL: ${OLLAMA_MODEL:-llava:7b}
+
+  classify-server:
+    depends_on:
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    environment:
+      # Override to use Ollama
+      CLASSIFICATION_PROVIDER: ollama
+      CLASSIFICATION_BASE_URL: http://ollama:11434
+      CLASSIFICATION_MODEL: ${OLLAMA_MODEL:-llava:7b}
+
+volumes:
+  ollama-local:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./ollama-data

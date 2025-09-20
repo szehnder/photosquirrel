@@ -38,8 +38,6 @@ services:
         condition: service_healthy
       db:
         condition: service_healthy
-      ollama:
-        condition: service_started
    # image: szehnder/worker:latest
     build:
       dockerfile: Dockerfile.server
@@ -51,9 +49,10 @@ services:
       REDIS_HOST: 'redis'
       REDIS_PORT: '6379'
       REDIS_PASSWORD: ${REDIS_PASSWORD}
-      # Ollama connection for image processing
-      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-llava:7b}
+      # Default to external classification providers (can be overridden)
+      CLASSIFICATION_PROVIDER: ${CLASSIFICATION_PROVIDER:-openai}
+      CLASSIFICATION_API_KEY: ${CLASSIFICATION_API_KEY}
+      CLASSIFICATION_MODEL: ${CLASSIFICATION_MODEL:-gpt-4o}
     volumes:
       # Mount the host filesystem to allow access to image files
       - /:/host:ro
@@ -64,8 +63,6 @@ services:
         condition: service_healthy
       db:
         condition: service_healthy
-      ollama:
-        condition: service_started
     build:
       dockerfile: Dockerfile.server
     command: /dist/imagehoarder classify-server
@@ -77,42 +74,17 @@ services:
       REDIS_HOST: 'redis'
       REDIS_PORT: '6379'
       REDIS_PASSWORD: ${REDIS_PASSWORD}
-      # Classification-specific environment variables
-      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-llava:7b}
+      # Default to external classification providers (can be overridden)
+      CLASSIFICATION_PROVIDER: ${CLASSIFICATION_PROVIDER:-openai}
+      CLASSIFICATION_API_KEY: ${CLASSIFICATION_API_KEY}
+      CLASSIFICATION_MODEL: ${CLASSIFICATION_MODEL:-gpt-4o}
     volumes:
       # Mount the host filesystem to allow access to image files
       - /:/host:ro
 
 
-  ollama:
-      image: ollama/ollama
-      ports:
-        - "11434:11434"
-      volumes:
-        - ollama-local:/root/.ollama
-      deploy:
-        resources:
-          reservations:
-            devices:
-              - driver: nvidia
-                count: all # Use 'all' for simplicity with Docker Desktop
-                capabilities: [gpu]
-
-  # openWebUI:
-  #   image: ghcr.io/open-webui/open-webui:main
-  #   restart: always
-  #   ports:
-  #     - "3000:8080"
-  #   extra_hosts:
-  #     - "host.docker.internal:host-gateway"
-  #   volumes:
-  #     - open-webui-local:/app/backend/data
+  # GPU services are defined in docker-compose.override.yml
+  # Remove docker-compose.override.yml to run without GPU support
 
 volumes:
-  ollama-local:
-    driver: local
-    driver_opts:
-      type: none
-      o: bind
-      device: ./ollama-data
+  # GPU volumes are defined in docker-compose.override.yml when needed
