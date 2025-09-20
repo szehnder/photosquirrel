@@ -6,31 +6,18 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/szehnder/imagehoarder/pkg/config"
+	"github.com/szehnder/imagehoarder/pkg/interfaces"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
 
-// ConnectionConfig holds database connection configuration
-type ConnectionConfig struct {
-	MaxIdleConns    int
-	MaxOpenConns    int
-	ConnMaxLifetime time.Duration
-	ConnMaxIdleTime time.Duration
-
-	// Health check settings
-	HealthCheckInterval time.Duration
-	QueryTimeout        time.Duration
-
-	// Performance settings
-	PreparedStatements bool
-	LogLevel          logger.LogLevel
-}
+// ConnectionConfig is an alias for interfaces.ConnectionConfig for backward compatibility
+type ConnectionConfig = interfaces.ConnectionConfig
 
 // DefaultConnectionConfig returns optimized default settings
-func DefaultConnectionConfig() ConnectionConfig {
-	return ConnectionConfig{
+func DefaultConnectionConfig() interfaces.ConnectionConfig {
+	return interfaces.ConnectionConfig{
 		MaxIdleConns:        10,
 		MaxOpenConns:        100,
 		ConnMaxLifetime:     time.Hour,
@@ -38,7 +25,7 @@ func DefaultConnectionConfig() ConnectionConfig {
 		HealthCheckInterval: 30 * time.Second,
 		QueryTimeout:        30 * time.Second,
 		PreparedStatements:  true,
-		LogLevel:           logger.Warn,
+		LogLevel:           int(logger.Warn),
 	}
 }
 
@@ -84,7 +71,7 @@ type HealthCheck struct {
 }
 
 // NewConnectionManager creates an optimized database connection
-func NewConnectionManager(appConfig config.AppConfig, connConfig ConnectionConfig) (*ConnectionManager, error) {
+func NewConnectionManager(appConfig interfaces.AppConfig, connConfig interfaces.ConnectionConfig) (*ConnectionManager, error) {
 	// Create custom logger
 	customLogger := logger.New(
 		logger.NewWriter(logger.Config{

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/szehnder/imagehoarder/pkg/image-classifier"
+	"github.com/szehnder/imagehoarder/pkg/interfaces"
 )
 
 type OpenAIProvider struct {
@@ -59,7 +59,7 @@ type Usage struct {
 	TotalTokens int `json:"total_tokens"`
 }
 
-func NewOpenAIProvider(config image_classifier.ClassificationConfig) (*OpenAIProvider, error) {
+func NewOpenAIProvider(config interfaces.ClassificationConfig) (*OpenAIProvider, error) {
 	apiKey := config.APIKey
 	if apiKey == "" {
 		apiKey = os.Getenv("OPENAI_API_KEY")

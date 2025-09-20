@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/szehnder/imagehoarder/pkg/image-classifier"
+	"github.com/szehnder/imagehoarder/pkg/interfaces"
 )
 
 type GoogleProvider struct {
@@ -56,7 +56,7 @@ type GoogleResponse struct {
 	} `json:"usageMetadata"`
 }
 
-func NewGoogleProvider(config image_classifier.ClassificationConfig) (*GoogleProvider, error) {
+func NewGoogleProvider(config interfaces.ClassificationConfig) (*GoogleProvider, error) {
 	apiKey := config.APIKey
 	if apiKey == "" {
 		apiKey = os.Getenv("GOOGLE_API_KEY")

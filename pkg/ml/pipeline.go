@@ -7,13 +7,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/szehnder/imagehoarder/pkg/image-classifier/interfaces"
+	"github.com/szehnder/imagehoarder/pkg/image-classifier"
 	"github.com/szehnder/imagehoarder/pkg/models"
 )
 
 // MLPipeline orchestrates multiple ML models for comprehensive image analysis
 type MLPipeline struct {
-	sceneClassifier    interfaces.ClassificationProvider
+	sceneClassifier    image_classifier.ClassificationProvider
 	objectDetector     ObjectDetector
 	qualityAssessor    QualityAssessor
 	styleClassifier    StyleClassifier

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/szehnder/imagehoarder/pkg/image-classifier"
+	"github.com/szehnder/imagehoarder/pkg/interfaces"
 )
 
 type OllamaProvider struct {
@@ -43,7 +43,7 @@ type OllamaResponse struct {
 	Done bool `json:"done"`
 }
 
-func NewOllamaProvider(config image_classifier.ClassificationConfig) (*OllamaProvider, error) {
+func NewOllamaProvider(config interfaces.ClassificationConfig) (*OllamaProvider, error) {
 	baseURL := config.BaseURL
 	if baseURL == "" {
 		baseURL = os.Getenv("OLLAMA_URL")
