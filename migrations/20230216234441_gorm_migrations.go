@@ -14,7 +14,10 @@ var db *gorm.DB
 
 func init() {
 
-	injector := config.SetupDependencies(false)
+	injector, err := config.SetupDependencies(false)
+	if err != nil {
+		return err
+	}
 	db2, _ := config.SetupDB(injector)
 	db = db2
 	goose.AddMigration(upGormMigrations, downGormMigrations)

@@ -26,8 +26,10 @@ func Run(args ...string) error {
 }
 
 func getScanPassId(conf config.AppConfig, args ...string) (uint, error) {
-	injector := config.SetupDependencies(false)
-	db, err := config.SetupDB(injector)
+injector, err := config.SetupDependencies(false)
+	if err != nil {
+		log.Fatalf("Failed to setup dependencies: %v", err)
+	}
 	if err != nil {
 		return 0, err
 	}
@@ -49,7 +51,10 @@ func getScanPassId(conf config.AppConfig, args ...string) (uint, error) {
 }
 
 func enqueueTasks(scanPassId uint) error {
-	injector := config.SetupDependencies(false)
+	injector, err := config.SetupDependencies(false)
+	if err != nil {
+		log.Fatalf("Failed to setup dependencies: %v", err)
+	}
 	conf := do.MustInvoke[config.AppConfig](injector)
 	db, err := config.SetupDB(injector)
 	if err != nil {

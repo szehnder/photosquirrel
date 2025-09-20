@@ -22,7 +22,10 @@ func NewImageFileDAO(injector *do.Injector) (interfaces.ImageFileDAO, error) {
 func (d *ImageFileDAO) Find(id uint) (models.ImageFile, error) {
 	var image models.ImageFile
 	err := d.db.First(&image, id).Error
-	return image, err
+	if err != nil {
+		return image, fmt.Errorf("failed to find image file with id %d: %w", id, err)
+	}
+	return image, nil
 }
 
 func (d *ImageFileDAO) FindByScanPassId(scanPassID uint, page int, pageSize int, sortBy string, sortOrder string) ([]models.ImageFile, int64, error) {
@@ -48,7 +51,7 @@ func (d *ImageFileDAO) FindByScanPassId(scanPassID uint, page int, pageSize int,
 	// Get total count
 	var total int64
 	if err := d.db.Model(&models.ImageFile{}).Where("scan_pass_id = ?", scanPassID).Count(&total).Error; err != nil {
-		return nil, 0, err
+		return nil, 0, fmt.Errorf("failed to count image files for scan pass id %d: %w", scanPassID, err)
 	}
 
 	// Get paginated results
@@ -59,7 +62,7 @@ func (d *ImageFileDAO) FindByScanPassId(scanPassID uint, page int, pageSize int,
 		Limit(pageSize)
 
 	if err := query.Find(&images).Error; err != nil {
-		return nil, 0, err
+		return nil, 0, fmt.Errorf("failed to find image files for scan pass id %d: %w", scanPassID, err)
 	}
 
 	return images, total, nil

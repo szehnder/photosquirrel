@@ -50,6 +50,7 @@ type AppConfig struct {
 	Goose struct {
 		DBString string
 	}
+	HashAlgorithm string
 }
 
 func (c AppConfig) RedisAddr() string {
@@ -102,6 +103,7 @@ func LoadConfig() (AppConfig, error) {
 		ConcurrentWorkers: getEnvOrDefaultInt("CONCURRENT_WORKERS", 4),
 		DistanceThreshold: getEnvOrDefaultInt("DISTANCE_THRESHOLD", 5),
 		SizeThreshold:     getEnvOrDefaultInt("SIZE_THRESHOLD", 100000),
+		HashAlgorithm:     getEnvOrDefault("HASH_ALGORITHM", "average"),
 	}
 
 	// Set Goose DB string
@@ -173,12 +175,12 @@ func SetupMongoDB(injector *do.Injector) (*mongo.Database, error) {
 	return client.Database(c.MongoDB.Database), nil
 }
 
-func SetupDependencies(useMongoDB bool) *do.Injector {
+func SetupDependencies(useMongoDB bool) (*do.Injector, error) {
 	injector := do.DefaultInjector
 	// Provide configuration
 	config, err := LoadConfig()
 	if err != nil {
-		log.Fatalf("Failed to load config: %v", err)
+		return nil, fmt.Errorf("failed to load config: %w", err)
 	}
 	do.ProvideValue(injector, &config)
 	do.ProvideValue(injector, config)
@@ -216,5 +218,5 @@ func SetupDependencies(useMongoDB bool) *do.Injector {
 	// 	do.MustInvoke[*gorm.DB](injector)
 	// }
 
-	return injector
+	return injector, nil
 }

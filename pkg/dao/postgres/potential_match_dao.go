@@ -16,9 +16,17 @@ func NewPotentialMatchDAO(injector *do.Injector) (interfaces.PotentialMatchDAO, 
 }
 
 func (dao *PotentialMatchDAO) Ignore(ID int64) error {
-	return dao.DB.Update("ignored_at", gorm.Expr("NOW()")).Where("ID = ?", ID).Error
+	err := dao.DB.Update("ignored_at", gorm.Expr("NOW()")).Where("ID = ?", ID).Error
+	if err != nil {
+		return fmt.Errorf("failed to ignore potential match with id %d: %w", ID, err)
+	}
+	return nil
 }
 
 func (dao *PotentialMatchDAO) Archive(ID int64) error {
-	return dao.DB.Update("archived_at", gorm.Expr("NOW()")).Where("ID = ?", ID).Error
+	err := dao.DB.Update("archived_at", gorm.Expr("NOW()")).Where("ID = ?", ID).Error
+	if err != nil {
+		return fmt.Errorf("failed to archive potential match with id %d: %w", ID, err)
+	}
+	return nil
 }

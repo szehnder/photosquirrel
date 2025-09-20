@@ -23,7 +23,7 @@ func (pmd *PotentialMatchDetailsDAO) FindByScanPassId(scanPassID int64) ([]model
 	var matches []models.PotentialMatchDetails
 	err := pmd.DB.Raw("SELECT * FROM potential_match_details WHERE target_scan_pass_id = ? OR match_scan_pass_id = ?", scanPassID, scanPassID).Scan(&matches).Error
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to find potential match details for scan pass id %d: %w", scanPassID, err)
 	}
 
 	// Debug logging

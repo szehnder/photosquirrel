@@ -111,19 +111,23 @@ func Run(folder string, sizeThreshold *int) error {
 	}()
 
 	<-waitC
+	wp.Stop()
+
+	comparisonWp := workerpool.NewBasicWorkerPool(conf.ConcurrentWorkers, nil)
 	go ProcessImagesOrchestrator(p, "Looking for Dupes", taskCount, waitC, resultC)
-	go FindPotentialMatches(images, resultC, p, conf, db)
+	go FindPotentialMatches(images, resultC, p, conf, db, comparisonWp)
 	<-waitC
+	comparisonWp.Stop()
 
 	var cnt int64
 	if err := db.Model(&models.PotentialMatchDetails{}).Where("target_scan_pass_id=?", scan.ID).Count(&cnt).Error; err != nil {
-		log.Fatalf("Error counting potential matches: %v", err)
+		return fmt.Errorf("Error counting potential matches: %w", err)
 	}
 	scan.PotentialMatches = uint(cnt)
 	scan.FinishedTime = time.Now()
 	scan.Duration = scan.FinishedTime.Sub(scan.StartTime).Nanoseconds()
 	if err := db.Save(&scan).Error; err != nil {
-		log.Fatalf("Error saving scan pass: %v", err)
+		return fmt.Errorf("Error saving scan pass: %w", err)
 	}
 	fmt.Println("Done.  Found ", cnt, " potential duplicates.")
 	return nil
@@ -195,18 +199,26 @@ func (w *MyWalker) Walk(name exif.FieldName, tag *tiff.Tag) error {
 	return nil
 }
 
-func hashImage(path string) (*goimagehash.ImageHash, error) {
+func hashImage(conf config.AppConfig, path string) (*goimagehash.ImageHash, error) {
 	img, err := image_handler.LoadImage(path)
 	if err != nil {
 		return nil, err
 	}
-	return goimagehash.AverageHash(img)
+
+	switch conf.HashAlgorithm {
+	case "difference":
+		return goimagehash.DifferenceHash(img)
+	case "perception":
+		return goimagehash.PerceptionHash(img)
+	default:
+		return goimagehash.AverageHash(img)
+	}
 }
 
 // This is the worker function that will be called by the worker pool
 func ProcessImage(img models.ImageFile, conf config.AppConfig, db *gorm.DB, resultC chan ProcessImageResult) {
 	// Generate hash
-	hash, err := hashImage(img.FilePath)
+	hash, err := hashImage(conf, img.FilePath)
 	if err != nil {
 		errMsg := err.Error()
 		img.HashError = &errMsg
@@ -290,18 +302,17 @@ func ProcessImagesOrchestrator(p *mpb.Progress, title string, taskCount int, wai
 	}
 }
 
-func FindPotentialMatches(images []models.ImageFile, resultC chan<- ProcessImageResult, p *mpb.Progress, conf config.AppConfig, db *gorm.DB) {
-
-	wp := workerpool.NewBasicWorkerPool(conf.ConcurrentWorkers, func(img models.ImageFile) {
+func FindPotentialMatches(images []models.ImageFile, resultC chan<- ProcessImageResult, p *mpb.Progress, conf config.AppConfig, db *gorm.DB, wp workerpool.WorkerPool) {
+	proc := tasks.ImageComparator{
+		Conf: conf,
+		DB:   db,
+	}
+	wp.SetProcessorFunc(func(img models.ImageFile) {
 		payload := tasks.ImageComparePayload{
 			ImageFileId: img.ID,
 			ScanPassId:  img.ScanPassID,
 			ImageHash:   img.ImageHash,
 			HashKind:    uint(img.HashKind),
-		}
-		proc := tasks.ImageComparator{
-			Conf: conf,
-			DB:   db,
 		}
 		err := proc.ImageComparisonHandler(payload)
 		resultC <- ProcessImageResult{img.ID, err}

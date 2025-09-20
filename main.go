@@ -22,7 +22,10 @@ func main() {
 	// Create an instance of the app structure
 
 	// Setup dependencies before creating the app
-	injector := config.SetupDependencies(false)
+	injector, err := config.SetupDependencies(false)
+	if err != nil {
+		log.Fatalf("Failed to setup dependencies: %v", err)
+	}
 
 	// Create the app with the configured injector
 	app := app.NewApp(injector)

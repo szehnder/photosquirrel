@@ -19,7 +19,10 @@ func NewScanPassDAO(injector *do.Injector) (interfaces.ScanPassDAO, error) {
 func (dao *ScanPassDAO) Find(id uint) (models.ScanPass, error) {
 	var scanPass models.ScanPass
 	err := dao.DB.Debug().Model(&scanPass).First(&scanPass, id).Error
-	return scanPass, err
+	if err != nil {
+		return scanPass, fmt.Errorf("failed to find scan pass with id %d: %w", id, err)
+	}
+	return scanPass, nil
 }
 
 func (dao *ScanPassDAO) FindAll(includeArchive bool) ([]models.ScanPass, error) {
@@ -29,15 +32,25 @@ func (dao *ScanPassDAO) FindAll(includeArchive bool) ([]models.ScanPass, error) 
 		query = query.Where("archived_at IS NULL")
 	}
 	err := query.Order("id desc").Find(&scanPasses).Error
-	return scanPasses, err
+	if err != nil {
+		return scanPasses, fmt.Errorf("failed to find all scan passes: %w", err)
+	}
+	return scanPasses, nil
 }
 
 func (dao *ScanPassDAO) FindMostRecent() (models.ScanPass, error) {
 	var scanPass models.ScanPass
 	err := dao.DB.Debug().Model(&scanPass).Where("archived_at IS NULL").Order("id desc").First(&scanPass).Error
-	return scanPass, err
+	if err != nil {
+		return scanPass, fmt.Errorf("failed to find most recent scan pass: %w", err)
+	}
+	return scanPass, nil
 }
 
 func (dao *ScanPassDAO) Archive(id uint) error {
-	return dao.DB.Debug().Exec("UPDATE scan_passes SET archived_at = NOW() WHERE id = ?", id).Error
+	err := dao.DB.Debug().Exec("UPDATE scan_passes SET archived_at = NOW() WHERE id = ?", id).Error
+	if err != nil {
+		return fmt.Errorf("failed to archive scan pass with id %d: %w", id, err)
+	}
+	return nil
 }
