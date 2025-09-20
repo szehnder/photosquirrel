@@ -11,6 +11,7 @@ import (
 
 	"github.com/samber/do"
 	"github.com/szehnder/imagehoarder/pkg/core"
+	"github.com/szehnder/imagehoarder/pkg/database"
 	mongodao "github.com/szehnder/imagehoarder/pkg/dao/mongo"
 	postgresdao "github.com/szehnder/imagehoarder/pkg/dao/postgres"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -134,28 +135,37 @@ func (c AppConfig) PSQLConnectionString() string {
 
 func SetupDB(injector *do.Injector) (*gorm.DB, error) {
 	c := do.MustInvoke[AppConfig](injector)
-	newLogger := logger.New(
-		log.New(os.Stdout, "\r\n", log.LstdFlags), // io writer
-		logger.Config{
-			SlowThreshold:             time.Second,  // Slow SQL threshold
-			LogLevel:                  logger.Error, // Log level
-			IgnoreRecordNotFoundError: true,         // Ignore ErrRecordNotFound error for logger
-			Colorful:                  true,         // Disable color
-		},
-	)
 
-	db, err := gorm.Open(postgres.Open(c.PSQLConnectionString()), &gorm.Config{
-		Logger: newLogger,
-	})
+	// Use the enhanced connection manager
+	connConfig := database.DefaultConnectionConfig()
+	// Optimize based on application type (heavy read workload for image processing)
+	connConfig.MaxOpenConns = 50
+	connConfig.MaxIdleConns = 10
+	connConfig.LogLevel = logger.Warn
+
+	connManager, err := database.NewConnectionManager(c, connConfig)
 	if err != nil {
 		return nil, err
 	}
-	pdb, err := db.DB()
-	if err != nil {
-		return nil, err
-	}
-	pdb.SetMaxIdleConns(100)
-	return db, nil
+
+	// Store the connection manager in the injector for later use
+	do.ProvideValue(injector, connManager)
+
+	return connManager.GetDB(), nil
+}
+
+// SetupEnhancedDB provides additional database functionality
+func SetupEnhancedDB(injector *do.Injector) (*database.ConnectionManager, error) {
+	c := do.MustInvoke[AppConfig](injector)
+
+	connConfig := database.DefaultConnectionConfig()
+	// Optimize for image processing workload
+	connConfig.MaxOpenConns = 100
+	connConfig.MaxIdleConns = 20
+	connConfig.ConnMaxLifetime = 2 * time.Hour
+	connConfig.LogLevel = logger.Info
+
+	return database.NewConnectionManager(c, connConfig)
 }
 
 func SetupMongoDB(injector *do.Injector) (*mongo.Database, error) {
