@@ -48,6 +48,13 @@ type ConnectionManager struct {
 	sqlDB  *sql.DB
 	config ConnectionConfig
 
+	// Read/write separation
+	readerDB  *gorm.DB
+	readerSQL *sql.DB
+
+	// Adaptive pooling
+	adaptivePool *AdaptivePool
+
 	healthCheck *HealthCheck
 	metrics     *ConnectionMetrics
 }
@@ -131,6 +138,10 @@ func NewConnectionManager(appConfig config.AppConfig, connConfig ConnectionConfi
 		config:  connConfig,
 		metrics: &ConnectionMetrics{},
 	}
+
+	// Setup adaptive pooling
+	manager.adaptivePool = NewAdaptivePool(manager)
+	go manager.adaptivePool.MonitorAndAdjust()
 
 	// Start health check
 	manager.healthCheck = &HealthCheck{
@@ -339,4 +350,147 @@ func joinColumns(columns []string) string {
 		result += col
 	}
 	return result
+}
+
+// AdaptivePool manages dynamic connection pool sizing
+type AdaptivePool struct {
+	manager         *ConnectionManager
+	currentLoad     float64
+	targetLatency   time.Duration
+	lastAdjustment  time.Time
+	adjustmentChan  chan PoolAdjustment
+}
+
+// PoolAdjustment represents a pool size adjustment
+type PoolAdjustment struct {
+	MaxOpenConns int
+	MaxIdleConns int
+	Reason       string
+}
+
+// NewAdaptivePool creates a new adaptive connection pool
+func NewAdaptivePool(manager *ConnectionManager) *AdaptivePool {
+	return &AdaptivePool{
+		manager:        manager,
+		targetLatency:  100 * time.Millisecond,
+		adjustmentChan: make(chan PoolAdjustment, 10),
+	}
+}
+
+// MonitorAndAdjust continuously monitors performance and adjusts pool size
+func (ap *AdaptivePool) MonitorAndAdjust() {
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ticker.C:
+			ap.evaluateAndAdjust()
+		case adjustment := <-ap.adjustmentChan:
+			ap.applyAdjustment(adjustment)
+		}
+	}
+}
+
+// evaluateAndAdjust analyzes current performance and adjusts pool size
+func (ap *AdaptivePool) evaluateAndAdjust() {
+	metrics := ap.manager.GetMetrics()
+
+	// Calculate current load
+	loadRatio := float64(metrics.ActiveConnections) / float64(ap.manager.config.MaxOpenConns)
+
+	// Determine if adjustment is needed
+	var adjustment PoolAdjustment
+	if metrics.WaitCount > 100 && loadRatio > 0.8 {
+		// High contention, increase pool size
+		adjustment = PoolAdjustment{
+			MaxOpenConns: min(ap.manager.config.MaxOpenConns*2, 500),
+			MaxIdleConns: min(ap.manager.config.MaxIdleConns*2, 50),
+			Reason:       "High contention detected",
+		}
+	} else if metrics.WaitCount == 0 && loadRatio < 0.3 {
+		// Low utilization, decrease pool size
+		adjustment = PoolAdjustment{
+			MaxOpenConns: max(ap.manager.config.MaxOpenConns/2, 10),
+			MaxIdleConns: max(ap.manager.config.MaxIdleConns/2, 2),
+			Reason:       "Low utilization detected",
+		}
+	}
+
+	if adjustment.MaxOpenConns > 0 {
+		ap.adjustmentChan <- adjustment
+	}
+}
+
+// applyAdjustment applies a pool size adjustment
+func (ap *AdaptivePool) applyAdjustment(adjustment PoolAdjustment) {
+	// Prevent too frequent adjustments
+	if time.Since(ap.lastAdjustment) < 5*time.Minute {
+		return
+	}
+
+	ap.manager.sqlDB.SetMaxOpenConns(adjustment.MaxOpenConns)
+	ap.manager.sqlDB.SetMaxIdleConns(adjustment.MaxIdleConns)
+	ap.manager.config.MaxOpenConns = adjustment.MaxOpenConns
+	ap.manager.config.MaxIdleConns = adjustment.MaxIdleConns
+	ap.lastAdjustment = time.Now()
+
+	fmt.Printf("Adaptive pool adjustment: %s (MaxOpen: %d, MaxIdle: %d)\n",
+		adjustment.Reason, adjustment.MaxOpenConns, adjustment.MaxIdleConns)
+}
+
+// GetReaderDB returns a read-optimized database connection
+func (cm *ConnectionManager) GetReaderDB() *gorm.DB {
+	if cm.readerDB != nil {
+		return cm.readerDB
+	}
+	return cm.db // Fall back to primary DB if no reader configured
+}
+
+// SetupReadReplica configures a read replica connection
+func (cm *ConnectionManager) SetupReadReplica(readerConnectionString string) error {
+	// Configure read-optimized GORM settings
+	gormConfig := &gorm.Config{
+		Logger:                 cm.db.Logger,
+		PrepareStmt:           true,
+		SkipDefaultTransaction: true,
+		QueryFields:           true,
+	}
+
+	// Open read replica connection
+	readerDB, err := gorm.Open(postgres.Open(readerConnectionString), gormConfig)
+	if err != nil {
+		return fmt.Errorf("failed to connect to read replica: %w", err)
+	}
+
+	readerSQL, err := readerDB.DB()
+	if err != nil {
+		return fmt.Errorf("failed to get read replica sql.DB: %w", err)
+	}
+
+	// Configure read replica with higher connection limits
+	readerSQL.SetMaxIdleConns(cm.config.MaxIdleConns * 2)
+	readerSQL.SetMaxOpenConns(cm.config.MaxOpenConns * 2)
+	readerSQL.SetConnMaxLifetime(cm.config.ConnMaxLifetime)
+	readerSQL.SetConnMaxIdleTime(cm.config.ConnMaxIdleTime)
+
+	cm.readerDB = readerDB
+	cm.readerSQL = readerSQL
+
+	return nil
+}
+
+// Helper functions for min/max
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+func max(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
 }
