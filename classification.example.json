@@ -1,0 +1,37 @@
+{
+  "provider": "openai",
+  "api_key": "your-openai-api-key-here",
+  "model": "gpt-4o",
+  "max_retries": 3,
+  "timeout": 30,
+  "extra": {}
+}
+
+// Alternative configurations:
+
+// For Anthropic Claude:
+{
+  "provider": "anthropic",
+  "api_key": "your-anthropic-api-key-here",
+  "model": "claude-3-sonnet-20240229",
+  "max_retries": 3,
+  "timeout": 30
+}
+
+// For Google Gemini:
+{
+  "provider": "google",
+  "api_key": "your-google-api-key-here",
+  "model": "gemini-pro-vision",
+  "max_retries": 3,
+  "timeout": 30
+}
+
+// For local Ollama (default):
+{
+  "provider": "ollama",
+  "base_url": "http://localhost:11434",
+  "model": "llava:7b",
+  "max_retries": 3,
+  "timeout": 60
+}

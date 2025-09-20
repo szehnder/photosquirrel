@@ -331,14 +331,15 @@ func (proc *ImageClassifier) ProcessTask(ctx context.Context, t *asynq.Task) err
 }
 
 func (proc *ImageClassifier) ImageClassificationHandler(p ImageClassifyPayload) error {
-	// Create a classifier instance
-	classifier, err := createImageClassifier(proc.Conf)
+	// Create a classification manager instance
+	manager, err := image_classifier.NewClassificationManagerSimple()
 	if err != nil {
-		return fmt.Errorf("failed to create classifier: %w", err)
+		return fmt.Errorf("failed to create classification manager: %w", err)
 	}
+	defer manager.Close()
 
 	// Classify the image
-	classification, err := classifier.ClassifyImage(p.FilePath)
+	classification, err := manager.ClassifyImage(p.FilePath)
 	if err != nil {
 		return fmt.Errorf("failed to classify image %s: %w", p.FileName, err)
 	}
@@ -355,9 +356,4 @@ func (proc *ImageClassifier) ImageClassificationHandler(p ImageClassifyPayload) 
 	}
 
 	return nil
-}
-
-// createImageClassifier creates an ImageClassifier instance for the task
-func createImageClassifier(conf config.AppConfig) (*image_classifier.ImageClassifier, error) {
-	return image_classifier.NewImageClassifierSimple()
 }
