@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { onMount } from 'svelte';
+    import { onMount, onDestroy } from 'svelte';
     import { models } from '../../wailsjs/go/models';
-    import { GetScanPasses, GetPotentialMatches, GetPotentialMatchesWithFilter, DeleteScanPass, GetScanImages, HandleDuplicateDecision, ClassifyScanImages } from '../../wailsjs/go/app/App';
+    import { GetScanPasses, GetPotentialMatches, GetPotentialMatchesWithFilter, DeleteScanPass, GetScanImages, HandleDuplicateDecision, ClassifyScanImages, GetActiveScan } from '../../wailsjs/go/app/App';
     import SmallButton from '../components/SmallIconButton.svelte';
     import ImagesGrid from '../components/ImagesGrid.svelte';
     import ImageComparisonModal from '../components/ImageComparisonModal.svelte';
@@ -9,6 +9,9 @@
     import PotentialMatchGrid from '../components/PotentialMatchGrid.svelte';
     import Toast from '../components/Toast.svelte';
     import ImageDetailsModal from '../components/ImageDetailsModal.svelte';
+    import WelcomeModal from '../components/WelcomeModal.svelte';
+    import ScanProgressIndicator from '../components/ScanProgressIndicator.svelte';
+    import ScanConsoleModal from '../components/ScanConsoleModal.svelte';
    
 
     let recentScans: models.ScanPass[] = [];
@@ -33,6 +36,11 @@
     let showResolvedDuplicates = false;
     let showImageDetails = false;
     let selectedImage: models.ImageFile | null = null;
+    let showWelcome = false;
+    let activeScan: models.ScanPass | null = null;
+    let showConsole = false;
+    let consoleActiveScan: models.ScanPass | null = null;
+    let progressPollingInterval: number | null = null;
 
     function formatDate(dateInt: number): string {
         try {
@@ -70,16 +78,24 @@
                 console.log('Got scan passes:', scans);
                 loading = false;
                 recentScans = scans;
-                
-                // Restore the selected scan from localStorage
-                const savedScanId = localStorage.getItem('selectedScanId');
-                if (savedScanId) {
-                    const scan = scans.find((s: models.ScanPass) => s.id === parseInt(savedScanId));
-                    if (scan) {
-                        handleScanSelect(scan);
+
+                // Show welcome modal if no scans exist
+                if (scans.length === 0) {
+                    showWelcome = true;
+                } else {
+                    // Restore the selected scan from localStorage
+                    const savedScanId = localStorage.getItem('selectedScanId');
+                    if (savedScanId) {
+                        const scan = scans.find((s: models.ScanPass) => s.id === parseInt(savedScanId));
+                        if (scan) {
+                            handleScanSelect(scan);
+                        }
                     }
                 }
                 return scans;
+            }).then(() => {
+                // Start polling for active scans after initial load
+                startProgressPolling();
             });
         } catch (e) {
             console.error('Error loading scans:', e);
@@ -90,6 +106,10 @@
             }
             loading = false;
         }
+    });
+
+    onDestroy(() => {
+        stopProgressPolling();
     });
 
     function loadScanMatches(scanId: number): Promise<void> {
@@ -381,6 +401,79 @@
                 showToast = true;
             });
     }
+
+    function handleWelcomeGetStarted() {
+        showWelcome = false;
+        // Dispatch a custom event to tell the layout to open the scan modal
+        window.dispatchEvent(new CustomEvent('openScanModal'));
+    }
+
+    function handleWelcomeClose() {
+        showWelcome = false;
+    }
+
+    function startProgressPolling() {
+        if (progressPollingInterval) {
+            clearInterval(progressPollingInterval);
+        }
+
+        progressPollingInterval = setInterval(checkForActiveScan, 2000); // Poll every 2 seconds
+        checkForActiveScan(); // Check immediately
+    }
+
+    function stopProgressPolling() {
+        if (progressPollingInterval) {
+            clearInterval(progressPollingInterval);
+            progressPollingInterval = null;
+        }
+    }
+
+    async function checkForActiveScan() {
+        try {
+            const active = await GetActiveScan();
+            if (active) {
+                activeScan = active;
+                // Update scan data if we already have it in recentScans
+                const existingIndex = recentScans.findIndex(s => s.id === active.id);
+                if (existingIndex >= 0) {
+                    recentScans[existingIndex] = active;
+                } else {
+                    // Add to recent scans if not already there
+                    recentScans = [active, ...recentScans];
+                }
+            } else {
+                // No active scan - if we had one, refresh the scan list
+                if (activeScan) {
+                    await refreshScanList();
+                }
+                activeScan = null;
+            }
+        } catch (error) {
+            console.error('Error checking for active scan:', error);
+        }
+    }
+
+    async function refreshScanList() {
+        try {
+            const scans = await GetScanPasses();
+            recentScans = scans;
+        } catch (error) {
+            console.error('Error refreshing scan list:', error);
+        }
+    }
+
+    function handleShowConsole(scanId: number) {
+        const scan = recentScans.find(s => s.id === scanId) || activeScan;
+        if (scan) {
+            consoleActiveScan = scan;
+            showConsole = true;
+        }
+    }
+
+    function handleCloseConsole() {
+        showConsole = false;
+        consoleActiveScan = null;
+    }
 </script>
 
 <div class=" flex flex-col">
@@ -457,6 +550,14 @@
     <!-- Content area with its own scrolling context -->
     <div class="flex-1 overflow-auto">
         <div class="p-4">
+            <!-- Progress indicator for active scan -->
+            {#if activeScan}
+                <ScanProgressIndicator
+                    {activeScan}
+                    onShowConsole={handleShowConsole}
+                />
+            {/if}
+
             {#if loading}
                 <div class="card p-4">
                     <p>Loading scans...</p>
@@ -534,36 +635,223 @@
     </div>
 
     {#if showDeleteDialog}
-        <div class="fixed inset-0 z-50">
+        <div class="delete-modal-overlay">
             <!-- Backdrop -->
-            <button 
-                class="absolute inset-0 bg-black/50 backdrop-blur-sm w-full h-full"
+            <button
+                class="delete-modal-backdrop"
                 on:click={cancelDelete}
                 on:keydown={(e) => e.key === 'Escape' && cancelDelete()}
                 aria-label="Close delete confirmation dialog"
             ></button>
-            
+
             <!-- Modal -->
-            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
-                <div class="bg-surface-100 rounded-lg shadow-xl p-6 mx-4">
-                    <h3 class="text-lg font-semibold mb-4">Delete Scan</h3>
-                    <p class="mb-4">Are you sure you want to delete the scan for "{scanToDelete?.target}"? This action cannot be undone.</p>
-                    <div class="flex justify-end gap-2">
-                        <button 
-                            class="btn btn-sm variant-filled-error"
-                            on:click={confirmDelete}
-                        >
-                            Delete
-                        </button>
-                        <button 
-                            class="btn btn-sm variant-filled"
+            <div class="delete-modal-container">
+                <div class="delete-modal-content">
+                    <div class="delete-modal-header">
+                        <h3 class="delete-modal-title">⚠️ Delete Scan</h3>
+                    </div>
+                    <div class="delete-modal-body">
+                        <p class="delete-modal-message">
+                            Are you sure you want to delete the scan for <strong>"{scanToDelete?.target}"</strong>?
+                        </p>
+                        <p class="delete-modal-warning">
+                            This action cannot be undone.
+                        </p>
+                    </div>
+                    <div class="delete-modal-actions">
+                        <button
+                            class="delete-modal-button cancel"
                             on:click={cancelDelete}
                         >
                             Cancel
+                        </button>
+                        <button
+                            class="delete-modal-button delete"
+                            on:click={confirmDelete}
+                        >
+                            Delete
                         </button>
                     </div>
                 </div>
             </div>
         </div>
     {/if}
-</div> 
+
+    {#if showWelcome}
+        <WelcomeModal
+            onGetStarted={handleWelcomeGetStarted}
+            onClose={handleWelcomeClose}
+        />
+    {/if}
+
+    {#if showConsole && consoleActiveScan}
+        <ScanConsoleModal
+            scanPass={consoleActiveScan}
+            onClose={handleCloseConsole}
+        />
+    {/if}
+</div>
+
+<style>
+    /* Delete Modal Styles */
+    .delete-modal-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .delete-modal-backdrop {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(4px);
+        border: none;
+        cursor: pointer;
+    }
+
+    .delete-modal-container {
+        position: relative;
+        z-index: 1001;
+        width: 100%;
+        max-width: 450px;
+        margin: 0 1rem;
+    }
+
+    .delete-modal-content {
+        background-color: var(--color-bg-1, #ffffff);
+        border-radius: 0.75rem;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+        overflow: hidden;
+        border: 1px solid var(--color-border, #e2e8f0);
+    }
+
+    .delete-modal-header {
+        background: linear-gradient(135deg, #dc2626, #ef4444);
+        color: white;
+        padding: 1.25rem 1.5rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .delete-modal-title {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .delete-modal-body {
+        padding: 1.5rem;
+    }
+
+    .delete-modal-message {
+        margin: 0 0 1rem 0;
+        color: var(--color-text, #1a1a1a);
+        line-height: 1.5;
+        font-size: 1rem;
+    }
+
+    .delete-modal-warning {
+        margin: 0;
+        color: var(--color-text-muted, #6b7280);
+        font-size: 0.875rem;
+        font-style: italic;
+    }
+
+    .delete-modal-actions {
+        padding: 1rem 1.5rem 1.5rem;
+        display: flex;
+        gap: 0.75rem;
+        justify-content: flex-end;
+        background-color: var(--color-bg-2, #f8fafc);
+        border-top: 1px solid var(--color-border, #e2e8f0);
+    }
+
+    .delete-modal-button {
+        padding: 0.75rem 1.5rem;
+        border-radius: 0.5rem;
+        border: none;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 0.875rem;
+        transition: all 0.2s;
+        min-width: 100px;
+    }
+
+    .delete-modal-button.cancel {
+        background-color: var(--color-bg-1, #ffffff);
+        color: var(--color-text, #1a1a1a);
+        border: 1px solid var(--color-border, #e2e8f0);
+    }
+
+    .delete-modal-button.cancel:hover {
+        background-color: var(--color-bg-2, #f8fafc);
+        border-color: var(--color-text-muted, #6b7280);
+    }
+
+    .delete-modal-button.delete {
+        background: linear-gradient(135deg, #dc2626, #ef4444);
+        color: white;
+        box-shadow: 0 2px 8px rgba(220, 38, 38, 0.3);
+    }
+
+    .delete-modal-button.delete:hover {
+        background: linear-gradient(135deg, #b91c1c, #dc2626);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(220, 38, 38, 0.4);
+    }
+
+    /* Dark theme support */
+    :global(.dark-theme) .delete-modal-content {
+        background-color: #1a1a1a;
+        border-color: #404040;
+    }
+
+    :global(.dark-theme) .delete-modal-actions {
+        background-color: #2d2d2d;
+        border-color: #404040;
+    }
+
+    :global(.dark-theme) .delete-modal-button.cancel {
+        background-color: #2d2d2d;
+        color: #ffffff;
+        border-color: #404040;
+    }
+
+    :global(.dark-theme) .delete-modal-button.cancel:hover {
+        background-color: #404040;
+        border-color: #666666;
+    }
+
+    /* Mobile responsiveness */
+    @media (max-width: 640px) {
+        .delete-modal-container {
+            margin: 0 0.5rem;
+        }
+
+        .delete-modal-header,
+        .delete-modal-body,
+        .delete-modal-actions {
+            padding-left: 1rem;
+            padding-right: 1rem;
+        }
+
+        .delete-modal-actions {
+            flex-direction: column;
+        }
+
+        .delete-modal-button {
+            width: 100%;
+        }
+    }
+</style> 
