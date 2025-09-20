@@ -34,8 +34,9 @@ ON image_files (id) INCLUDE (file_path, file_size, created_at);
 -- ON image_files (scan_pass_id) INCLUDE (average_hash, difference_hash, perception_hash);
 
 -- Indexes for classification queries
-CREATE INDEX IF NOT EXISTS idx_image_files_classification
-ON image_files (classification) WHERE classification IS NOT NULL;
+-- Note: Classification column may not exist yet, will be added in a later migration
+-- CREATE INDEX IF NOT EXISTS idx_image_files_classification
+-- ON image_files (classification) WHERE classification IS NOT NULL;
 
 -- Indexes for duplicate detection
 CREATE INDEX IF NOT EXISTS idx_potential_matches_lookup
@@ -66,7 +67,7 @@ DROP INDEX IF EXISTS idx_active_images;
 DROP INDEX IF EXISTS idx_processed_images;
 DROP INDEX IF EXISTS idx_image_files_cover_basic;
 -- DROP INDEX IF EXISTS idx_image_files_cover_hashes;
-DROP INDEX IF EXISTS idx_image_files_classification;
+-- DROP INDEX IF EXISTS idx_image_files_classification;
 DROP INDEX IF EXISTS idx_potential_matches_lookup;
 DROP INDEX IF EXISTS idx_potential_matches_reverse;
 DROP INDEX IF EXISTS idx_scan_passes_created;

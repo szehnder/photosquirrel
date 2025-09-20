@@ -22,24 +22,25 @@ CREATE INDEX IF NOT EXISTS idx_dup_stats_folder_path ON duplicate_stats_by_folde
 CREATE INDEX IF NOT EXISTS idx_dup_stats_duplicate_pct ON duplicate_stats_by_folder(duplicate_percentage DESC);
 
 -- Materialized view for classification summary
-CREATE MATERIALIZED VIEW IF NOT EXISTS classification_summary AS
-SELECT
-    classification,
-    COUNT(*) as image_count,
-    ROUND(COUNT(*)::decimal / (SELECT COUNT(*) FROM image_files WHERE classification IS NOT NULL) * 100, 2) as percentage,
-    -- AVG(confidence) as avg_confidence, -- confidence column doesn't exist
-    SUM(file_size) as total_size_bytes,
-    AVG(file_size) as avg_file_size,
-    MIN(created_at) as first_classified,
-    MAX(updated_at) as last_updated
-FROM image_files
-WHERE classification IS NOT NULL AND classification != ''
-GROUP BY classification
-ORDER BY image_count DESC;
+-- Note: Classification column may not exist yet, will be created in a later migration
+-- CREATE MATERIALIZED VIEW IF NOT EXISTS classification_summary AS
+-- SELECT
+--     classification,
+--     COUNT(*) as image_count,
+--     ROUND(COUNT(*)::decimal / (SELECT COUNT(*) FROM image_files WHERE classification IS NOT NULL) * 100, 2) as percentage,
+--     -- AVG(confidence) as avg_confidence, -- confidence column doesn't exist
+--     SUM(file_size) as total_size_bytes,
+--     AVG(file_size) as avg_file_size,
+--     MIN(created_at) as first_classified,
+--     MAX(updated_at) as last_updated
+-- FROM image_files
+-- WHERE classification IS NOT NULL AND classification != ''
+-- GROUP BY classification
+-- ORDER BY image_count DESC;
 
 -- Create index on the materialized view
-CREATE INDEX IF NOT EXISTS idx_class_summary_classification ON classification_summary(classification);
-CREATE INDEX IF NOT EXISTS idx_class_summary_count ON classification_summary(image_count DESC);
+-- CREATE INDEX IF NOT EXISTS idx_class_summary_classification ON classification_summary(classification);
+-- CREATE INDEX IF NOT EXISTS idx_class_summary_count ON classification_summary(image_count DESC);
 
 -- Materialized view for scan pass performance metrics
 CREATE MATERIALIZED VIEW IF NOT EXISTS scan_pass_metrics AS
@@ -127,5 +128,5 @@ CREATE INDEX IF NOT EXISTS idx_scan_metrics_duplicate_rate ON scan_pass_metrics(
 
 -- DROP MATERIALIZED VIEW IF EXISTS hash_collision_analysis;
 DROP MATERIALIZED VIEW IF EXISTS scan_pass_metrics;
-DROP MATERIALIZED VIEW IF EXISTS classification_summary;
+-- DROP MATERIALIZED VIEW IF EXISTS classification_summary;
 DROP MATERIALIZED VIEW IF EXISTS duplicate_stats_by_folder;

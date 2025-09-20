@@ -20,10 +20,10 @@ CREATE TABLE folder_scan_histories (
 );
 
 -- Add indexes for performance
-CREATE INDEX idx_image_files_filepath ON image_files(file_path);
-CREATE INDEX idx_image_files_modified_at ON image_files(modified_at);
-CREATE INDEX idx_folder_scan_histories_path ON folder_scan_histories(folder_path);
-CREATE INDEX idx_scan_passes_previous ON scan_passes(previous_scan_id);
+CREATE INDEX IF NOT EXISTS idx_image_files_filepath ON image_files(file_path);
+CREATE INDEX IF NOT EXISTS idx_image_files_modified_at ON image_files(modified_at);
+CREATE INDEX IF NOT EXISTS idx_folder_scan_histories_path ON folder_scan_histories(folder_path);
+CREATE INDEX IF NOT EXISTS idx_scan_passes_previous ON scan_passes(previous_scan_id);
 
 -- +goose StatementEnd
 
