@@ -82,9 +82,8 @@ services:
       # Mount the host filesystem to allow access to image files
       - /:/host:ro
 
-
   # GPU services are defined in docker-compose.override.yml
   # Remove docker-compose.override.yml to run without GPU support
 
-volumes:
+# volumes:
   # GPU volumes are defined in docker-compose.override.yml when needed
