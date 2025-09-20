@@ -1,6 +1,7 @@
 package finder
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/szehnder/imagehoarder/pkg/hasher"
 	image_handler "github.com/szehnder/imagehoarder/pkg/image-handler"
 	"github.com/szehnder/imagehoarder/pkg/models"
+	"github.com/szehnder/imagehoarder/pkg/performance"
 	"github.com/szehnder/imagehoarder/pkg/tasks"
 	"github.com/szehnder/imagehoarder/pkg/workerpool"
 	"github.com/vbauerster/mpb/v8"
@@ -98,21 +100,47 @@ func Run(folder string, sizeThreshold *int) error {
 	taskCount := len(images)
 	resultC := make(chan ProcessImageResult, taskCount)
 
-	wp := workerpool.NewBasicWorkerPool(conf.ConcurrentWorkers, func(image models.ImageFile) {
-		ProcessImage(image, conf, db, resultC)
+	// Create enhanced worker pool for image processing
+	enhancedConfig := workerpool.DefaultWorkerPoolConfig()
+	enhancedConfig.MaxWorkers = conf.ConcurrentWorkers * 2
+	enhancedConfig.EnableDynamicScaling = true
+
+	// Create CPU optimizer for workload-specific optimization
+	cpuOptimizer := performance.NewCPUOptimizer()
+	cpuOptimizer.OptimizeForWorkload(performance.ComputeIntensive)
+
+	enhancedWP := workerpool.NewEnhancedWorkerPool(enhancedConfig, func(ctx context.Context, task workerpool.Task) error {
+		ProcessImageEnhanced(task.Data, conf, db, resultC, cpuOptimizer)
+		return nil
 	})
-	wp.Run()
+	enhancedWP.Start()
 
 	// This go routine listens for results from the worker pool
 	go ProcessImagesOrchestrator(p, "Processing Hashes and Exif Info", taskCount, waitC, resultC)
 	go func() {
-		for _, img := range images {
-			wp.AddTask(img)
+		for i, img := range images {
+			// Assign priorities based on file size (larger files get higher priority)
+			var priority workerpool.TaskPriority
+			if img.FileSize > 10*1024*1024 { // > 10MB
+				priority = workerpool.PriorityHigh
+			} else if img.FileSize > 1024*1024 { // > 1MB
+				priority = workerpool.PriorityNormal
+			} else {
+				priority = workerpool.PriorityLow
+			}
+
+			task := workerpool.Task{
+				Data:     img,
+				Priority: priority,
+				ID:       fmt.Sprintf("image_%d", i),
+				Created:  time.Now(),
+			}
+			enhancedWP.SubmitTask(task)
 		}
 	}()
 
 	<-waitC
-	wp.Stop()
+	enhancedWP.Stop()
 
 	comparisonWp := workerpool.NewBasicWorkerPool(conf.ConcurrentWorkers, nil)
 	go ProcessImagesOrchestrator(p, "Looking for Dupes", taskCount, waitC, resultC)
@@ -211,10 +239,20 @@ func hashImage(conf config.AppConfig, path string, fileSize int64) (*goimagehash
 	return hashManager.ComputeHash(img, path, fileSize)
 }
 
+// ProcessImageEnhanced is the enhanced worker function with performance optimizations
+func ProcessImageEnhanced(img models.ImageFile, conf config.AppConfig, db *gorm.DB, resultC chan ProcessImageResult, cpuOptimizer *performance.CPUOptimizer) {
+	// Get optimal CPU core for this task
+	core := cpuOptimizer.GetOptimalCoreForTask(performance.ImageProcessing)
+	cpuOptimizer.UpdateCoreLoad(core, 1)
+	defer cpuOptimizer.UpdateCoreLoad(core, -1)
+
+	ProcessImage(img, conf, db, resultC)
+}
+
 // This is the worker function that will be called by the worker pool
 func ProcessImage(img models.ImageFile, conf config.AppConfig, db *gorm.DB, resultC chan ProcessImageResult) {
-	// Generate hash
-	hash, err := hashImage(conf, img.FilePath, img.FileSize)
+	// Generate hash using optimized image loading
+	hash, err := hashImageOptimized(conf, img.FilePath, img.FileSize)
 	if err != nil {
 		errMsg := err.Error()
 		img.HashError = &errMsg
@@ -230,8 +268,8 @@ func ProcessImage(img models.ImageFile, conf config.AppConfig, db *gorm.DB, resu
 		img.ExifError = &errMsg
 	}
 
-	// Extract image dimensions
-	width, height, err := extractImageDimensions(img.FilePath)
+	// Extract image dimensions using optimized loading
+	width, height, err := extractImageDimensionsOptimized(img.FilePath, img.FileSize)
 	if err != nil {
 		errMsg := err.Error()
 		img.DecodeError = &errMsg
@@ -256,6 +294,35 @@ func ProcessImage(img models.ImageFile, conf config.AppConfig, db *gorm.DB, resu
 // extractImageDimensions extracts width and height from an image file
 func extractImageDimensions(path string) (int, int, error) {
 	img, err := image_handler.LoadImage(path)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	bounds := img.Bounds()
+	width := bounds.Dx()
+	height := bounds.Dy()
+
+	return width, height, nil
+}
+
+// hashImageOptimized uses performance-optimized image loading
+func hashImageOptimized(conf config.AppConfig, path string, fileSize int64) (*goimagehash.ImageHash, error) {
+	// Use optimized image loading for files larger than 1MB
+	useOptimizations := fileSize > 1024*1024
+	img, err := image_handler.LoadImageOptimized(path, useOptimizations)
+	if err != nil {
+		return nil, err
+	}
+
+	// Use the new advanced hashing system
+	hashManager := hasher.NewHashManager(conf)
+	return hashManager.ComputeHash(img, path, fileSize)
+}
+
+// extractImageDimensionsOptimized extracts dimensions with performance optimizations
+func extractImageDimensionsOptimized(path string, fileSize int64) (int, int, error) {
+	useOptimizations := fileSize > 1024*1024
+	img, err := image_handler.LoadImageOptimized(path, useOptimizations)
 	if err != nil {
 		return 0, 0, err
 	}

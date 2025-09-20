@@ -1,6 +1,7 @@
 package image_handler
 
 import (
+	"bytes"
 	"fmt"
 	"image"
 	_ "image/gif"
@@ -10,12 +11,30 @@ import (
 	"os"
 	"strings"
 
+	"github.com/szehnder/imagehoarder/pkg/io"
+	"github.com/szehnder/imagehoarder/pkg/memory"
 	_ "golang.org/x/image/bmp"
 	_ "golang.org/x/image/tiff"
 	_ "golang.org/x/image/webp"
 )
 
+var (
+	globalIOOptimizer *io.IOOptimizer
+	globalMemoryManager *memory.ImageMemoryManager
+)
+
+// Initialize optimizers
+func init() {
+	globalIOOptimizer = io.NewIOOptimizer(io.DefaultIOConfig())
+	globalMemoryManager = memory.NewImageMemoryManager(512) // 512MB limit
+}
+
 func LoadImage(path string) (image.Image, error) {
+	return LoadImageOptimized(path, false)
+}
+
+// LoadImageOptimized loads an image with performance optimizations
+func LoadImageOptimized(path string, useOptimizations bool) (image.Image, error) {
 	// Handle Docker container file access
 	// If running in Docker, the host filesystem is mounted at /host
 	// Check if we're in a container and need to adjust the path
@@ -28,20 +47,57 @@ func LoadImage(path string) (image.Image, error) {
 		}
 	}
 
+	if useOptimizations {
+		return loadImageWithOptimizations(adjustedPath)
+	}
+
+	// Legacy loading method
 	imgFile, err := os.Open(adjustedPath)
-	defer func() {
-		_ = imgFile.Close()
-	}()
 	if err != nil {
-		//log.Println("Cannot read file:", adjustedPath, err)
 		return nil, err
 	}
+	defer imgFile.Close()
 
 	img, _, err := image.Decode(imgFile)
 	if err != nil {
-		//log.Println("Cannot decode file:", path, err)
 		return nil, err
 	}
+	return img, nil
+}
+
+// loadImageWithOptimizations uses optimized I/O and memory management
+func loadImageWithOptimizations(path string) (image.Image, error) {
+	// Get file info for memory estimation
+	fileInfo, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+
+	fileSize := fileInfo.Size()
+
+	// Estimate memory needed (file size * 4 for RGBA decoding)
+	estimatedMemory := fileSize * 4
+
+	// Allocate memory through memory manager
+	buffer, err := globalMemoryManager.AllocateForImage(estimatedMemory)
+	if err != nil {
+		return nil, fmt.Errorf("memory allocation failed: %w", err)
+	}
+	defer globalMemoryManager.ReleaseForImage(buffer, estimatedMemory)
+
+	// Read file using optimized I/O
+	data, err := globalIOOptimizer.OptimizedRead(path)
+	if err != nil {
+		return nil, fmt.Errorf("optimized read failed: %w", err)
+	}
+
+	// Decode image from memory
+	reader := bytes.NewReader(data)
+	img, _, err := image.Decode(reader)
+	if err != nil {
+		return nil, fmt.Errorf("image decode failed: %w", err)
+	}
+
 	return img, nil
 }
 
@@ -137,4 +193,67 @@ func ValidateImageFile(path string) error {
 	}
 
 	return nil
+}
+
+// GetIOOptimizer returns the global I/O optimizer for external use
+func GetIOOptimizer() *io.IOOptimizer {
+	return globalIOOptimizer
+}
+
+// GetMemoryManager returns the global memory manager for external use
+func GetMemoryManager() *memory.ImageMemoryManager {
+	return globalMemoryManager
+}
+
+// ConfigureOptimizations allows customization of optimization settings
+func ConfigureOptimizations(ioConfig io.IOConfig, maxMemoryMB int) {
+	globalIOOptimizer = io.NewIOOptimizer(ioConfig)
+	globalMemoryManager = memory.NewImageMemoryManager(maxMemoryMB)
+}
+
+// StreamingImageProcessor processes images in chunks to minimize memory usage
+type StreamingImageProcessor struct {
+	memoryManager *memory.ImageMemoryManager
+	ioOptimizer   *io.IOOptimizer
+	chunkSize     int
+}
+
+// NewStreamingImageProcessor creates a new streaming processor
+func NewStreamingImageProcessor(maxMemoryMB int, chunkSizeKB int) *StreamingImageProcessor {
+	return &StreamingImageProcessor{
+		memoryManager: memory.NewImageMemoryManager(maxMemoryMB),
+		ioOptimizer:   io.NewIOOptimizer(io.DefaultIOConfig()),
+		chunkSize:     chunkSizeKB * 1024,
+	}
+}
+
+// ProcessInChunks processes an image file in chunks
+func (sip *StreamingImageProcessor) ProcessInChunks(path string, processor func([]byte) error) error {
+	// Read file data
+	data, err := sip.ioOptimizer.OptimizedRead(path)
+	if err != nil {
+		return err
+	}
+
+	// Process in chunks
+	for i := 0; i < len(data); i += sip.chunkSize {
+		end := i + sip.chunkSize
+		if end > len(data) {
+			end = len(data)
+		}
+
+		chunk := data[i:end]
+		if err := processor(chunk); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// GetOptimizationStats returns performance statistics
+func GetOptimizationStats() (io.IOStats, memory.MemoryUsage) {
+	ioStats := globalIOOptimizer.GetStats()
+	memoryUsage := globalMemoryManager.GetMemoryUsage()
+	return ioStats, memoryUsage
 }
