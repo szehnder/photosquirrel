@@ -31,6 +31,7 @@ type AppConfig interface {
 	GetDatabaseConfig() DatabaseConfig
 	GetConnectionConfig() ConnectionConfig
 	GetRedisConfig() RedisConfig
+	PSQLConnectionString() string
 }
 
 // RedisConfig holds Redis connection configuration

@@ -3,7 +3,6 @@ package finder
 import (
 	"context"
 	"fmt"
-	"log"
 	"strings"
 
 	"github.com/rwcarlsen/goexif/exif"

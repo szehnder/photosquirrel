@@ -19,7 +19,10 @@ var finderCmd = &cobra.Command{
 		viper.BindPFlag("concurrent_workers", cmd.Flags().Lookup("concurrent-workers"))
 
 		// Set up dependencies
-		injector := config.SetupDependencies(false)
+		injector, err := config.SetupDependencies(false)
+		if err != nil {
+			panic(err)
+		}
 
 		// Set the injector as the default for the finder
 		config.SetDefaultInjector(injector)

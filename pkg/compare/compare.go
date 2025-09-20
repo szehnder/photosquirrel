@@ -10,6 +10,7 @@ import (
 	"github.com/szehnder/imagehoarder/pkg/config"
 	"github.com/szehnder/imagehoarder/pkg/models"
 	"github.com/szehnder/imagehoarder/pkg/tasks"
+	"gorm.io/gorm"
 )
 
 func Run(args ...string) error {
@@ -26,15 +27,17 @@ func Run(args ...string) error {
 }
 
 func getScanPassId(conf config.AppConfig, args ...string) (uint, error) {
-injector, err := config.SetupDependencies(false)
+	injector, err := config.SetupDependencies(false)
 	if err != nil {
 		log.Fatalf("Failed to setup dependencies: %v", err)
 	}
-	if err != nil {
-		return 0, err
-	}
+
 	if len(args) != 1 {
 		fmt.Println("No scan_pass_id provided, so looking for most recent...")
+
+		// Get database from injector
+		db := do.MustInvoke[*gorm.DB](injector)
+
 		var imageResult models.ImageFile
 		query := db.Limit(1).Order("scan_pass_id desc").First(&imageResult)
 		if query.Error != nil {

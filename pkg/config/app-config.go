@@ -4,7 +4,6 @@ import (
 	"context"
 	_ "embed"
 	"fmt"
-	"log"
 	"os"
 	"strconv"
 	"time"
@@ -12,13 +11,12 @@ import (
 	"github.com/samber/do"
 	"github.com/szehnder/imagehoarder/pkg/core"
 	"github.com/szehnder/imagehoarder/pkg/database"
+	"github.com/szehnder/imagehoarder/pkg/interfaces"
 	mongodao "github.com/szehnder/imagehoarder/pkg/dao/mongo"
 	postgresdao "github.com/szehnder/imagehoarder/pkg/dao/postgres"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 )
 
 // SetDefaultInjector sets the default injector for the application
@@ -133,6 +131,44 @@ func (c AppConfig) PSQLConnectionString() string {
 	return fmt.Sprintf("host=%v port=%v user=%v dbname=%v password=%v %v", c.PSQL.Host, c.PSQL.Port, c.PSQL.User, c.PSQL.Database, c.PSQL.Password, c.PSQL.Options)
 }
 
+// GetDatabaseConfig implements interfaces.AppConfig
+func (c AppConfig) GetDatabaseConfig() interfaces.DatabaseConfig {
+	port, _ := strconv.Atoi(c.PSQL.Port)
+	return interfaces.DatabaseConfig{
+		Host:     c.PSQL.Host,
+		Port:     port,
+		User:     c.PSQL.User,
+		Password: c.PSQL.Password,
+		Database: c.PSQL.Database,
+		SSLMode:  c.PSQL.Options,
+	}
+}
+
+// GetConnectionConfig implements interfaces.AppConfig
+func (c AppConfig) GetConnectionConfig() interfaces.ConnectionConfig {
+	return interfaces.ConnectionConfig{
+		MaxIdleConns:        10,
+		MaxOpenConns:        100,
+		ConnMaxLifetime:     time.Hour,
+		ConnMaxIdleTime:     10 * time.Minute,
+		QueryTimeout:        30 * time.Second,
+		HealthCheckInterval: 30 * time.Second,
+		PreparedStatements:  true,
+		LogLevel:            3, // logger.Warn
+	}
+}
+
+// GetRedisConfig implements interfaces.AppConfig
+func (c AppConfig) GetRedisConfig() interfaces.RedisConfig {
+	port, _ := strconv.Atoi(c.Redis.Port)
+	return interfaces.RedisConfig{
+		Host:     c.Redis.Host,
+		Port:     port,
+		Password: c.Redis.Password,
+		Database: 0, // Default Redis database
+	}
+}
+
 func SetupDB(injector *do.Injector) (*gorm.DB, error) {
 	c := do.MustInvoke[AppConfig](injector)
 
@@ -141,7 +177,7 @@ func SetupDB(injector *do.Injector) (*gorm.DB, error) {
 	// Optimize based on application type (heavy read workload for image processing)
 	connConfig.MaxOpenConns = 50
 	connConfig.MaxIdleConns = 10
-	connConfig.LogLevel = logger.Warn
+	connConfig.LogLevel = 3 // logger.Warn
 
 	connManager, err := database.NewConnectionManager(c, connConfig)
 	if err != nil {
@@ -163,7 +199,7 @@ func SetupEnhancedDB(injector *do.Injector) (*database.ConnectionManager, error)
 	connConfig.MaxOpenConns = 100
 	connConfig.MaxIdleConns = 20
 	connConfig.ConnMaxLifetime = 2 * time.Hour
-	connConfig.LogLevel = logger.Info
+	connConfig.LogLevel = 4 // logger.Info
 
 	return database.NewConnectionManager(c, connConfig)
 }

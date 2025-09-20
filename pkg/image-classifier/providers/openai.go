@@ -24,12 +24,12 @@ type OpenAIProvider struct {
 }
 
 type OpenAIRequest struct {
-	Model     string    `json:"model"`
-	Messages  []Message `json:"messages"`
-	MaxTokens int       `json:"max_tokens"`
+	Model     string           `json:"model"`
+	Messages  []OpenAIMessage  `json:"messages"`
+	MaxTokens int              `json:"max_tokens"`
 }
 
-type Message struct {
+type OpenAIMessage struct {
 	Role    string    `json:"role"`
 	Content []Content `json:"content"`
 }
@@ -155,7 +155,7 @@ Respond with only the category names separated by commas, no explanations. For e
 
 	request := OpenAIRequest{
 		Model: p.model,
-		Messages: []Message{
+		Messages: []OpenAIMessage{
 			{
 				Role: "user",
 				Content: []Content{

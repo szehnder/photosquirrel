@@ -1,7 +1,6 @@
 package hasher
 
 import (
-	"fmt"
 	"image"
 	"path/filepath"
 	"strings"

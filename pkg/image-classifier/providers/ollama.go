@@ -23,12 +23,12 @@ type OllamaProvider struct {
 }
 
 type OllamaRequest struct {
-	Model    string    `json:"model"`
-	Messages []Message `json:"messages"`
-	Stream   bool      `json:"stream"`
+	Model    string           `json:"model"`
+	Messages []OllamaMessage  `json:"messages"`
+	Stream   bool             `json:"stream"`
 }
 
-type Message struct {
+type OllamaMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
 }
@@ -142,7 +142,7 @@ Respond with only the category names separated by commas, no explanations. For e
 
 	request := OllamaRequest{
 		Model: p.model,
-		Messages: []Message{
+		Messages: []OllamaMessage{
 			{
 				Role:    "user",
 				Content: fmt.Sprintf(`<image src="data:image/%s;base64,%s" /> %s`, imageType, base64Image, prompt),

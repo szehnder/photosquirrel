@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
+	"os"
 	"time"
 
 	"github.com/szehnder/imagehoarder/pkg/interfaces"
@@ -74,15 +76,10 @@ type HealthCheck struct {
 func NewConnectionManager(appConfig interfaces.AppConfig, connConfig interfaces.ConnectionConfig) (*ConnectionManager, error) {
 	// Create custom logger
 	customLogger := logger.New(
-		logger.NewWriter(logger.Config{
-			SlowThreshold:             200 * time.Millisecond,
-			LogLevel:                  connConfig.LogLevel,
-			IgnoreRecordNotFoundError: true,
-			Colorful:                  true,
-		}),
+		log.New(os.Stdout, "\r\n", log.LstdFlags),
 		logger.Config{
 			SlowThreshold:             200 * time.Millisecond,
-			LogLevel:                  connConfig.LogLevel,
+			LogLevel:                  logger.LogLevel(connConfig.LogLevel),
 			IgnoreRecordNotFoundError: true,
 			Colorful:                  true,
 		},
@@ -266,22 +263,9 @@ func NewQueryOptimizer(db *gorm.DB) *QueryOptimizer {
 func (qo *QueryOptimizer) OptimizeQuery(query *gorm.DB, hints QueryHints) *gorm.DB {
 	optimized := query
 
-	// Apply index hints
-	if len(hints.UseIndex) > 0 {
-		for _, index := range hints.UseIndex {
-			optimized = optimized.Hint(fmt.Sprintf("USE INDEX (%s)", index))
-		}
-	}
-
-	// Apply JOIN hints
-	if hints.UseHashJoin {
-		optimized = optimized.Hint("USE_HASH_JOIN")
-	}
-
-	// Apply ordering optimization
-	if hints.OptimizeOrder {
-		optimized = optimized.Hint("ORDER_OPTIMIZE")
-	}
+	// Note: Advanced query hints like USE INDEX, USE_HASH_JOIN, etc.
+	// are not supported in GORM v1. These would require raw SQL.
+	// For now, we only apply timeout settings.
 
 	// Set query timeout
 	if hints.TimeoutSeconds > 0 {
