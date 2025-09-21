@@ -134,6 +134,26 @@ export namespace models {
 		    return a;
 		}
 	}
+	export class ChangeSummary {
+	    new_count: number;
+	    modified_count: number;
+	    deleted_count: number;
+	    unchanged_count: number;
+	    total_files: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ChangeSummary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.new_count = source["new_count"];
+	        this.modified_count = source["modified_count"];
+	        this.deleted_count = source["deleted_count"];
+	        this.unchanged_count = source["unchanged_count"];
+	        this.total_files = source["total_files"];
+	    }
+	}
 	export class ClassificationConfig {
 	    provider: string;
 	    api_key?: string;
@@ -233,6 +253,82 @@ export namespace models {
 		    return a;
 		}
 	}
+	export class FileInfo {
+	    path: string;
+	    size: number;
+	    // Go type: time
+	    modified_at: any;
+	    extension: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FileInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.size = source["size"];
+	        this.modified_at = this.convertValues(source["modified_at"], null);
+	        this.extension = source["extension"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class FileChangeReport {
+	    new_files: FileInfo[];
+	    modified_files: FileInfo[];
+	    deleted_files: ImageFile[];
+	    unchanged_files: ImageFile[];
+	    summary: ChangeSummary;
+	
+	    static createFrom(source: any = {}) {
+	        return new FileChangeReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.new_files = this.convertValues(source["new_files"], FileInfo);
+	        this.modified_files = this.convertValues(source["modified_files"], FileInfo);
+	        this.deleted_files = this.convertValues(source["deleted_files"], ImageFile);
+	        this.unchanged_files = this.convertValues(source["unchanged_files"], ImageFile);
+	        this.summary = this.convertValues(source["summary"], ChangeSummary);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class GetScanImagesResponse {
 	    images: ImageFile[];
 	    total: number;
@@ -336,6 +432,24 @@ export namespace models {
 	        this.decision_made_at = source["decision_made_at"];
 	    }
 	}
+	export class ScanOptions {
+	    scan_type: string;
+	    size_threshold?: number;
+	    enable_classification?: boolean;
+	    force_reprocess: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new ScanOptions(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.scan_type = source["scan_type"];
+	        this.size_threshold = source["size_threshold"];
+	        this.enable_classification = source["enable_classification"];
+	        this.force_reprocess = source["force_reprocess"];
+	    }
+	}
 	export class ScanPass {
 	    id: number;
 	    // Go type: time
@@ -358,6 +472,12 @@ export namespace models {
 	    distance_threshold: number;
 	    concurrent_workers: number;
 	    potential_matches: number;
+	    previous_scan_id?: number;
+	    scan_type: string;
+	    baseline_created: boolean;
+	    images_processed: number;
+	    status: string;
+	    current_step: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new ScanPass(source);
@@ -381,6 +501,50 @@ export namespace models {
 	        this.distance_threshold = source["distance_threshold"];
 	        this.concurrent_workers = source["concurrent_workers"];
 	        this.potential_matches = source["potential_matches"];
+	        this.previous_scan_id = source["previous_scan_id"];
+	        this.scan_type = source["scan_type"];
+	        this.baseline_created = source["baseline_created"];
+	        this.images_processed = source["images_processed"];
+	        this.status = source["status"];
+	        this.current_step = source["current_step"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class ScanPreview {
+	    folder_path: string;
+	    previous_scan?: ScanPass;
+	    change_report?: FileChangeReport;
+	    recommended_options: string[];
+	    time_estimates: Record<string, number>;
+	
+	    static createFrom(source: any = {}) {
+	        return new ScanPreview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.folder_path = source["folder_path"];
+	        this.previous_scan = this.convertValues(source["previous_scan"], ScanPass);
+	        this.change_report = this.convertValues(source["change_report"], FileChangeReport);
+	        this.recommended_options = source["recommended_options"];
+	        this.time_estimates = source["time_estimates"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

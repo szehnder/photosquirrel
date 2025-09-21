@@ -53,6 +53,93 @@ func (a *App) StartFixedTerminalSession(command string) (string, error) {
 	return command, nil
 }
 
+// CheckGPUMonitoringAvailability checks what GPU monitoring tools are available
+func (a *App) CheckGPUMonitoringAvailability() (map[string]bool, error) {
+	availability := map[string]bool{
+		"nvtop":     false,
+		"nvidia-smi": false,
+		"radeontop": false,
+		"intel_gpu_top": false,
+		"glxinfo":   false,
+	}
+
+	// Check each command
+	commands := []string{"nvtop", "nvidia-smi", "radeontop", "intel_gpu_top", "glxinfo"}
+
+	for _, cmd := range commands {
+		if _, err := exec.LookPath(cmd); err == nil {
+			availability[cmd] = true
+		}
+	}
+
+	return availability, nil
+}
+
+// GetRecommendedGPUCommand returns the best available GPU monitoring command
+func (a *App) GetRecommendedGPUCommand() (string, string, error) {
+	availability, err := a.CheckGPUMonitoringAvailability()
+	if err != nil {
+		return "", "", err
+	}
+
+	// Priority order: nvtop > nvidia-smi > radeontop > intel_gpu_top
+	if availability["nvtop"] {
+		return "nvtop", "Real-time GPU monitoring (NVIDIA/AMD/Intel)", nil
+	}
+
+	if availability["nvidia-smi"] {
+		return "nvidia-smi", "NVIDIA GPU information (basic)", nil
+	}
+
+	if availability["radeontop"] {
+		return "radeontop", "AMD GPU monitoring", nil
+	}
+
+	if availability["intel_gpu_top"] {
+		return "intel_gpu_top", "Intel GPU monitoring", nil
+	}
+
+	// No GPU monitoring tools available
+	return "", "", fmt.Errorf("no GPU monitoring tools found")
+}
+
+// CheckCPUMonitoringAvailability checks what CPU monitoring tools are available
+func (a *App) CheckCPUMonitoringAvailability() (map[string]bool, error) {
+	availability := map[string]bool{
+		"htop": false,
+		"top":  false,
+	}
+
+	commands := []string{"htop", "top"}
+	for _, cmd := range commands {
+		if _, err := exec.LookPath(cmd); err == nil {
+			availability[cmd] = true
+		}
+	}
+
+	return availability, nil
+}
+
+// GetRecommendedCPUCommand returns the best available CPU monitoring command
+func (a *App) GetRecommendedCPUCommand() (string, string, error) {
+	availability, err := a.CheckCPUMonitoringAvailability()
+	if err != nil {
+		return "", "", err
+	}
+
+	// Priority order: htop > top
+	if availability["htop"] {
+		return "htop", "Interactive process viewer with colors and graphs", nil
+	}
+
+	if availability["top"] {
+		return "top", "Basic process information (built-in)", nil
+	}
+
+	// No CPU monitoring tools available
+	return "", "", fmt.Errorf("no CPU monitoring tools found")
+}
+
 // Read output from the PTY (non-blocking, returns available output)
 func (a *App) ReadFixedTerminalOutput(sessionID string) (string, error) {
 	sessionLock.Lock()
@@ -170,6 +257,9 @@ func (a *App) GetScanPasses() ([]models.ScanPass, error) {
 			ImagesFound:      sp.ImagesFound,
 			PotentialMatches: sp.PotentialMatches,
 			ErrorMsg:         sp.ErrorMsg,
+			ImagesProcessed:  sp.ImagesProcessed,
+			Status:           sp.Status,
+			CurrentStep:      sp.CurrentStep,
 		}
 	}
 	return result, nil

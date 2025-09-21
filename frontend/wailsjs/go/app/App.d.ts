@@ -5,6 +5,10 @@ import {app} from '../models';
 
 export function ArchivePotentialMatch(arg1:number):Promise<void>;
 
+export function CheckCPUMonitoringAvailability():Promise<Record<string, boolean>>;
+
+export function CheckGPUMonitoringAvailability():Promise<Record<string, boolean>>;
+
 export function CheckServiceStatus():Promise<Record<string, boolean>>;
 
 export function ClassifyScanImages(arg1:number):Promise<void>;
@@ -33,11 +37,17 @@ export function GetPotentialMatches(arg1:number):Promise<Array<models.PotentialM
 
 export function GetPotentialMatchesWithFilter(arg1:number,arg2:boolean):Promise<Array<models.PotentialMatchDetails>>;
 
+export function GetRecommendedCPUCommand():Promise<string>;
+
+export function GetRecommendedGPUCommand():Promise<string>;
+
 export function GetScanImages(arg1:number,arg2:number,arg3:number,arg4:string,arg5:string):Promise<models.GetScanImagesResponse>;
 
 export function GetScanPassDetails(arg1:number):Promise<models.ScanPass>;
 
 export function GetScanPasses():Promise<Array<models.ScanPass>>;
+
+export function GetScanPreview(arg1:string):Promise<models.ScanPreview>;
 
 export function GetSettings():Promise<models.AppSettings>;
 
@@ -58,6 +68,8 @@ export function SaveSettings(arg1:models.AppSettings):Promise<void>;
 export function SendFixedTerminalInput(arg1:string,arg2:string):Promise<void>;
 
 export function StartFixedTerminalSession(arg1:string):Promise<string>;
+
+export function StartIncrementalScan(arg1:string,arg2:models.ScanOptions):Promise<void>;
 
 export function StartScan(arg1:string,arg2:any,arg3:any):Promise<void>;
 

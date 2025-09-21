@@ -51,32 +51,37 @@
         const elapsed = now.getTime() - startTime.getTime();
         scanDetails.elapsedTime = formatDuration(elapsed);
 
-        // Simulate progress based on scan data (you'd replace this with real WebSocket data)
+        // Use real progress data from backend
         if (activeScan.files_found > 0) {
             scanDetails.filesFound = activeScan.files_found;
             scanDetails.totalImages = activeScan.images_found;
+            scanDetails.imagesProcessed = activeScan.images_processed || 0;
 
-            if (scanDetails.totalImages > 0) {
+            // Use current step from backend if available
+            if (activeScan.current_step) {
+                currentStep = activeScan.current_step;
+            } else if (scanDetails.totalImages > 0) {
                 currentStep = `Analyzing ${scanDetails.totalImages} images for duplicates...`;
-                // Mock progress calculation (replace with real data)
-                progress = Math.min((scanDetails.imagesProcessed / scanDetails.totalImages) * 100, 90);
             } else {
                 currentStep = 'Searching for image files...';
             }
+
+            // Calculate real progress percentage
+            if (scanDetails.totalImages > 0) {
+                progress = Math.min((scanDetails.imagesProcessed / scanDetails.totalImages) * 100, 100);
+            }
         }
 
-        // Check if scan is completed
-        // Go sends zero time as either null, 0, or '0001-01-01T00:00:00Z'
-        const finishedTime = activeScan.finished_time;
-        const isFinished = finishedTime &&
-            finishedTime !== '0001-01-01T00:00:00Z' &&
-            finishedTime !== '0001-01-01T00:00:00.000Z' &&
-            new Date(finishedTime).getTime() > 0;
-
+        // Check if scan is completed using status field or finished time
+        const isFinished = activeScan.status === 'completed' ||
+            (activeScan.finished_time &&
+            activeScan.finished_time !== '0001-01-01T00:00:00Z' &&
+            activeScan.finished_time !== '0001-01-01T00:00:00.000Z' &&
+            new Date(activeScan.finished_time).getTime() > 0);
 
         if (isFinished && !isCompleted) {
             progress = 100;
-            currentStep = 'Scan completed! Click to view results';
+            currentStep = activeScan.current_step || 'Scan completed! Click to view results';
             isProcessing = false;
             isCompleted = true;
             if (intervalId) {
@@ -112,15 +117,15 @@
 
     // Check completion status whenever activeScan changes
     $: if (activeScan && !isCompleted) {
-        const finishedTime = activeScan.finished_time;
-        const isFinished = finishedTime &&
-            finishedTime !== '0001-01-01T00:00:00Z' &&
-            finishedTime !== '0001-01-01T00:00:00.000Z' &&
-            new Date(finishedTime).getTime() > 0;
+        const isFinished = activeScan.status === 'completed' ||
+            (activeScan.finished_time &&
+            activeScan.finished_time !== '0001-01-01T00:00:00Z' &&
+            activeScan.finished_time !== '0001-01-01T00:00:00.000Z' &&
+            new Date(activeScan.finished_time).getTime() > 0);
 
         if (isFinished) {
             progress = 100;
-            currentStep = 'Scan completed! Click to view results';
+            currentStep = activeScan.current_step || 'Scan completed! Click to view results';
             isProcessing = false;
             isCompleted = true;
             if (intervalId) {
@@ -177,8 +182,8 @@
                 <span class="stat-value">{scanDetails.filesFound.toLocaleString()}</span>
             </div>
             <div class="stat-item">
-                <span class="stat-label">Images to analyze:</span>
-                <span class="stat-value">{scanDetails.totalImages.toLocaleString()}</span>
+                <span class="stat-label">Images processed:</span>
+                <span class="stat-value">{scanDetails.imagesProcessed.toLocaleString()} / {scanDetails.totalImages.toLocaleString()}</span>
             </div>
             <div class="stat-item">
                 <span class="stat-label">Time elapsed:</span>

@@ -119,6 +119,9 @@ export class ScanPass {
     previous_scan_id?: number;
     scan_type: string;
     baseline_created: boolean;
+    images_processed: number;
+    status: string;
+    current_step: string;
 
     constructor(source: any = {}) {
         if ('string' === typeof source) source = JSON.parse(source);
@@ -141,6 +144,9 @@ export class ScanPass {
         this.previous_scan_id = source["previous_scan_id"];
         this.scan_type = source["scan_type"];
         this.baseline_created = source["baseline_created"];
+        this.images_processed = source["images_processed"];
+        this.status = source["status"];
+        this.current_step = source["current_step"];
     }
 
 	convertValues(a: any, classs: any, asMap: boolean = false): any {

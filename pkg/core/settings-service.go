@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
@@ -10,8 +11,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"github.com/samber/do"
+	"github.com/szehnder/imagehoarder/pkg/image-classifier/providers"
+	"github.com/szehnder/imagehoarder/pkg/interfaces"
 	"github.com/szehnder/imagehoarder/pkg/models"
 	"gorm.io/gorm"
 )
@@ -117,8 +121,7 @@ func (s *SettingsService) TestClassificationConnection() error {
 		return err
 	}
 
-	// This would integrate with the existing classification manager
-	// For now, just validate that required fields are present
+	// First validate that required fields are present
 	if config.Provider == "" {
 		return errors.New("no classification provider configured")
 	}
@@ -134,6 +137,44 @@ func (s *SettingsService) TestClassificationConnection() error {
 		}
 	default:
 		return fmt.Errorf("unsupported provider: %s", config.Provider)
+	}
+
+	// Convert to interfaces.ClassificationConfig for provider creation
+	interfaceConfig := interfaces.ClassificationConfig{
+		Provider:   config.Provider,
+		APIKey:     config.APIKey,
+		BaseURL:    config.BaseURL,
+		Model:      config.Model,
+		MaxRetries: config.MaxRetries,
+		Timeout:    config.Timeout,
+	}
+
+	// Create provider directly to avoid import cycles
+	var provider interfaces.ClassificationProvider
+	switch config.Provider {
+	case "ollama":
+		provider, err = providers.NewOllamaProvider(interfaceConfig)
+	case "openai":
+		provider, err = providers.NewOpenAIProvider(interfaceConfig)
+	case "anthropic":
+		provider, err = providers.NewAnthropicProvider(interfaceConfig)
+	case "google":
+		provider, err = providers.NewGoogleProvider(interfaceConfig)
+	default:
+		return fmt.Errorf("unsupported provider: %s", config.Provider)
+	}
+
+	if err != nil {
+		return fmt.Errorf("failed to create provider: %w", err)
+	}
+	defer provider.Close()
+
+	// Test with a short timeout
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	if err := provider.Health(ctx); err != nil {
+		return fmt.Errorf("connection test failed: %w", err)
 	}
 
 	return nil

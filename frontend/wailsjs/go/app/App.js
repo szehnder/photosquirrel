@@ -6,6 +6,14 @@ export function ArchivePotentialMatch(arg1) {
   return window['go']['app']['App']['ArchivePotentialMatch'](arg1);
 }
 
+export function CheckCPUMonitoringAvailability() {
+  return window['go']['app']['App']['CheckCPUMonitoringAvailability']();
+}
+
+export function CheckGPUMonitoringAvailability() {
+  return window['go']['app']['App']['CheckGPUMonitoringAvailability']();
+}
+
 export function CheckServiceStatus() {
   return window['go']['app']['App']['CheckServiceStatus']();
 }
@@ -62,6 +70,14 @@ export function GetPotentialMatchesWithFilter(arg1, arg2) {
   return window['go']['app']['App']['GetPotentialMatchesWithFilter'](arg1, arg2);
 }
 
+export function GetRecommendedCPUCommand() {
+  return window['go']['app']['App']['GetRecommendedCPUCommand']();
+}
+
+export function GetRecommendedGPUCommand() {
+  return window['go']['app']['App']['GetRecommendedGPUCommand']();
+}
+
 export function GetScanImages(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['app']['App']['GetScanImages'](arg1, arg2, arg3, arg4, arg5);
 }
@@ -72,6 +88,10 @@ export function GetScanPassDetails(arg1) {
 
 export function GetScanPasses() {
   return window['go']['app']['App']['GetScanPasses']();
+}
+
+export function GetScanPreview(arg1) {
+  return window['go']['app']['App']['GetScanPreview'](arg1);
 }
 
 export function GetSettings() {
@@ -112,6 +132,10 @@ export function SendFixedTerminalInput(arg1, arg2) {
 
 export function StartFixedTerminalSession(arg1) {
   return window['go']['app']['App']['StartFixedTerminalSession'](arg1);
+}
+
+export function StartIncrementalScan(arg1, arg2) {
+  return window['go']['app']['App']['StartIncrementalScan'](arg1, arg2);
 }
 
 export function StartScan(arg1, arg2, arg3) {
