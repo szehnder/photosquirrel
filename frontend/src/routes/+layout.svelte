@@ -93,6 +93,8 @@
                 .then((scans) => {
                     console.log('Got updated scan list:', scans);
                     recentScans = scans;
+                    // Notify the main page that a scan has started
+                    window.dispatchEvent(new CustomEvent('scanStarted'));
                     // Close the modal after successful scan start
                     closeScanModal();
                 })
@@ -292,7 +294,7 @@
         top: 0;
         left: 0;
         right: 0;
-        /* z-index: 1000; */
+        z-index: 1000;
         height: 75px;
         width: 100%;
     }
@@ -512,7 +514,7 @@
         border: 1px solid rgba(0, 0, 0, 0.1);
         min-width: 180px;
         overflow: hidden;
-        z-index: 50;
+        z-index: 1100;
         animation: dropdownFadeIn 0.15s ease-out;
     }
 

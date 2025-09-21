@@ -1,9 +1,9 @@
 <script lang="ts">
     import { onMount, onDestroy } from 'svelte';
     import { models } from '../../wailsjs/go/models';
-    import { GetScanPasses, GetPotentialMatches, GetPotentialMatchesWithFilter, DeleteScanPass, GetScanImages, HandleDuplicateDecision, ClassifyScanImages, GetActiveScan } from '../../wailsjs/go/app/App';
+    import { GetScanPasses, GetPotentialMatches, GetPotentialMatchesWithFilter, DeleteScanPass, GetScanImages, HandleDuplicateDecision, ClassifyScanImages, ClassifySelectedImages, GetActiveScan } from '../../wailsjs/go/app/App';
     import SmallButton from '../components/SmallIconButton.svelte';
-    import ImagesGrid from '../components/ImagesGrid.svelte';
+    import ImagesGridAG from '../components/ImagesGridAG.svelte';
     import ImageComparisonModal from '../components/ImageComparisonModal.svelte';
     import ImageGrid from '../components/PotentialMatchGrid.svelte';
     import PotentialMatchGrid from '../components/PotentialMatchGrid.svelte';
@@ -44,6 +44,7 @@
     let showConsole = false;
     let consoleActiveScan: models.ScanPass | null = null;
     let progressPollingInterval: number | null = null;
+    let scanStartedHandler: (() => Promise<void>) | null = null;
     let showDuplicateGuide = false;
     let showAIGuide = false;
 
@@ -98,9 +99,22 @@
                     }
                 }
                 return scans;
-            }).then(() => {
-                // Start polling for active scans after initial load
-                startProgressPolling();
+            }).then(async () => {
+                // Check for active scan first, only start polling if one exists
+                await checkForActiveScan();
+                if (activeScan) {
+                    startProgressPolling();
+                }
+
+                // Listen for scan started events from the layout
+                scanStartedHandler = async () => {
+                    console.log('Received scanStarted event, checking for active scan...');
+                    await checkForActiveScan();
+                    if (activeScan && !progressPollingInterval) {
+                        startProgressPolling();
+                    }
+                };
+                window.addEventListener('scanStarted', scanStartedHandler);
             });
         } catch (e) {
             console.error('Error loading scans:', e);
@@ -115,6 +129,9 @@
 
     onDestroy(() => {
         stopProgressPolling();
+        if (scanStartedHandler) {
+            window.removeEventListener('scanStarted', scanStartedHandler);
+        }
     });
 
     function loadScanMatches(scanId: number): Promise<void> {
@@ -159,21 +176,27 @@
     }
 
     function loadScanImages(scanId: number): Promise<void> {
+        console.log('Loading images for scan ID:', scanId, 'page:', currentPage, 'pageSize:', pageSize);
         return GetScanImages(scanId, currentPage, pageSize, sortBy, sortOrder)
             .then((response: models.GetScanImagesResponse) => {
                 console.log('Scan Images Response:', {
                     total: response.total,
                     page: currentPage,
                     pageSize: pageSize,
-                    images: response.images.map((img: models.ImageFile) => ({
+                    imagesReceived: response.images?.length || 0,
+                    images: response.images?.map((img: models.ImageFile) => ({
                         id: img.ID,
                         filename: img.filename,
                         size: formatFileSize(img.file_size),
                         path: img.file_path
-                    }))
+                    })) || []
                 });
-                images = response.images;
-                totalImages = response.total;
+                images = response.images || [];
+                totalImages = response.total || 0;
+                console.log('Images state updated:', {
+                    imagesLength: images.length,
+                    totalImages
+                });
             })
             .catch((error: unknown) => {
                 console.error('Error loading scan images:', error);
@@ -352,35 +375,55 @@
         selectedImage = null;
     }
 
-    function handleClassifySelected(imageIds: number[]) {
+    async function handleClassifySelected(imageIds: number[]) {
         console.log('Classifying selected images:', imageIds);
-        
-        // For now, we'll classify each image individually
-        // This is a temporary workaround until ClassifySelectedImages is properly exposed
-        const promises = imageIds.map(imageId => {
-            // We'll use a different approach - classify the scan pass but only process selected images
-            // For now, just show a message that this feature is coming
-            return Promise.resolve();
-        });
-        
-        Promise.all(promises)
-            .then(() => {
-                console.log('Classification started successfully');
-                toastMessage = `Classification feature coming soon! Selected ${imageIds.length} images`;
-                toastType = 'info';
-                showToast = true;
-                
-                // Refresh the images to show updated classifications
+
+        try {
+            // Convert number[] to uint[] for Go
+            const uintIds = imageIds.map(id => id as any);
+            await ClassifySelectedImages(uintIds);
+
+            toastMessage = `Classification queued for ${imageIds.length} selected image${imageIds.length === 1 ? '' : 's'}`;
+            toastType = 'success';
+            showToast = true;
+
+            // Refresh the images to show updated classifications after a short delay
+            setTimeout(() => {
                 if (selectedScan) {
                     loadScanImages(selectedScan.id);
                 }
-            })
-            .catch((error: unknown) => {
-                console.error('Error starting classification:', error);
-                toastMessage = 'Failed to start classification: ' + (error instanceof Error ? error.message : String(error));
-                toastType = 'error';
-                showToast = true;
-            });
+            }, 1000);
+        } catch (error) {
+            console.error('Failed to classify selected images:', error);
+            toastMessage = `Failed to classify selected images: ${error}`;
+            toastType = 'error';
+            showToast = true;
+        }
+    }
+
+    async function handleReclassifyImage(imageId: number) {
+        console.log('Reclassifying image:', imageId);
+
+        try {
+            // Use the same function but with a single image
+            await ClassifySelectedImages([imageId as any]);
+
+            toastMessage = 'Image reclassification queued successfully';
+            toastType = 'success';
+            showToast = true;
+
+            // Refresh the images to show updated classification after a short delay
+            setTimeout(() => {
+                if (selectedScan) {
+                    loadScanImages(selectedScan.id);
+                }
+            }, 1000);
+        } catch (error) {
+            console.error('Failed to reclassify image:', error);
+            toastMessage = `Failed to reclassify image: ${error}`;
+            toastType = 'error';
+            showToast = true;
+        }
     }
 
     function handleClassifyAll() {
@@ -455,8 +498,15 @@
                     }
                 }
 
+                const wasInactive = !activeScan;
                 activeScan = active;
                 completedScan = null; // Clear completed scan when new one starts
+
+                // Start polling if we just detected a new scan
+                if (wasInactive) {
+                    startProgressPolling();
+                }
+
                 // Update scan data if we already have it in recentScans
                 const existingIndex = recentScans.findIndex(s => s.id === active.id);
                 if (existingIndex >= 0) {
@@ -482,6 +532,8 @@
                     await refreshScanList();
                 }
                 activeScan = null;
+                // Stop polling when no active scan
+                stopProgressPolling();
             }
         } catch (error) {
             console.error('Error checking for active scan:', error);
@@ -625,7 +677,7 @@
                             title="Learn how duplicate detection works"
                             aria-label="Learn how duplicate detection works"
                         >
-                            ❓
+                            ?
                         </button>
                     </div>
                     <div class="mb-4 flex items-center gap-4">
@@ -654,7 +706,7 @@
                     {/if}
                     {/if}
 
-                    <div class="section-header mt-6">
+                    <div class="section-header">
                         <h2>All Images</h2>
                     </div>
                     <div class="mb-4 flex justify-between items-center">
@@ -671,11 +723,11 @@
                                 title="Learn about AI categorization"
                                 aria-label="Learn about AI categorization"
                             >
-                                ❓
+                                ?
                             </button>
                         </div>
                     </div>
-                    <ImagesGrid
+                    <ImagesGridAG
                         {images}
                         {currentPage}
                         {pageSize}
@@ -685,6 +737,7 @@
                         onSort={handleSort}
                         onImageClick={handleImageClick}
                         onClassifySelected={handleClassifySelected}
+                        onReclassifyImage={handleReclassifyImage}
                     />
                     {#if showImageDetails && selectedImage}
                         <div class="fixed inset-0 z-50 border-2 border-gray-200 dark:border-gray-700">
@@ -978,8 +1031,8 @@
     }
 
     .help-button {
-        background: linear-gradient(135deg, #8a2be2, #9d3cf3);
-        color: white;
+        background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+        color: white !important;
         border: none;
         border-radius: 50%;
         width: 24px;
@@ -988,15 +1041,17 @@
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        font-size: 0.75rem;
+        font-size: 0.875rem;
+        font-weight: 600;
         transition: all 0.2s ease;
         flex-shrink: 0;
+        text-shadow: none;
     }
 
     .help-button:hover {
-        background: linear-gradient(135deg, #9d3cf3, #b347f0);
+        background: linear-gradient(135deg, #1d4ed8, #1e3a8a);
         transform: translateY(-1px);
-        box-shadow: 0 2px 8px rgba(138, 43, 226, 0.3);
+        box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
     }
 
     :global(.dark-theme) .section-header h2 {
