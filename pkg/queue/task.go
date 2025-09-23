@@ -159,7 +159,8 @@ func (rp *RetryPolicy) CalculateRetryDelay(retryCount int) time.Duration {
 	duration := time.Duration(delay)
 	if rp.Jitter {
 		// Add up to 10% jitter
-		jitter := time.Duration(float64(duration) * 0.1 * (2*time.Now().UnixNano()%100 - 100) / 100)
+		jitterFactor := float64(2*time.Now().UnixNano()%100-100) / 100.0
+		jitter := time.Duration(float64(duration) * 0.1 * jitterFactor)
 		duration += jitter
 	}
 

@@ -28,6 +28,18 @@ func SetDefaultInjector(injector *do.Injector) {
 	do.DefaultInjector = injector
 }
 
+type QueueConfig struct {
+	Enabled           bool          `json:"enabled"`
+	StorePath         string        `json:"store_path"`
+	DefaultWorkers    int           `json:"default_workers"`
+	MonitoringEnabled bool          `json:"monitoring_enabled"`
+	MonitoringPort    int           `json:"monitoring_port"`
+	RetryBackoffMs    int           `json:"retry_backoff_ms"`
+	MaxRetryDelay     time.Duration `json:"max_retry_delay"`
+	CleanupInterval   time.Duration `json:"cleanup_interval"`
+	TaskRetention     time.Duration `json:"task_retention"`
+}
+
 type AppConfig struct {
 	TargetPath        string
 	DistanceThreshold int
@@ -63,6 +75,7 @@ type AppConfig struct {
 		DBString string
 	}
 	HashAlgorithm string
+	Queue         QueueConfig
 }
 
 func (c AppConfig) RedisAddr() string {
@@ -132,6 +145,17 @@ func LoadConfig() (AppConfig, error) {
 		SizeThreshold:     getEnvOrDefaultInt("SIZE_THRESHOLD", 100000),
 		HashAlgorithm:     getEnvOrDefault("HASH_ALGORITHM", "average"),
 		DatabaseType:      getEnvOrDefault("DATABASE_TYPE", "sqlite"), // Default to SQLite for embedded mode
+		Queue: QueueConfig{
+			Enabled:           getEnvOrDefaultBool("QUEUE_ENABLED", true),
+			StorePath:         getEnvOrDefault("QUEUE_STORE_PATH", "./data/queues.db"),
+			DefaultWorkers:    getEnvOrDefaultInt("QUEUE_DEFAULT_WORKERS", 4),
+			MonitoringEnabled: getEnvOrDefaultBool("QUEUE_MONITORING_ENABLED", true),
+			MonitoringPort:    getEnvOrDefaultInt("QUEUE_MONITORING_PORT", 8081),
+			RetryBackoffMs:    getEnvOrDefaultInt("QUEUE_RETRY_BACKOFF_MS", 1000),
+			MaxRetryDelay:     time.Duration(getEnvOrDefaultInt("QUEUE_MAX_RETRY_DELAY_SEC", 600)) * time.Second,
+			CleanupInterval:   time.Duration(getEnvOrDefaultInt("QUEUE_CLEANUP_INTERVAL_HOURS", 1)) * time.Hour,
+			TaskRetention:     time.Duration(getEnvOrDefaultInt("QUEUE_TASK_RETENTION_HOURS", 168)) * time.Hour, // 7 days
+		},
 	}
 
 	// Set Goose DB string
