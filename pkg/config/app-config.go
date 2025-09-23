@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -14,9 +15,12 @@ import (
 	"github.com/szehnder/imagehoarder/pkg/interfaces"
 	mongodao "github.com/szehnder/imagehoarder/pkg/dao/mongo"
 	postgresdao "github.com/szehnder/imagehoarder/pkg/dao/postgres"
+	sqlitedao "github.com/szehnder/imagehoarder/pkg/dao/sqlite"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 // SetDefaultInjector sets the default injector for the application
@@ -29,6 +33,7 @@ type AppConfig struct {
 	DistanceThreshold int
 	SizeThreshold     int
 	ConcurrentWorkers int
+	DatabaseType      string // "postgres", "mongodb", "sqlite"
 	PSQL              struct {
 		Host     string
 		User     string
@@ -40,6 +45,14 @@ type AppConfig struct {
 	MongoDB struct {
 		URI      string
 		Database string
+	}
+	SQLite struct {
+		DatabasePath   string
+		WALMode        bool
+		CacheSize      int
+		BusyTimeout    int
+		ForeignKeys    bool
+		JournalMode    string
 	}
 	Redis struct {
 		Password string
@@ -90,6 +103,21 @@ func LoadConfig() (AppConfig, error) {
 			URI:      getEnvOrDefault("MONGODB_URI", "mongodb://localhost:27017"),
 			Database: getEnvOrDefault("MONGODB_DATABASE", "imagehoarder"),
 		},
+		SQLite: struct {
+			DatabasePath   string
+			WALMode        bool
+			CacheSize      int
+			BusyTimeout    int
+			ForeignKeys    bool
+			JournalMode    string
+		}{
+			DatabasePath: getEnvOrDefault("SQLITE_DATABASE_PATH", "./data/imagehoarder.db"),
+			WALMode:      getEnvOrDefaultBool("SQLITE_WAL_MODE", true),
+			CacheSize:    getEnvOrDefaultInt("SQLITE_CACHE_SIZE", 10000),
+			BusyTimeout:  getEnvOrDefaultInt("SQLITE_BUSY_TIMEOUT", 5000),
+			ForeignKeys:  getEnvOrDefaultBool("SQLITE_FOREIGN_KEYS", true),
+			JournalMode:  getEnvOrDefault("SQLITE_JOURNAL_MODE", "WAL"),
+		},
 		Redis: struct {
 			Password string
 			Host     string
@@ -103,6 +131,7 @@ func LoadConfig() (AppConfig, error) {
 		DistanceThreshold: getEnvOrDefaultInt("DISTANCE_THRESHOLD", 5),
 		SizeThreshold:     getEnvOrDefaultInt("SIZE_THRESHOLD", 100000),
 		HashAlgorithm:     getEnvOrDefault("HASH_ALGORITHM", "average"),
+		DatabaseType:      getEnvOrDefault("DATABASE_TYPE", "sqlite"), // Default to SQLite for embedded mode
 	}
 
 	// Set Goose DB string
@@ -122,6 +151,15 @@ func getEnvOrDefaultInt(key string, defaultValue int) int {
 	if value, exists := os.LookupEnv(key); exists {
 		if intValue, err := strconv.Atoi(value); err == nil {
 			return intValue
+		}
+	}
+	return defaultValue
+}
+
+func getEnvOrDefaultBool(key string, defaultValue bool) bool {
+	if value, exists := os.LookupEnv(key); exists {
+		if boolValue, err := strconv.ParseBool(value); err == nil {
+			return boolValue
 		}
 	}
 	return defaultValue
@@ -221,6 +259,66 @@ func SetupMongoDB(injector *do.Injector) (*mongo.Database, error) {
 	return client.Database(c.MongoDB.Database), nil
 }
 
+func SetupSQLiteDB(injector *do.Injector) (*gorm.DB, error) {
+	c := do.MustInvoke[AppConfig](injector)
+
+	// Directly call the SQLite setup to avoid circular import
+	dbDir := filepath.Dir(c.SQLite.DatabasePath)
+	if err := os.MkdirAll(dbDir, 0755); err != nil {
+		return nil, fmt.Errorf("failed to create database directory: %w", err)
+	}
+
+	// Configure SQLite connection string with pragmas
+	dsn := c.SQLite.DatabasePath + "?"
+	dsn += fmt.Sprintf("_journal_mode=%s", c.SQLite.JournalMode)
+	dsn += fmt.Sprintf("&_cache_size=%d", c.SQLite.CacheSize)
+	dsn += fmt.Sprintf("&_busy_timeout=%d", c.SQLite.BusyTimeout)
+
+	if c.SQLite.ForeignKeys {
+		dsn += "&_foreign_keys=on"
+	}
+
+	dsn += "&_synchronous=NORMAL"
+	dsn += "&_temp_store=MEMORY"
+
+	// Configure GORM with SQLite
+	gormConfig := &gorm.Config{
+		Logger: logger.Default.LogMode(logger.Silent),
+	}
+
+	db, err := gorm.Open(sqlite.Open(dsn), gormConfig)
+	if err != nil {
+		return nil, fmt.Errorf("failed to connect to SQLite database: %w", err)
+	}
+
+	// Configure SQLite pragmas
+	sqlDB, err := db.DB()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get underlying sql.DB: %w", err)
+	}
+
+	pragmas := []string{
+		"PRAGMA temp_store = MEMORY",
+		"PRAGMA mmap_size = 268435456", // 256MB
+	}
+
+	for _, pragma := range pragmas {
+		if _, err := sqlDB.Exec(pragma); err != nil {
+			return nil, fmt.Errorf("failed to execute pragma %s: %w", pragma, err)
+		}
+	}
+
+	sqlDB.SetMaxOpenConns(1)
+	sqlDB.SetMaxIdleConns(1)
+
+	// Initialize schema
+	if err := sqlitedao.InitializeSQLiteSchema(db); err != nil {
+		return nil, fmt.Errorf("failed to initialize SQLite schema: %w", err)
+	}
+
+	return db, nil
+}
+
 func SetupDependencies(useMongoDB bool) (*do.Injector, error) {
 	injector := do.DefaultInjector
 	// Provide configuration
@@ -231,14 +329,52 @@ func SetupDependencies(useMongoDB bool) (*do.Injector, error) {
 	do.ProvideValue(injector, &config)
 	do.ProvideValue(injector, config)
 
-	// Provide database connections
-	if useMongoDB {
+	// Provide database connections based on configured database type
+	switch config.DatabaseType {
+	case "mongodb":
 		do.Provide(injector, SetupMongoDB)
-	} else {
+	case "sqlite":
+		do.Provide(injector, SetupSQLiteDB)
+	case "postgres":
+		fallthrough
+	default:
+		// Default to PostgreSQL for backward compatibility
 		do.Provide(injector, SetupDB)
 	}
 
+	// Override with useMongoDB parameter for backward compatibility
+	if useMongoDB {
+		do.Provide(injector, SetupMongoDB)
+	}
+
 	// Provide DAOs based on database type
+	switch config.DatabaseType {
+	case "mongodb":
+		// MongoDB DAOs
+		do.Provide(injector, mongodao.NewImageFileDAO)
+		do.Provide(injector, mongodao.NewScanPassDAO)
+		do.Provide(injector, mongodao.NewPotentialMatchDetailsDAO)
+		do.Provide(injector, mongodao.NewPotentialMatchDAO)
+		do.Provide(injector, mongodao.NewFolderScanHistoryDAO)
+	case "sqlite":
+		// SQLite DAOs
+		do.Provide(injector, sqlitedao.NewImageFileDAO)
+		do.Provide(injector, sqlitedao.NewScanPassDAO)
+		do.Provide(injector, sqlitedao.NewPotentialMatchDetailsDAO)
+		do.Provide(injector, sqlitedao.NewPotentialMatchDAO)
+		do.Provide(injector, sqlitedao.NewFolderScanHistoryDAO)
+	case "postgres":
+		fallthrough
+	default:
+		// PostgreSQL DAOs (default for backward compatibility)
+		do.Provide(injector, postgresdao.NewImageFileDAO)
+		do.Provide(injector, postgresdao.NewScanPassDAO)
+		do.Provide(injector, postgresdao.NewPotentialMatchDetailsDAO)
+		do.Provide(injector, postgresdao.NewPotentialMatchDAO)
+		do.Provide(injector, postgresdao.NewFolderScanHistoryDAO)
+	}
+
+	// Override with useMongoDB parameter for backward compatibility
 	if useMongoDB {
 		// MongoDB DAOs
 		do.Provide(injector, mongodao.NewImageFileDAO)
@@ -246,13 +382,6 @@ func SetupDependencies(useMongoDB bool) (*do.Injector, error) {
 		do.Provide(injector, mongodao.NewPotentialMatchDetailsDAO)
 		do.Provide(injector, mongodao.NewPotentialMatchDAO)
 		do.Provide(injector, mongodao.NewFolderScanHistoryDAO)
-	} else {
-		// PostgreSQL DAOs
-		do.Provide(injector, postgresdao.NewImageFileDAO)
-		do.Provide(injector, postgresdao.NewScanPassDAO)
-		do.Provide(injector, postgresdao.NewPotentialMatchDetailsDAO)
-		do.Provide(injector, postgresdao.NewPotentialMatchDAO)
-		do.Provide(injector, postgresdao.NewFolderScanHistoryDAO)
 	}
 
 	do.Provide(injector, core.NewScanPassService)
