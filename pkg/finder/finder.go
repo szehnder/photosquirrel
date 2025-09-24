@@ -36,6 +36,11 @@ type ProcessImageResult struct {
 }
 
 func Run(folder string, sizeThreshold *int) error {
+	return RunWithEnqueuer(folder, sizeThreshold, nil)
+}
+
+// RunWithEnqueuer allows passing a custom enqueue function for comparison tasks
+func RunWithEnqueuer(folder string, sizeThreshold *int, enqueueComparisonFunc func(uint, uint, string, uint) error) error {
 	injector := do.DefaultInjector
 	conf := do.MustInvoke[config.AppConfig](injector)
 
@@ -148,7 +153,7 @@ func Run(folder string, sizeThreshold *int) error {
 
 	comparisonWp := workerpool.NewBasicWorkerPool(conf.ConcurrentWorkers, nil)
 	go ProcessImagesOrchestrator(p, "Looking for Dupes", taskCount, waitC, resultC, db, scan.ID)
-	go FindPotentialMatches(images, resultC, p, conf, db, comparisonWp)
+	go FindPotentialMatches(images, resultC, p, conf, db, comparisonWp, enqueueComparisonFunc)
 	<-waitC
 	comparisonWp.Stop()
 
@@ -380,21 +385,27 @@ func ProcessImagesOrchestrator(p *mpb.Progress, title string, taskCount int, wai
 	}
 }
 
-func FindPotentialMatches(images []models.ImageFile, resultC chan<- ProcessImageResult, p *mpb.Progress, conf config.AppConfig, db *gorm.DB, wp workerpool.WorkerPool) {
+func FindPotentialMatches(images []models.ImageFile, resultC chan<- ProcessImageResult, p *mpb.Progress, conf config.AppConfig, db *gorm.DB, wp workerpool.WorkerPool, enqueueComparisonFunc func(uint, uint, string, uint) error) {
 	proc := tasks.ImageComparator{
 		Conf: conf,
 		DB:   db,
 	}
 	wp.SetProcessorFunc(func(img models.ImageFile) {
-		payload := tasks.ImageComparePayload{
-			ImageFileId: img.ID,
-			ScanPassId:  img.ScanPassID,
-			ImageHash:   img.ImageHash,
-			HashKind:    uint(img.HashKind),
+		var err error
+		if enqueueComparisonFunc != nil {
+			// Enqueue the comparison task instead of processing directly
+			err = enqueueComparisonFunc(img.ID, img.ScanPassID, img.ImageHash.String(), uint(img.HashKind))
+		} else {
+			// Fall back to direct processing (legacy behavior)
+			payload := tasks.ImageComparePayload{
+				ImageFileId: img.ID,
+				ScanPassId:  img.ScanPassID,
+				ImageHash:   img.ImageHash,
+				HashKind:    uint(img.HashKind),
+			}
+			err = proc.ImageComparisonHandler(payload)
 		}
-		err := proc.ImageComparisonHandler(payload)
 		resultC <- ProcessImageResult{img.ID, err}
-
 	})
 	wp.Run()
 
