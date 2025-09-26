@@ -145,9 +145,9 @@ func LoadConfig() (AppConfig, error) {
 			Port:     getEnvOrDefault("REDIS_PORT", "6379"),
 			Password: getEnvOrDefault("REDIS_PASSWORD", ""),
 		},
-		ConcurrentWorkers: getEnvOrDefaultInt("CONCURRENT_WORKERS", 2),
+		ConcurrentWorkers: getEnvOrDefaultInt("CONCURRENT_WORKERS", 1),
 		DistanceThreshold: getEnvOrDefaultInt("DISTANCE_THRESHOLD", 15),
-		SizeThreshold:     getEnvOrDefaultInt("SIZE_THRESHOLD", 10),
+		SizeThreshold:     getEnvOrDefaultInt("SIZE_THRESHOLD", 1),
 		HashAlgorithm:     getEnvOrDefault("HASH_ALGORITHM", "average"),
 		DatabaseType:      getEnvOrDefault("DATABASE_TYPE", "sqlite"), // Default to SQLite for embedded mode
 		Queue: QueueConfig{
