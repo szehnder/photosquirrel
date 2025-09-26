@@ -30,6 +30,14 @@ export function DeleteScanPass(arg1) {
   return window['go']['app']['App']['DeleteScanPass'](arg1);
 }
 
+export function EnqueueImageClassification(arg1, arg2, arg3, arg4) {
+  return window['go']['app']['App']['EnqueueImageClassification'](arg1, arg2, arg3, arg4);
+}
+
+export function EnqueueImageComparison(arg1, arg2, arg3, arg4) {
+  return window['go']['app']['App']['EnqueueImageComparison'](arg1, arg2, arg3, arg4);
+}
+
 export function ExecuteTerminalCommand(arg1) {
   return window['go']['app']['App']['ExecuteTerminalCommand'](arg1);
 }
@@ -48,6 +56,14 @@ export function GetClassificationProviders() {
 
 export function GetConfig() {
   return window['go']['app']['App']['GetConfig']();
+}
+
+export function GetDataResetConfirmation(arg1) {
+  return window['go']['app']['App']['GetDataResetConfirmation'](arg1);
+}
+
+export function GetDataResetInfo() {
+  return window['go']['app']['App']['GetDataResetInfo']();
 }
 
 export function GetDefaultModelsForProvider(arg1) {
@@ -70,12 +86,24 @@ export function GetPotentialMatchesWithFilter(arg1, arg2) {
   return window['go']['app']['App']['GetPotentialMatchesWithFilter'](arg1, arg2);
 }
 
+export function GetQueueMetrics() {
+  return window['go']['app']['App']['GetQueueMetrics']();
+}
+
+export function GetQueueStatus() {
+  return window['go']['app']['App']['GetQueueStatus']();
+}
+
 export function GetRecommendedCPUCommand() {
   return window['go']['app']['App']['GetRecommendedCPUCommand']();
 }
 
 export function GetRecommendedGPUCommand() {
   return window['go']['app']['App']['GetRecommendedGPUCommand']();
+}
+
+export function GetRuntimeConfig() {
+  return window['go']['app']['App']['GetRuntimeConfig']();
 }
 
 export function GetScanImages(arg1, arg2, arg3, arg4, arg5) {
@@ -114,6 +142,10 @@ export function OpenDirectoryDialog() {
   return window['go']['app']['App']['OpenDirectoryDialog']();
 }
 
+export function PerformDataReset(arg1) {
+  return window['go']['app']['App']['PerformDataReset'](arg1);
+}
+
 export function ReadFixedTerminalOutput(arg1) {
   return window['go']['app']['App']['ReadFixedTerminalOutput'](arg1);
 }
@@ -128,6 +160,10 @@ export function SaveSettings(arg1) {
 
 export function SendFixedTerminalInput(arg1, arg2) {
   return window['go']['app']['App']['SendFixedTerminalInput'](arg1, arg2);
+}
+
+export function Shutdown(arg1) {
+  return window['go']['app']['App']['Shutdown'](arg1);
 }
 
 export function StartFixedTerminalSession(arg1) {

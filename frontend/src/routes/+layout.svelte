@@ -152,7 +152,7 @@
                         <path d="M3 7H21V17C21 18.1046 20.1046 19 19 19H5C3.89543 19 3 18.1046 3 17V7Z"/>
                         <circle cx="12" cy="12" r="2"/>
                     </svg>
-                    <span>Scan Folder for Images</span>
+                    <span class="scan-button-text">Start a Scan for Images</span>
                 </button>
             </div>
 
@@ -179,7 +179,7 @@
 
                     {#if showMonitorDropdown}
                         <div class="dropdown-menu" role="menu">
-                            <a href="/cpu" class="dropdown-item" class:active={$page.url.pathname === '/cpu'} role="menuitem">
+                            <a href="/cpu" class="dropdown-item" class:active={$page.url.pathname === '/cpu'} role="menuitem" on:click={closeMonitorDropdown}>
                                 <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <rect x="4" y="4" width="16" height="16" rx="2" ry="2"/>
                                     <rect x="9" y="9" width="6" height="6"/>
@@ -194,7 +194,7 @@
                                 </svg>
                                 System Performance
                             </a>
-                            <a href="/gpu" class="dropdown-item" class:active={$page.url.pathname === '/gpu'} role="menuitem">
+                            <a href="/gpu" class="dropdown-item" class:active={$page.url.pathname === '/gpu'} role="menuitem" on:click={closeMonitorDropdown}>
                                 <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
                                     <line x1="8" y1="21" x2="16" y2="21"/>
@@ -203,7 +203,7 @@
                                 </svg>
                                 Graphics Performance
                             </a>
-                            <a href="/queue" class="dropdown-item" class:active={$page.url.pathname === '/queue'} role="menuitem">
+                            <a href="/queue" class="dropdown-item" class:active={$page.url.pathname === '/queue'} role="menuitem" on:click={closeMonitorDropdown}>
                                 <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <line x1="8" y1="6" x2="21" y2="6"/>
                                     <line x1="8" y1="12" x2="21" y2="12"/>
@@ -387,14 +387,14 @@
     .nav-link {
         display: flex;
         align-items: center;
-        gap: 0.5rem;
-        padding: 0.5rem 0.75rem;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
         text-decoration: none;
         color: rgba(255, 255, 255, 0.9);
-        border-radius: 0.375rem;
+        border-radius: 0.5rem;
         transition: all 0.2s ease;
-        font-size: 0.875rem;
-        font-weight: 500;
+        font-size: 1rem;
+        font-weight: 600;
         white-space: nowrap;
     }
 
@@ -410,37 +410,40 @@
     }
 
     .nav-icon {
-        width: 1rem;
-        height: 1rem;
+        width: 1.5rem;
+        height: 1.5rem;
         flex-shrink: 0;
     }
 
     .nav-text {
-        font-size: 0.875rem;
+        font-size: 1rem;
+        font-weight: 600;
     }
 
     /* Primary Action Button */
     .primary-action-btn {
         display: flex;
         align-items: center;
-        gap: 0.5rem;
-        padding: 0.5rem 1rem;
-        background: linear-gradient(135deg, #8a2be2 0%, #9d3cf3 100%);
+        gap: 0.75rem;
+        padding: 0.75rem 1.5rem;
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
         color: white;
         border: none;
         border-radius: 0.5rem;
         cursor: pointer;
-        font-weight: 600;
-        font-size: 0.875rem;
+        font-weight: 700;
+        font-size: 1rem;
         transition: all 0.2s ease;
-        box-shadow: 0 2px 4px rgba(138, 43, 226, 0.2);
+        box-shadow: 0 3px 6px rgba(16, 185, 129, 0.25);
         white-space: nowrap;
+        border: 2px solid rgba(255, 255, 255, 0.2);
     }
 
     .primary-action-btn:hover {
-        background: linear-gradient(135deg, #9d3cf3 0%, #b347f0 100%);
+        background: linear-gradient(135deg, #059669 0%, #047857 100%);
         transform: translateY(-2px);
-        box-shadow: 0 4px 8px rgba(138, 43, 226, 0.3);
+        box-shadow: 0 6px 12px rgba(16, 185, 129, 0.35);
+        border-color: rgba(255, 255, 255, 0.3);
     }
 
     .primary-action-btn:active {
@@ -448,9 +451,14 @@
     }
 
     .action-icon {
-        width: 1rem;
-        height: 1rem;
+        width: 1.5rem;
+        height: 1.5rem;
         flex-shrink: 0;
+    }
+
+    .scan-button-text {
+        font-weight: 700;
+        letter-spacing: 0.025em;
     }
 
     /* Utility Buttons */

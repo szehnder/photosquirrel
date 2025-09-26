@@ -45,6 +45,11 @@ tasks:
     cmds:
       - echo 'Resetting the database'
       - go run ./cmd/goose-migrate/main.go reset
+  reset-testdata:
+    desc: Reset testdata to known state with realistic duplicate scenarios
+    cmds:
+      - echo 'Resetting testdata for comprehensive duplicate testing'
+      - ./scripts/reset-testdata.sh
 
   # Cross-platform build tasks
   build:

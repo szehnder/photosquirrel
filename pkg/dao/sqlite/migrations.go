@@ -214,16 +214,47 @@ func isMigrationApplied(db *sql.DB, filename string) (bool, error) {
 }
 
 func applySchemaFromString(db *sql.DB, schema string) error {
-	// Split content by semicolon and execute each statement
-	statements := strings.Split(schema, ";")
-	for _, stmt := range statements {
-		stmt = strings.TrimSpace(stmt)
-		if stmt == "" || strings.HasPrefix(stmt, "--") {
+	// Split content by semicolon and newline to properly handle multi-line statements
+	lines := strings.Split(schema, "\n")
+	var currentStatement strings.Builder
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+
+		// Skip empty lines and comments
+		if line == "" || strings.HasPrefix(line, "--") {
 			continue
 		}
 
-		if _, err := db.Exec(stmt); err != nil {
-			return fmt.Errorf("failed to execute statement: %s\nError: %w", stmt, err)
+		// Add line to current statement
+		if currentStatement.Len() > 0 {
+			currentStatement.WriteString(" ")
+		}
+		currentStatement.WriteString(line)
+
+		// If line ends with semicolon, execute the statement
+		if strings.HasSuffix(line, ";") {
+			stmt := strings.TrimSpace(currentStatement.String())
+			stmt = strings.TrimSuffix(stmt, ";") // Remove trailing semicolon
+
+			if stmt != "" {
+				if _, err := db.Exec(stmt); err != nil {
+					return fmt.Errorf("failed to execute statement: %s\nError: %w", stmt, err)
+				}
+			}
+
+			// Reset for next statement
+			currentStatement.Reset()
+		}
+	}
+
+	// Execute any remaining statement that doesn't end with semicolon
+	if currentStatement.Len() > 0 {
+		stmt := strings.TrimSpace(currentStatement.String())
+		if stmt != "" {
+			if _, err := db.Exec(stmt); err != nil {
+				return fmt.Errorf("failed to execute statement: %s\nError: %w", stmt, err)
+			}
 		}
 	}
 

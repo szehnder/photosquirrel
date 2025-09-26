@@ -190,7 +190,7 @@ func (s *SettingsService) createDefaultSettings() (*models.AppSettings, error) {
 		ClassificationTimeout:    30,
 		ConcurrentWorkers:        4,
 		DistanceThreshold:        5,
-		SizeThreshold:           100000,
+		SizeThreshold:           100,
 		HashAlgorithm:           "average",
 	}
 

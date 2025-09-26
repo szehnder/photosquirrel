@@ -1,5 +1,6 @@
 <script lang="ts">
-    // Queue page that embeds asyncmon in an iframe
+    import QueueDashboard from '../../components/QueueDashboard.svelte';
+
     let showDetailedInfo = false;
 
     function openInfoModal() {
@@ -12,31 +13,8 @@
 </script>
 
 <div class="queue-page">
-    <div class="page-header">
-        <div class="header-top">
-            <h1>Background Tasks</h1>
-            <button
-                class="info-button"
-                on:click={openInfoModal}
-                title="Learn more about background tasks"
-                aria-label="Learn more about background tasks"
-            >
-                ℹ️
-            </button>
-        </div>
-        <p class="header-description">
-            Monitor image processing tasks: classification, duplicate detection, and metadata extraction
-        </p>
-    </div>
-
-    <div class="iframe-container">
-        <iframe
-            src="http://localhost:8080"
-            title="Background Tasks Monitor - Redis Queue Management"
-            class="queue-iframe"
-            frameborder="0"
-        ></iframe>
-    </div>
+    <!-- New queue dashboard -->
+    <QueueDashboard />
 </div>
 
 <!-- Info Modal -->
@@ -105,57 +83,11 @@
 
 <style>
     .queue-page {
-        padding: 1rem;
-        height: calc(100vh - 75px - 2rem);
-        display: flex;
-        flex-direction: column;
-    }
-    
-    .page-header {
-        margin-bottom: 1rem;
+        height: 100vh;
+        overflow: hidden;
     }
 
-    .header-top {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        margin-bottom: 0.5rem;
-    }
-
-    .page-header h1 {
-        color: #333;
-        margin: 0;
-    }
-
-    .info-button {
-        background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-        color: white;
-        border: none;
-        border-radius: 50%;
-        width: 28px;
-        height: 28px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        font-size: 0.875rem;
-        transition: all 0.2s ease;
-        flex-shrink: 0;
-    }
-
-    .info-button:hover {
-        background: linear-gradient(135deg, #1d4ed8, #1e3a8a);
-        transform: translateY(-1px);
-        box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
-    }
-
-    .header-description {
-        color: #666;
-        margin: 0;
-        font-size: 0.95rem;
-    }
-
-    /* Modal Styles */
+    /* Modal Styles for info modal (keep existing modal) */
     .modal-overlay {
         position: fixed;
         top: 0;
@@ -270,79 +202,5 @@
 
     .info-section.tip h3 {
         color: #0c4a6e;
-    }
-
-    .iframe-container {
-        flex: 1;
-        border-radius: 0.5rem;
-        overflow: hidden;
-        border: 1px solid #e0e0e0;
-        background-color: #f8f9fa;
-    }
-    
-    .queue-iframe {
-        width: 100%;
-        height: 100%;
-        border: none;
-    }
-
-    /* Dark theme support */
-    :global(.dark-theme) .page-header h1 {
-        color: #e5e7eb;
-    }
-
-    :global(.dark-theme) .header-description {
-        color: #9ca3af;
-    }
-
-    :global(.dark-theme) .modal-content {
-        background: #1f2937;
-        border: 1px solid #374151;
-    }
-
-    :global(.dark-theme) .modal-header {
-        background: linear-gradient(135deg, #111827, #1f2937);
-        border-bottom-color: #374151;
-    }
-
-    :global(.dark-theme) .modal-header h2 {
-        color: #f9fafb;
-    }
-
-    :global(.dark-theme) .modal-close {
-        color: #9ca3af;
-    }
-
-    :global(.dark-theme) .modal-close:hover {
-        background: #374151;
-        color: #d1d5db;
-    }
-
-    :global(.dark-theme) .info-section {
-        border-bottom-color: #374151;
-    }
-
-    :global(.dark-theme) .info-section h3 {
-        color: #f9fafb;
-    }
-
-    :global(.dark-theme) .info-section p {
-        color: #d1d5db;
-    }
-
-    :global(.dark-theme) .info-section ul {
-        color: #d1d5db;
-    }
-
-    :global(.dark-theme) .info-section strong {
-        color: #f3f4f6;
-    }
-
-    :global(.dark-theme) .info-section.tip {
-        background: linear-gradient(135deg, #1e3a8a, #1e40af);
-    }
-
-    :global(.dark-theme) .info-section.tip h3 {
-        color: #dbeafe;
     }
 </style> 

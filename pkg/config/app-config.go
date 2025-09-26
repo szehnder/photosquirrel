@@ -140,9 +140,9 @@ func LoadConfig() (AppConfig, error) {
 			Port:     getEnvOrDefault("REDIS_PORT", "6379"),
 			Password: getEnvOrDefault("REDIS_PASSWORD", ""),
 		},
-		ConcurrentWorkers: getEnvOrDefaultInt("CONCURRENT_WORKERS", 4),
-		DistanceThreshold: getEnvOrDefaultInt("DISTANCE_THRESHOLD", 5),
-		SizeThreshold:     getEnvOrDefaultInt("SIZE_THRESHOLD", 100000),
+		ConcurrentWorkers: getEnvOrDefaultInt("CONCURRENT_WORKERS", 2),
+		DistanceThreshold: getEnvOrDefaultInt("DISTANCE_THRESHOLD", 15),
+		SizeThreshold:     getEnvOrDefaultInt("SIZE_THRESHOLD", 100),
 		HashAlgorithm:     getEnvOrDefault("HASH_ALGORITHM", "average"),
 		DatabaseType:      getEnvOrDefault("DATABASE_TYPE", "sqlite"), // Default to SQLite for embedded mode
 		Queue: QueueConfig{
@@ -335,9 +335,27 @@ func SetupSQLiteDB(injector *do.Injector) (*gorm.DB, error) {
 	sqlDB.SetMaxOpenConns(1)
 	sqlDB.SetMaxIdleConns(1)
 
-	// Initialize schema
-	if err := sqlitedao.InitializeSQLiteSchema(db); err != nil {
-		return nil, fmt.Errorf("failed to initialize SQLite schema: %w", err)
+	// Initialize migration system and run migrations
+	dataPath := filepath.Dir(c.SQLite.DatabasePath)
+	migrationManager, err := database.NewMigrationManager(db, dataPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create migration manager: %w", err)
+	}
+
+	// Initialize migration tracking system
+	if err := migrationManager.InitializeMigrationSystem(); err != nil {
+		return nil, fmt.Errorf("failed to initialize migration system: %w", err)
+	}
+
+	// Run all pending migrations with backup
+	if err := migrationManager.RunAllPendingMigrations(true); err != nil {
+		return nil, fmt.Errorf("failed to run database migrations: %w", err)
+	}
+
+	// Clean up old backups (keep 30 days)
+	if err := migrationManager.CleanupOldBackups(30); err != nil {
+		// Log but don't fail on cleanup errors
+		fmt.Printf("Warning: failed to cleanup old backups: %v\n", err)
 	}
 
 	return db, nil

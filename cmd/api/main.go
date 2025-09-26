@@ -14,7 +14,10 @@ import (
 )
 
 func main() {
-	injector := config.SetupDependencies(false)
+	injector, err := config.SetupDependencies(false)
+	if err != nil {
+		log.Fatalf("Failed to setup dependencies: %v", err)
+	}
 
 	// Initialize core services
 	scanPassService := do.MustInvoke[*core.ScanPassService](injector)

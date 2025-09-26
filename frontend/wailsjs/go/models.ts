@@ -73,6 +73,52 @@ export namespace app {
 		}
 	}
 	
+	
+	export class RuntimeConfig {
+	    queue_monitoring_enabled: boolean;
+	    queue_monitoring_port: number;
+	    queue_websocket_url: string;
+	    application_instance_id: string;
+	    version: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RuntimeConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.queue_monitoring_enabled = source["queue_monitoring_enabled"];
+	        this.queue_monitoring_port = source["queue_monitoring_port"];
+	        this.queue_websocket_url = source["queue_websocket_url"];
+	        this.application_instance_id = source["application_instance_id"];
+	        this.version = source["version"];
+	    }
+	}
+
+}
+
+export namespace database {
+	
+	export class ResetOptions {
+	    database: boolean;
+	    backups: boolean;
+	    queue_data: boolean;
+	    create_backup: boolean;
+	    confirm_delete: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new ResetOptions(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.database = source["database"];
+	        this.backups = source["backups"];
+	        this.queue_data = source["queue_data"];
+	        this.create_backup = source["create_backup"];
+	        this.confirm_delete = source["confirm_delete"];
+	    }
+	}
 
 }
 

@@ -409,10 +409,8 @@ func FindPotentialMatches(images []models.ImageFile, resultC chan<- ProcessImage
 	})
 	wp.Run()
 
-	go func() {
-		for _, img := range images {
-			wp.AddTask(img)
-		}
-	}()
-
+	// Add all tasks synchronously to avoid race condition with wp.Stop()
+	for _, img := range images {
+		wp.AddTask(img)
+	}
 }

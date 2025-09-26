@@ -64,14 +64,11 @@ func NewRedisCache(config RedisCacheConfig) *RedisCache {
 		PoolSize:     config.PoolSize,
 		MinIdleConns: config.MinIdleConns,
 		MaxRetries:   config.MaxRetries,
-		RetryDelayFunc: func(retry int, err error) time.Duration {
-			return config.RetryDelay * time.Duration(retry)
-		},
 		DialTimeout:  config.DialTimeout,
 		ReadTimeout:  config.ReadTimeout,
 		WriteTimeout: config.WriteTimeout,
 		PoolTimeout:  config.PoolTimeout,
-		IdleTimeout:  config.IdleTimeout,
+		ConnMaxIdleTime: config.IdleTimeout,
 	}
 
 	client := redis.NewClient(opts)

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Photo Squirrel WebSocket Test</title>
+</head>
+<body>
+    <h1>Photo Squirrel WebSocket Connection Test</h1>
+    <div id="status">Connecting...</div>
+    <div id="log"></div>
+
+    <script>
+        const log = document.getElementById('log');
+        const status = document.getElementById('status');
+
+        function addLog(message) {
+            const timestamp = new Date().toISOString();
+            log.innerHTML += `<p><strong>${timestamp}:</strong> ${message}</p>`;
+            console.log(message);
+        }
+
+        function testWebSocket() {
+            const wsUrl = 'ws://localhost:8081/api/ws';
+            addLog(`Attempting to connect to: ${wsUrl}`);
+
+            const ws = new WebSocket(wsUrl);
+
+            ws.onopen = function(event) {
+                status.textContent = 'Connected ✅';
+                status.style.color = 'green';
+                addLog('WebSocket connection opened successfully!');
+            };
+
+            ws.onmessage = function(event) {
+                addLog(`Received message: ${event.data}`);
+                try {
+                    const message = JSON.parse(event.data);
+                    addLog(`Parsed message: ${JSON.stringify(message, null, 2)}`);
+                } catch (e) {
+                    addLog(`Failed to parse message as JSON: ${e.message}`);
+                }
+            };
+
+            ws.onerror = function(error) {
+                status.textContent = 'Error ❌';
+                status.style.color = 'red';
+                addLog(`WebSocket error: ${error}`);
+                console.error('WebSocket error:', error);
+            };
+
+            ws.onclose = function(event) {
+                status.textContent = 'Disconnected ❌';
+                status.style.color = 'orange';
+                addLog(`WebSocket closed. Code: ${event.code}, Reason: ${event.reason}, Clean: ${event.wasClean}`);
+
+                if (event.code === 1006) {
+                    addLog('Connection failed - server may not be running or WebSocket endpoint not available');
+                }
+            };
+
+            // Test connection timeout
+            setTimeout(() => {
+                if (ws.readyState === WebSocket.CONNECTING) {
+                    addLog('Connection timeout - closing connection attempt');
+                    ws.close();
+                }
+            }, 5000);
+        }
+
+        // Start the test
+        testWebSocket();
+
+        // Also test the HTTP endpoint
+        fetch('http://localhost:8081/api/queues')
+            .then(response => response.json())
+            .then(data => {
+                addLog('HTTP API test successful');
+                addLog(`Found ${data.total_queues} queues`);
+            })
+            .catch(error => {
+                addLog(`HTTP API test failed: ${error.message}`);
+            });
+    </script>
+</body>
+</html>
