@@ -80,6 +80,13 @@
     clearSelection();
   }
 
+  function bulkCancel() {
+    if (confirm(`Cancel ${selectedTasks.size} selected tasks?`)) {
+      selectedTasks.forEach(taskId => dispatch('cancelTask', taskId));
+      clearSelection();
+    }
+  }
+
   function bulkDelete() {
     if (confirm(`Delete ${selectedTasks.size} selected tasks?`)) {
       selectedTasks.forEach(taskId => dispatch('deleteTask', taskId));
@@ -139,6 +146,11 @@
         {#if status === 'failed'}
           <button class="bulk-button primary" on:click={bulkRetry}>
             Retry
+          </button>
+        {/if}
+        {#if status === 'pending' || status === 'processing'}
+          <button class="bulk-button warning" on:click={bulkCancel}>
+            Cancel
           </button>
         {/if}
         {#if status === 'completed' || status === 'failed'}
@@ -225,7 +237,7 @@
                     🔄
                   </button>
                 {/if}
-                {#if status === 'pending'}
+                {#if status === 'pending' || status === 'processing'}
                   <button
                     class="action-button cancel"
                     on:click|stopPropagation={() => dispatch('cancelTask', task.id)}
@@ -329,6 +341,12 @@
     background: #3b82f6;
     color: white;
     border-color: #3b82f6;
+  }
+
+  .bulk-button.warning {
+    background: #f59e0b;
+    color: white;
+    border-color: #f59e0b;
   }
 
   .bulk-button.danger {
