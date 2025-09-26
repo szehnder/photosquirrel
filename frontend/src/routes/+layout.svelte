@@ -5,6 +5,7 @@
     import { onMount } from 'svelte';
     import NewScanModal from '../components/NewScanModal.svelte';
     import SettingsModal from '../components/SettingsModal.svelte';
+    import TestRunner from '../components/TestRunner.svelte';
     import { StartScan, GetScanPasses } from '../../wailsjs/go/app/App.js';
     import logo from '../assets/symbol.png';
 
@@ -266,6 +267,9 @@
 {#if showSettingsModal}
     <SettingsModal bind:isOpen={showSettingsModal} />
 {/if}
+
+<!-- Test Runner (only shows in test mode) -->
+<TestRunner />
 
 <style>
     :global(:root) {
