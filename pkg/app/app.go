@@ -406,9 +406,14 @@ func (a *App) GetActiveScan() (*models.ScanPass, error) {
 // StartScan initiates a new scan of the specified folder
 func (a *App) StartScan(folderPath string, sizeThreshold *int, enableClassification *bool) error {
 	go func() {
-		if err := finder.RunWithEnqueuer(folderPath, sizeThreshold, func(imageFileID, scanPassID uint, hash string, hashKind uint) error {
-			return a.EnqueueImageComparison(imageFileID, scanPassID, hash, hashKind)
-		}); err != nil {
+		// Use the new queued processing approach
+		queueFuncs := finder.QueuedProcessingFunctions{
+			EnqueueHashProcessing:       a.EnqueueHashProcessing,
+			EnqueueExifProcessing:       a.EnqueueExifProcessing,
+			EnqueueComparisonProcessing: a.EnqueueImageComparison,
+		}
+
+		if err := finder.RunWithQueuedProcessing(folderPath, sizeThreshold, queueFuncs); err != nil {
 			log.Printf("Error running scan: %v", err)
 		}
 
@@ -1154,9 +1159,27 @@ func (a *App) initializeQueueManager(ctx context.Context) error {
 		return task
 	})
 
+	// Register hash processing tasks
+	a.queueManager.RegisterTaskFactory("hash_processing", func() queue.Task {
+		task := &tasks.HashProcessingTask{}
+		task.SetDependencies(db, *a.config)
+		// Set callback to trigger comparison tasks when hash processing is complete
+		task.SetTriggerComparisonCallback(func(scanPassID uint) {
+			a.triggerComparisonForScan(scanPassID)
+		})
+		return task
+	})
+
+	// Register EXIF processing tasks
+	a.queueManager.RegisterTaskFactory("exif_processing", func() queue.Task {
+		task := &tasks.ExifProcessingTask{}
+		task.SetDependencies(db, *a.config)
+		return task
+	})
+
 	// Create comparison queue
 	comparisonConfig := queue.QueueConfig{
-		WorkerCount:  a.config.ConcurrentWorkers,
+		WorkerCount:  a.config.Queue.ComparisonWorkers,
 		BufferSize:   1000,
 		PollInterval: 100 * time.Millisecond,
 		RetryPolicy:  queue.DefaultRetryPolicy(),
@@ -1166,9 +1189,9 @@ func (a *App) initializeQueueManager(ctx context.Context) error {
 		return fmt.Errorf("failed to create comparison queue: %w", err)
 	}
 
-	// Create classification queue (lower worker count for API rate limiting)
+	// Create classification queue (configurable worker count for API rate limiting)
 	classificationConfig := queue.QueueConfig{
-		WorkerCount:  2,
+		WorkerCount:  a.config.Queue.ClassificationWorkers,
 		BufferSize:   100,
 		PollInterval: 100 * time.Millisecond,
 		RetryPolicy: queue.RetryPolicy{
@@ -1182,6 +1205,18 @@ func (a *App) initializeQueueManager(ctx context.Context) error {
 
 	if err := a.queueManager.CreateQueue("classification", classificationConfig); err != nil {
 		return fmt.Errorf("failed to create classification queue: %w", err)
+	}
+
+	// Create image processing queue (for hash and EXIF processing)
+	imageProcessingConfig := queue.QueueConfig{
+		WorkerCount:  a.config.Queue.ImageProcessingWorkers,
+		BufferSize:   1000,
+		PollInterval: 50 * time.Millisecond, // Faster polling for immediate processing
+		RetryPolicy:  queue.DefaultRetryPolicy(),
+	}
+
+	if err := a.queueManager.CreateQueue("image_processing", imageProcessingConfig); err != nil {
+		return fmt.Errorf("failed to create image processing queue: %w", err)
 	}
 
 	// Start queue manager
@@ -1270,6 +1305,79 @@ func (a *App) EnqueueImageComparison(imageFileID, scanPassID uint, hash string, 
 
 	task := tasks.NewImageComparisonTask(imageFileID, scanPassID, hashDecimal, hashKind)
 	return a.queueManager.EnqueueTask("comparison", task)
+}
+
+// EnqueueHashProcessing adds a hash processing task to the queue
+func (a *App) EnqueueHashProcessing(imageFileID uint, filePath string, fileSize int64, scanPassID uint) error {
+	log.Printf("DEBUG: EnqueueHashProcessing called for image %d, file: %s", imageFileID, filePath)
+
+	if a.queueManager == nil {
+		log.Printf("ERROR: queue manager not initialized")
+		return fmt.Errorf("queue manager not initialized")
+	}
+
+	log.Printf("DEBUG: Creating hash processing task for image %d", imageFileID)
+	task := tasks.NewHashProcessingTask(imageFileID, filePath, fileSize, scanPassID)
+
+	log.Printf("DEBUG: Enqueueing hash processing task %s to image_processing queue", task.ID())
+	err := a.queueManager.EnqueueTask("image_processing", task)
+	if err != nil {
+		log.Printf("ERROR: Failed to enqueue hash processing task %s: %v", task.ID(), err)
+	} else {
+		log.Printf("SUCCESS: Enqueued hash processing task %s", task.ID())
+	}
+	return err
+}
+
+// EnqueueExifProcessing adds an EXIF processing task to the queue
+func (a *App) EnqueueExifProcessing(imageFileID uint, filePath string, fileSize int64) error {
+	log.Printf("DEBUG: EnqueueExifProcessing called for image %d, file: %s", imageFileID, filePath)
+
+	if a.queueManager == nil {
+		log.Printf("ERROR: queue manager not initialized")
+		return fmt.Errorf("queue manager not initialized")
+	}
+
+	log.Printf("DEBUG: Creating EXIF processing task for image %d", imageFileID)
+	task := tasks.NewExifProcessingTask(imageFileID, filePath, fileSize)
+
+	log.Printf("DEBUG: Enqueueing EXIF processing task %s to image_processing queue", task.ID())
+	err := a.queueManager.EnqueueTask("image_processing", task)
+	if err != nil {
+		log.Printf("ERROR: Failed to enqueue EXIF processing task %s: %v", task.ID(), err)
+	} else {
+		log.Printf("SUCCESS: Enqueued EXIF processing task %s", task.ID())
+	}
+	return err
+}
+
+// triggerComparisonForScan enqueues comparison tasks for all processed images in a scan pass
+func (a *App) triggerComparisonForScan(scanPassID uint) {
+	db := do.MustInvoke[*gorm.DB](a.injector)
+
+	// Get all images with hashes for this scan pass
+	var images []models.ImageFile
+	if err := db.Where("scan_pass_id = ? AND image_hash IS NOT NULL AND image_hash != ''", scanPassID).
+		Find(&images).Error; err != nil {
+		log.Printf("Failed to get processed images for scan %d: %v", scanPassID, err)
+		return
+	}
+
+	log.Printf("Starting comparison phase for scan %d with %d processed images", scanPassID, len(images))
+
+	// Enqueue comparison task for each image
+	for _, img := range images {
+		if err := a.EnqueueImageComparison(img.ID, img.ScanPassID, img.ImageHash.String(), uint(img.HashKind)); err != nil {
+			log.Printf("Failed to enqueue comparison for image %d: %v", img.ID, err)
+		}
+	}
+
+	// Update scan status
+	db.Model(&models.ScanPass{}).
+		Where("id = ?", scanPassID).
+		Update("current_step", "Duplicate comparison in progress")
+
+	log.Printf("Enqueued %d comparison tasks for scan %d", len(images), scanPassID)
 }
 
 // EnqueueImageClassification adds an image classification task to the queue

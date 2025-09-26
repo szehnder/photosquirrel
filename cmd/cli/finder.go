@@ -34,7 +34,7 @@ var finderCmd = &cobra.Command{
 
 func init() {
 	finderCmd.PersistentFlags().Int("distance-threshold", 1000, "Sets how far apart the hash can be to consider an item a 'match'")
-	finderCmd.PersistentFlags().Int("size-threshold", 1024, "Sets how far apart the size can be to consider an item a 'match'")
+	finderCmd.PersistentFlags().Int("size-threshold", 10, "Sets how far apart the size can be to consider an item a 'match'")
 	finderCmd.PersistentFlags().Int("concurrent-workers", 50, "Sets how many concurrent workers to use")
 	rootCmd.AddCommand(finderCmd)
 }

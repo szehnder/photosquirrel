@@ -6,7 +6,7 @@
     export let onClose: () => void;
     export let onStart: (sizeThreshold?: number, enableClassification?: boolean) => void;
     
-    let sizeThreshold: number = 100000; // Default value
+    let sizeThreshold: number = 10; // Default value
     let useCustomSizeThreshold = false;
     let enableClassification = false;
 

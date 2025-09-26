@@ -38,6 +38,11 @@ type QueueConfig struct {
 	MaxRetryDelay     time.Duration `json:"max_retry_delay"`
 	CleanupInterval   time.Duration `json:"cleanup_interval"`
 	TaskRetention     time.Duration `json:"task_retention"`
+
+	// Queue-specific worker counts
+	ComparisonWorkers      int `json:"comparison_workers"`
+	ClassificationWorkers  int `json:"classification_workers"`
+	ImageProcessingWorkers int `json:"image_processing_workers"`
 }
 
 type AppConfig struct {
@@ -142,7 +147,7 @@ func LoadConfig() (AppConfig, error) {
 		},
 		ConcurrentWorkers: getEnvOrDefaultInt("CONCURRENT_WORKERS", 2),
 		DistanceThreshold: getEnvOrDefaultInt("DISTANCE_THRESHOLD", 15),
-		SizeThreshold:     getEnvOrDefaultInt("SIZE_THRESHOLD", 100),
+		SizeThreshold:     getEnvOrDefaultInt("SIZE_THRESHOLD", 10),
 		HashAlgorithm:     getEnvOrDefault("HASH_ALGORITHM", "average"),
 		DatabaseType:      getEnvOrDefault("DATABASE_TYPE", "sqlite"), // Default to SQLite for embedded mode
 		Queue: QueueConfig{
@@ -155,6 +160,11 @@ func LoadConfig() (AppConfig, error) {
 			MaxRetryDelay:     time.Duration(getEnvOrDefaultInt("QUEUE_MAX_RETRY_DELAY_SEC", 600)) * time.Second,
 			CleanupInterval:   time.Duration(getEnvOrDefaultInt("QUEUE_CLEANUP_INTERVAL_HOURS", 1)) * time.Hour,
 			TaskRetention:     time.Duration(getEnvOrDefaultInt("QUEUE_TASK_RETENTION_HOURS", 168)) * time.Hour, // 7 days
+
+			// Queue-specific worker counts
+			ComparisonWorkers:      getEnvOrDefaultInt("QUEUE_COMPARISON_WORKERS", 4),
+			ClassificationWorkers:  getEnvOrDefaultInt("QUEUE_CLASSIFICATION_WORKERS", 2),
+			ImageProcessingWorkers: getEnvOrDefaultInt("QUEUE_IMAGE_PROCESSING_WORKERS", 6),
 		},
 	}
 
