@@ -30,6 +30,14 @@ export function DeleteScanPass(arg1) {
   return window['go']['app']['App']['DeleteScanPass'](arg1);
 }
 
+export function EnqueueExifProcessing(arg1, arg2, arg3) {
+  return window['go']['app']['App']['EnqueueExifProcessing'](arg1, arg2, arg3);
+}
+
+export function EnqueueHashProcessing(arg1, arg2, arg3, arg4) {
+  return window['go']['app']['App']['EnqueueHashProcessing'](arg1, arg2, arg3, arg4);
+}
+
 export function EnqueueImageClassification(arg1, arg2, arg3, arg4) {
   return window['go']['app']['App']['EnqueueImageClassification'](arg1, arg2, arg3, arg4);
 }
