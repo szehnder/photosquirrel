@@ -43,16 +43,43 @@ type ptySession struct {
 
 // Start a fixed terminal session (htop/nvtop)
 func (a *App) StartFixedTerminalSession(command string) (string, error) {
+	log.Printf("INFO: Starting terminal session for command: %s", command)
+
 	sessionLock.Lock()
 	defer sessionLock.Unlock()
 	if _, ok := sessions[command]; ok {
+		log.Printf("INFO: Session already running for command: %s", command)
 		return command, nil // Already running
 	}
+
 	cmd := exec.Command(command)
+
+	// Set environment variables required for interactive programs like htop
+	cmd.Env = append(cmd.Env,
+		"TERM=xterm-256color",
+		"PATH="+os.Getenv("PATH"),
+		"HOME="+os.Getenv("HOME"),
+		"USER="+os.Getenv("USER"),
+		"SHELL="+os.Getenv("SHELL"),
+	)
+
+	log.Printf("INFO: Starting PTY for command: %s", command)
 	ptmx, err := pty.Start(cmd)
 	if err != nil {
+		log.Printf("ERROR: Failed to start PTY for command %s: %v", command, err)
 		return "", err
 	}
+
+	// Set default window size for interactive programs like htop
+	// These dimensions should work well for most terminal applications
+	if err := pty.Setsize(ptmx, &pty.Winsize{
+		Rows: 24,
+		Cols: 80,
+	}); err != nil {
+		log.Printf("WARNING: Failed to set PTY window size: %v", err)
+	}
+
+	log.Printf("INFO: Successfully started PTY session for command: %s", command)
 	sessions[command] = &ptySession{cmd: cmd, pty: ptmx}
 	return command, nil
 }
@@ -109,6 +136,8 @@ func (a *App) GetRecommendedGPUCommand() (string, string, error) {
 
 // CheckCPUMonitoringAvailability checks what CPU monitoring tools are available
 func (a *App) CheckCPUMonitoringAvailability() (map[string]bool, error) {
+	log.Printf("INFO: CheckCPUMonitoringAvailability called")
+
 	availability := map[string]bool{
 		"htop": false,
 		"top":  false,
@@ -116,32 +145,77 @@ func (a *App) CheckCPUMonitoringAvailability() (map[string]bool, error) {
 
 	commands := []string{"htop", "top"}
 	for _, cmd := range commands {
+		log.Printf("INFO: Testing command: %s", cmd)
+
+		// First try exec.LookPath
 		if _, err := exec.LookPath(cmd); err == nil {
+			log.Printf("INFO: Found %s via exec.LookPath", cmd)
 			availability[cmd] = true
+			continue
+		} else {
+			log.Printf("INFO: exec.LookPath failed for %s: %v", cmd, err)
+		}
+
+		// If LookPath fails, check common paths manually
+		commonPaths := []string{
+			"/usr/bin/" + cmd,
+			"/usr/local/bin/" + cmd,
+			"/bin/" + cmd,
+			"/opt/homebrew/bin/" + cmd, // macOS Homebrew
+		}
+
+		log.Printf("INFO: Checking fallback paths for %s", cmd)
+		for _, path := range commonPaths {
+			if _, err := os.Stat(path); err == nil {
+				log.Printf("INFO: Found %s at path: %s", cmd, path)
+				// Verify it's executable
+				if info, err := os.Stat(path); err == nil && info.Mode()&0111 != 0 {
+					log.Printf("INFO: Confirmed %s is executable at: %s", cmd, path)
+					availability[cmd] = true
+					break
+				} else {
+					log.Printf("INFO: %s at %s is not executable", cmd, path)
+				}
+			} else {
+				log.Printf("DEBUG: Path does not exist: %s", path)
+			}
 		}
 	}
 
+	log.Printf("INFO: Final CPU monitoring availability: %+v", availability)
 	return availability, nil
 }
 
 // GetRecommendedCPUCommand returns the best available CPU monitoring command
-func (a *App) GetRecommendedCPUCommand() (string, string, error) {
+func (a *App) GetRecommendedCPUCommand() (string, error) {
+	log.Printf("INFO: GetRecommendedCPUCommand called")
+
 	availability, err := a.CheckCPUMonitoringAvailability()
 	if err != nil {
-		return "", "", err
+		log.Printf("ERROR: CheckCPUMonitoringAvailability failed: %v", err)
+		return "", err
 	}
+
+	log.Printf("INFO: GetRecommendedCPUCommand availability: %+v", availability)
 
 	// Priority order: htop > top
 	if availability["htop"] {
-		return "htop", "Interactive process viewer with colors and graphs", nil
+		log.Printf("INFO: Recommending htop")
+		cmd := "htop"
+		log.Printf("INFO: Returning command='%s'", cmd)
+		return cmd, nil
 	}
 
 	if availability["top"] {
-		return "top", "Basic process information (built-in)", nil
+		log.Printf("INFO: Recommending top")
+		cmd := "top"
+		log.Printf("INFO: Returning command='%s'", cmd)
+		return cmd, nil
 	}
 
 	// No CPU monitoring tools available
-	return "", "", fmt.Errorf("no CPU monitoring tools found")
+	log.Printf("ERROR: No CPU monitoring tools found")
+	return "", fmt.Errorf("no CPU monitoring tools found")
 }
 
 // Read output from the PTY (non-blocking, returns available output)
@@ -150,12 +224,34 @@ func (a *App) ReadFixedTerminalOutput(sessionID string) (string, error) {
 	sess, ok := sessions[sessionID]
 	sessionLock.Unlock()
 	if !ok {
+		log.Printf("WARNING: ReadFixedTerminalOutput called for unknown session: %s", sessionID)
 		return "", nil
 	}
+
+	// Set read deadline to make it non-blocking
+	sess.pty.SetReadDeadline(time.Now().Add(10 * time.Millisecond))
+
 	buf := make([]byte, 4096)
-	n, _ := sess.pty.Read(buf)
+	n, err := sess.pty.Read(buf)
+	if err != nil {
+		// Check if it's just a timeout (no data available)
+		if os.IsTimeout(err) {
+			return "", nil // No data available, not an error
+		}
+		// For other errors, log but don't fail
+		log.Printf("DEBUG: PTY read error for session %s: %v", sessionID, err)
+		return "", nil
+	}
+
 	if n > 0 {
-		return string(buf[:n]), nil
+		output := string(buf[:n])
+		// Limit debug output to first 50 characters
+		debugOutput := output
+		if len(debugOutput) > 50 {
+			debugOutput = output[:50] + "..."
+		}
+		log.Printf("DEBUG: PTY read %d bytes for session %s: %q", n, sessionID, debugOutput)
+		return output, nil
 	}
 	return "", nil
 }
@@ -396,11 +492,58 @@ func (a *App) GetActiveScan() (*models.ScanPass, error) {
 	for _, scan := range scans {
 		// Check if scan is running (has start time but no finish time)
 		if scan.StartTime.Unix() > 0 && (scan.FinishedTime.IsZero() || scan.FinishedTime.Unix() == 0) {
+			// Check if all queues are idle - if so, mark scan as complete
+			if a.areAllQueuesIdle() {
+				err := a.markScanAsComplete(&scan)
+				if err != nil {
+					// Log error but continue - we still want to return the scan
+					log.Printf("ERROR: Failed to mark scan as complete: %v", err)
+				} else {
+					// If we successfully marked it complete, it's no longer active
+					continue
+				}
+			}
 			return &scan, nil
 		}
 	}
 
 	return nil, nil // No active scan found
+}
+
+// areAllQueuesIdle checks if all queues have no pending or processing tasks
+func (a *App) areAllQueuesIdle() bool {
+	if a.queueManager == nil {
+		return true // No queue manager means no active tasks
+	}
+
+	metrics := a.queueManager.GetAllMetrics()
+	for _, queueMetrics := range metrics {
+		if queueMetrics.PendingCount > 0 || queueMetrics.ProcessingCount > 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// markScanAsComplete marks a scan pass as completed
+func (a *App) markScanAsComplete(scan *models.ScanPass) error {
+	scan.FinishedTime = time.Now()
+	scan.Duration = scan.FinishedTime.Sub(scan.StartTime).Nanoseconds()
+	scan.Status = "completed"
+	scan.CurrentStep = "All processing completed"
+
+	// Ensure ImagesProcessed matches ImagesFound if not already set
+	if scan.ImagesProcessed == 0 && scan.ImagesFound > 0 {
+		scan.ImagesProcessed = scan.ImagesFound
+	}
+
+	db := do.MustInvoke[*gorm.DB](a.injector)
+	if err := db.Save(scan).Error; err != nil {
+		return fmt.Errorf("failed to update scan pass: %w", err)
+	}
+
+	log.Printf("INFO: Marked scan pass %d as complete - all queues are idle", scan.ID)
+	return nil
 }
 
 // StartScan initiates a new scan of the specified folder
@@ -1207,17 +1350,30 @@ func (a *App) initializeQueueManager(ctx context.Context) error {
 		return fmt.Errorf("failed to create classification queue: %w", err)
 	}
 
-	// Create image processing queue (for hash and EXIF processing)
-	imageProcessingConfig := queue.QueueConfig{
-		WorkerCount:  a.config.Queue.ImageProcessingWorkers,
+	// Create hash processing queue
+	hashProcessingConfig := queue.QueueConfig{
+		WorkerCount:  a.config.Queue.HashProcessingWorkers,
 		BufferSize:   1000,
 		PollInterval: 50 * time.Millisecond, // Faster polling for immediate processing
 		RetryPolicy:  queue.DefaultRetryPolicy(),
 	}
 
-	if err := a.queueManager.CreateQueue("image_processing", imageProcessingConfig); err != nil {
-		return fmt.Errorf("failed to create image processing queue: %w", err)
+	if err := a.queueManager.CreateQueue("hash_processing", hashProcessingConfig); err != nil {
+		return fmt.Errorf("failed to create hash processing queue: %w", err)
 	}
+
+	// Create EXIF processing queue
+	exifProcessingConfig := queue.QueueConfig{
+		WorkerCount:  a.config.Queue.ExifProcessingWorkers,
+		BufferSize:   1000,
+		PollInterval: 50 * time.Millisecond, // Faster polling for immediate processing
+		RetryPolicy:  queue.DefaultRetryPolicy(),
+	}
+
+	if err := a.queueManager.CreateQueue("exif_processing", exifProcessingConfig); err != nil {
+		return fmt.Errorf("failed to create exif processing queue: %w", err)
+	}
+
 
 	// Start queue manager
 	go func() {
@@ -1319,8 +1475,8 @@ func (a *App) EnqueueHashProcessing(imageFileID uint, filePath string, fileSize 
 	log.Printf("DEBUG: Creating hash processing task for image %d", imageFileID)
 	task := tasks.NewHashProcessingTask(imageFileID, filePath, fileSize, scanPassID)
 
-	log.Printf("DEBUG: Enqueueing hash processing task %s to image_processing queue", task.ID())
-	err := a.queueManager.EnqueueTask("image_processing", task)
+	log.Printf("DEBUG: Enqueueing hash processing task %s to hash_processing queue", task.ID())
+	err := a.queueManager.EnqueueTask("hash_processing", task)
 	if err != nil {
 		log.Printf("ERROR: Failed to enqueue hash processing task %s: %v", task.ID(), err)
 	} else {
@@ -1341,8 +1497,8 @@ func (a *App) EnqueueExifProcessing(imageFileID uint, filePath string, fileSize 
 	log.Printf("DEBUG: Creating EXIF processing task for image %d", imageFileID)
 	task := tasks.NewExifProcessingTask(imageFileID, filePath, fileSize)
 
-	log.Printf("DEBUG: Enqueueing EXIF processing task %s to image_processing queue", task.ID())
-	err := a.queueManager.EnqueueTask("image_processing", task)
+	log.Printf("DEBUG: Enqueueing EXIF processing task %s to exif_processing queue", task.ID())
+	err := a.queueManager.EnqueueTask("exif_processing", task)
 	if err != nil {
 		log.Printf("ERROR: Failed to enqueue EXIF processing task %s: %v", task.ID(), err)
 	} else {
