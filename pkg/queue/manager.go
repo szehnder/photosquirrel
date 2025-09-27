@@ -129,9 +129,13 @@ func (m *Manager) Start(ctx context.Context) error {
 		}
 	}
 
-	// Start cleanup routine
+	// Start cleanup routine (includes stuck task recovery)
 	m.cleanupTicker = time.NewTicker(m.config.CleanupInterval)
 	go m.cleanupRoutine()
+
+	// Start stuck task recovery routine (more frequent than cleanup)
+	stuckTaskTicker := time.NewTicker(5 * time.Minute) // Check every 5 minutes
+	go m.stuckTaskRecoveryRoutine(stuckTaskTicker)
 
 	fmt.Printf("Queue manager started with %d queues\n", len(m.queues))
 	return nil
@@ -237,6 +241,52 @@ func (m *Manager) IsRunning() bool {
 	m.mutex.RLock()
 	defer m.mutex.RUnlock()
 	return m.isRunning
+}
+
+// stuckTaskRecoveryRoutine periodically recovers tasks stuck in processing state
+func (m *Manager) stuckTaskRecoveryRoutine(ticker *time.Ticker) {
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-m.ctx.Done():
+			return
+		case <-ticker.C:
+			if err := m.RecoverStuckTasks(15 * time.Minute); err != nil {
+				fmt.Printf("Stuck task recovery error: %v\n", err)
+			}
+		}
+	}
+}
+
+// RecoverStuckTasks finds tasks stuck in processing state and moves them back to pending
+func (m *Manager) RecoverStuckTasks(stuckThreshold time.Duration) error {
+	m.mutex.RLock()
+	queues := make([]*Queue, 0, len(m.queues))
+	for _, queue := range m.queues {
+		queues = append(queues, queue)
+	}
+	m.mutex.RUnlock()
+
+	var lastErr error
+	totalRecovered := 0
+
+	for _, queue := range queues {
+		recovered, err := queue.RecoverStuckTasks(stuckThreshold)
+		if err != nil {
+			lastErr = err
+			fmt.Printf("Error recovering stuck tasks in queue %s: %v\n", queue.GetName(), err)
+		} else if recovered > 0 {
+			fmt.Printf("Recovered %d stuck tasks in queue %s\n", recovered, queue.GetName())
+			totalRecovered += recovered
+		}
+	}
+
+	if totalRecovered > 0 {
+		fmt.Printf("Total recovered stuck tasks: %d\n", totalRecovered)
+	}
+
+	return lastErr
 }
 
 // GetQueueNames returns the names of all configured queues

@@ -221,13 +221,19 @@ func (w *Worker) processNextTask() error {
 
 // handleTaskFailure determines whether to retry or fail a task permanently
 func (w *Worker) handleTaskFailure(taskID, errorMsg string) error {
-	// Try to retry the task first
+	// First move the task from processing to failed bucket
+	if err := w.queue.operations.FailTask(w.queue.name, taskID, errorMsg); err != nil {
+		return fmt.Errorf("failed to move task to failed bucket: %w", err)
+	}
+
+	// Then try to retry the task if it hasn't exceeded max retries
 	if err := w.queue.operations.RetryTask(w.queue.name, taskID); err != nil {
 		if err == ErrMaxRetriesExceeded {
-			// Max retries exceeded, mark as permanently failed
-			return w.queue.operations.FailTask(w.queue.name, taskID, errorMsg)
+			// Max retries exceeded, task remains in failed bucket
+			log.Printf("Worker %d: task %s exceeded max retries, marked as permanently failed", w.id, taskID)
+			return nil
 		}
-		return err
+		return fmt.Errorf("failed to retry task: %w", err)
 	}
 
 	log.Printf("Worker %d: task %s queued for retry", w.id, taskID)

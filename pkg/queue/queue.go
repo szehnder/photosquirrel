@@ -325,3 +325,82 @@ func (q *Queue) GetName() string {
 func (q *Queue) IsRunning() bool {
 	return q.workerPool != nil && q.workerPool.IsRunning()
 }
+
+// RecoverStuckTasks finds tasks stuck in processing state and moves them back to pending
+func (q *Queue) RecoverStuckTasks(stuckThreshold time.Duration) (int, error) {
+	recovered := 0
+	cutoffTime := time.Now().Add(-stuckThreshold)
+
+	err := q.store.db.Update(func(tx *bbolt.Tx) error {
+		processingBucket := tx.Bucket([]byte("queues")).Bucket([]byte(q.name)).Bucket([]byte("processing"))
+		pendingBucket := tx.Bucket([]byte("queues")).Bucket([]byte(q.name)).Bucket([]byte("pending"))
+
+		if processingBucket == nil || pendingBucket == nil {
+			return nil // Buckets don't exist yet
+		}
+
+		var stuckTasks []struct {
+			key  []byte
+			data []byte
+		}
+
+		// Find stuck tasks
+		cursor := processingBucket.Cursor()
+		for k, v := cursor.First(); k != nil; k, v = cursor.Next() {
+			var taskData TaskData
+			if err := json.Unmarshal(v, &taskData); err != nil {
+				continue // Skip malformed tasks
+			}
+
+			// Check if task has been processing too long
+			if taskData.UpdatedAt.Before(cutoffTime) {
+				fmt.Printf("Found stuck task: %s (type: %s, processing since: %v)\n",
+					taskData.ID, taskData.Type, taskData.UpdatedAt)
+
+				// Mark as pending and increase retry count
+				taskData.Status = TaskStatusPending
+				taskData.RetryCount++
+				taskData.UpdatedAt = time.Now()
+
+				updatedData, err := json.Marshal(taskData)
+				if err != nil {
+					continue // Skip if marshal fails
+				}
+
+				stuckTasks = append(stuckTasks, struct {
+					key  []byte
+					data []byte
+				}{
+					key:  append([]byte(nil), k...), // Copy key
+					data: updatedData,
+				})
+			}
+		}
+
+		// Move stuck tasks back to pending
+		for _, task := range stuckTasks {
+			// Delete from processing
+			if err := processingBucket.Delete(task.key); err != nil {
+				return fmt.Errorf("failed to delete stuck task from processing: %w", err)
+			}
+
+			// Add to pending (create new priority-based key)
+			var taskData TaskData
+			if err := json.Unmarshal(task.data, &taskData); err != nil {
+				continue
+			}
+
+			// Use priority as key prefix for natural ordering
+			pendingKey := fmt.Sprintf("%010d_%s", 1000000-taskData.Priority, taskData.ID)
+			if err := pendingBucket.Put([]byte(pendingKey), task.data); err != nil {
+				return fmt.Errorf("failed to add recovered task to pending: %w", err)
+			}
+
+			recovered++
+		}
+
+		return nil
+	})
+
+	return recovered, err
+}

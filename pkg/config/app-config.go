@@ -43,6 +43,8 @@ type QueueConfig struct {
 	ComparisonWorkers      int `json:"comparison_workers"`
 	ClassificationWorkers  int `json:"classification_workers"`
 	ImageProcessingWorkers int `json:"image_processing_workers"`
+	HashProcessingWorkers  int `json:"hash_processing_workers"`
+	ExifProcessingWorkers  int `json:"exif_processing_workers"`
 }
 
 type AppConfig struct {
@@ -165,6 +167,8 @@ func LoadConfig() (AppConfig, error) {
 			ComparisonWorkers:      getEnvOrDefaultInt("QUEUE_COMPARISON_WORKERS", 4),
 			ClassificationWorkers:  getEnvOrDefaultInt("QUEUE_CLASSIFICATION_WORKERS", 2),
 			ImageProcessingWorkers: getEnvOrDefaultInt("QUEUE_IMAGE_PROCESSING_WORKERS", 6),
+			HashProcessingWorkers:  getEnvOrDefaultInt("QUEUE_HASH_PROCESSING_WORKERS", 4),
+			ExifProcessingWorkers:  getEnvOrDefaultInt("QUEUE_EXIF_PROCESSING_WORKERS", 2),
 		},
 	}
 
