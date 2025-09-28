@@ -3,6 +3,7 @@ package compare
 import (
 	"testing"
 
+	"github.com/samber/do"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/szehnder/imagehoarder/pkg/config"
@@ -16,7 +17,8 @@ func TestGetScanPassId(t *testing.T) {
 		conf := config.AppConfig{}
 		args := []string{"123"}
 
-		result, err := getScanPassId(conf, args...)
+		injector := do.New()
+		result, err := getScanPassId(injector, conf, args...)
 		require.NoError(t, err)
 		assert.Equal(t, uint(123), result)
 	})
@@ -25,7 +27,8 @@ func TestGetScanPassId(t *testing.T) {
 		conf := config.AppConfig{}
 		args := []string{"invalid"}
 
-		_, err := getScanPassId(conf, args...)
+		injector := do.New()
+		_, err := getScanPassId(injector, conf, args...)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "invalid syntax")
 	})
@@ -39,7 +42,8 @@ func TestGetScanPassId(t *testing.T) {
 		args := []string{"123", "456"}
 
 		// Should take first argument only
-		result, err := getScanPassId(conf, args...)
+		injector := do.New()
+		result, err := getScanPassId(injector, conf, args...)
 		require.NoError(t, err)
 		assert.Equal(t, uint(123), result)
 	})
@@ -48,7 +52,8 @@ func TestGetScanPassId(t *testing.T) {
 		conf := config.AppConfig{}
 		args := []string{"0"}
 
-		result, err := getScanPassId(conf, args...)
+		injector := do.New()
+		result, err := getScanPassId(injector, conf, args...)
 		require.NoError(t, err)
 		assert.Equal(t, uint(0), result)
 	})
@@ -59,7 +64,8 @@ func TestGetScanPassId(t *testing.T) {
 
 		// This should technically work since we convert to uint,
 		// but it's not a valid use case
-		result, err := getScanPassId(conf, args...)
+		injector := do.New()
+		result, err := getScanPassId(injector, conf, args...)
 		require.NoError(t, err)
 		// Note: Converting -1 to uint gives a very large number
 		assert.NotEqual(t, uint(0), result)
@@ -116,7 +122,8 @@ func TestGetScanPassId_ArgumentParsing(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result, err := getScanPassId(conf, tt.args...)
+			injector := do.New()
+			result, err := getScanPassId(injector, conf, tt.args...)
 
 			if tt.expectError {
 				assert.Error(t, err)
@@ -154,7 +161,8 @@ func TestEdgeCases(t *testing.T) {
 		// Test with maximum uint32 value
 		args := []string{"4294967295"}
 
-		result, err := getScanPassId(conf, args...)
+		injector := do.New()
+		result, err := getScanPassId(injector, conf, args...)
 		require.NoError(t, err)
 		assert.Equal(t, uint(4294967295), result)
 	})
@@ -164,7 +172,8 @@ func TestEdgeCases(t *testing.T) {
 		// Test with a number larger than uint32 max (should still work on 64-bit systems)
 		args := []string{"999999999999"}
 
-		result, err := getScanPassId(conf, args...)
+		injector := do.New()
+		result, err := getScanPassId(injector, conf, args...)
 		require.NoError(t, err)
 		assert.Equal(t, uint(999999999999), result)
 	})
@@ -177,7 +186,8 @@ func BenchmarkGetScanPassId_ValidArgument(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		_, err := getScanPassId(conf, args...)
+		injector := do.New()
+		_, err := getScanPassId(injector, conf, args...)
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -190,7 +200,8 @@ func BenchmarkGetScanPassId_InvalidArgument(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		_, err := getScanPassId(conf, args...)
+		injector := do.New()
+		_, err := getScanPassId(injector, conf, args...)
 		if err == nil {
 			b.Fatal("Expected error but got none")
 		}

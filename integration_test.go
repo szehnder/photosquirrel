@@ -194,7 +194,8 @@ func (suite *IntegrationTestSuite) TestEndToEndImageDiscovery() {
 	require.NoError(suite.T(), result.Error)
 
 	// Step 2: Run finder
-	err := finder.Run(suite.tempDir, scanPass.ID, suite.injector)
+	sizeThreshold := int(1024) // 1KB threshold
+	err := finder.Run(suite.tempDir, &sizeThreshold)
 	require.NoError(suite.T(), err)
 
 	// Step 3: Verify scan pass was updated
@@ -239,7 +240,8 @@ func (suite *IntegrationTestSuite) TestHashingWorkflow() {
 	suite.db.Create(&scanPass)
 
 	// Run finder to discover images
-	err := finder.Run(suite.tempDir, scanPass.ID, suite.injector)
+	sizeThreshold := int(1024) // 1KB threshold
+	err := finder.Run(suite.tempDir, &sizeThreshold)
 	require.NoError(suite.T(), err)
 
 	// Get discovered images
@@ -248,7 +250,7 @@ func (suite *IntegrationTestSuite) TestHashingWorkflow() {
 	require.Greater(suite.T(), len(images), 0)
 
 	// Test hashing functionality
-	hasherInstance := hasher.NewStandardHasher(hasher.AlgorithmPerception)
+	_ = hasher.NewStandardHasher(hasher.AlgorithmPerception) // Keep for potential future use
 
 	var hashedImages []models.ImageFile
 	for _, img := range images {
@@ -353,7 +355,8 @@ func (suite *IntegrationTestSuite) TestMultipleScanPasses() {
 	suite.db.Create(&scanPass2)
 
 	// Run second scan
-	err = finder.Run(suite.tempDir, scanPass2.ID, suite.injector)
+	sizeThreshold2 := int(1024)
+	err = finder.Run(suite.tempDir, &sizeThreshold2)
 	require.NoError(suite.T(), err)
 
 	// Verify both scan passes have results
@@ -382,8 +385,9 @@ func (suite *IntegrationTestSuite) TestErrorRecovery() {
 		}
 		suite.db.Create(&scanPass)
 
-		err := finder.Run("/non/existent/directory", scanPass.ID, suite.injector)
-		assert.Error(err)
+		sizeThreshold := int(1024)
+		err := finder.Run("/non/existent/directory", &sizeThreshold)
+		assert.Error(suite.T(), err)
 
 		// Verify scan pass status (if implemented)
 		updatedScanPass, err := suite.scanPassDAO.Find(scanPass.ID)
@@ -406,7 +410,8 @@ func (suite *IntegrationTestSuite) TestErrorRecovery() {
 		suite.db.Create(&scanPass)
 
 		// Should handle corrupted images gracefully
-		err = finder.Run(suite.tempDir, scanPass.ID, suite.injector)
+		sizeThreshold2 := int(1024)
+		err = finder.Run(suite.tempDir, &sizeThreshold2)
 		// Depending on implementation, this might succeed with warnings
 		// or fail completely. Both are acceptable behaviors.
 		suite.T().Logf("Result with corrupted image: %v", err)
@@ -424,7 +429,8 @@ func (suite *IntegrationTestSuite) TestDatabaseConsistency() {
 	suite.db.Create(&scanPass)
 
 	// Run finder
-	err := finder.Run(suite.tempDir, scanPass.ID, suite.injector)
+	sizeThreshold := int(1024) // 1KB threshold
+	err := finder.Run(suite.tempDir, &sizeThreshold)
 	require.NoError(suite.T(), err)
 
 	// Verify referential integrity
@@ -492,7 +498,8 @@ func (suite *IntegrationTestSuite) TestPerformanceCharacteristics() {
 
 			// Measure performance
 			startTime := time.Now()
-			err = finder.Run(testDir, scanPass.ID, suite.injector)
+			sizeThreshold3 := int(1024)
+			err = finder.Run(testDir, &sizeThreshold3)
 			duration := time.Since(startTime)
 
 			require.NoError(suite.T(), err)

@@ -3,13 +3,8 @@ package analytics
 import (
 	"context"
 	"fmt"
-	"math"
-	"sort"
-	"strings"
 	"sync"
 	"time"
-
-	"github.com/szehnder/imagehoarder/pkg/models"
 )
 
 // AnalyticsDashboard provides comprehensive analytics and insights
@@ -597,7 +592,7 @@ type AlertSeverity string
 const (
 	AlertInfo     AlertSeverity = "info"
 	AlertWarning  AlertSeverity = "warning"
-	AlertError    AlertSeverity = "error"
+	AlertSevereError AlertSeverity = "error"
 	AlertCritical AlertSeverity = "critical"
 )
 

@@ -9,17 +9,46 @@ import (
 	"github.com/szehnder/imagehoarder/pkg/models"
 )
 
+// Stub interfaces for CQRS (experimental/unused code)
+type FinderService interface {
+	StartScan(ctx context.Context, scanPass *models.ScanPass) error
+}
+
+type ClassificationService interface {
+	ClassifyImage(ctx context.Context, imagePath string, modelID string) (*ClassificationResult, error)
+}
+
+type ComparisonService interface {
+	CompareImages(ctx context.Context, image1, image2 *models.ImageFile, algorithm string) (float64, error)
+}
+
+type EventBus interface {
+	Publish(event Event)
+}
+
+type Event struct {
+	Type      string
+	Data      interface{}
+	UserID    string
+	Timestamp time.Time
+}
+
+type ClassificationResult struct {
+	Category   string
+	Confidence float64
+}
+
 // Command Handlers
 
 // StartScanCommandHandler handles start scan commands
 type StartScanCommandHandler struct {
 	scanDAO    interfaces.ScanPassDAO
-	finderSvc  interfaces.FinderService
+	finderSvc  FinderService
 	eventBus   EventBus
 }
 
 // NewStartScanCommandHandler creates a new start scan command handler
-func NewStartScanCommandHandler(scanDAO interfaces.ScanPassDAO, finderSvc interfaces.FinderService, eventBus EventBus) *StartScanCommandHandler {
+func NewStartScanCommandHandler(scanDAO interfaces.ScanPassDAO, finderSvc FinderService, eventBus EventBus) *StartScanCommandHandler {
 	return &StartScanCommandHandler{
 		scanDAO:   scanDAO,
 		finderSvc: finderSvc,
@@ -84,12 +113,12 @@ func (h *StartScanCommandHandler) CanHandle(commandType string) bool {
 // ClassifyImageCommandHandler handles image classification commands
 type ClassifyImageCommandHandler struct {
 	imageDAO      interfaces.ImageFileDAO
-	classifierSvc interfaces.ClassificationService
+	classifierSvc ClassificationService
 	eventBus      EventBus
 }
 
 // NewClassifyImageCommandHandler creates a new classify image command handler
-func NewClassifyImageCommandHandler(imageDAO interfaces.ImageFileDAO, classifierSvc interfaces.ClassificationService, eventBus EventBus) *ClassifyImageCommandHandler {
+func NewClassifyImageCommandHandler(imageDAO interfaces.ImageFileDAO, classifierSvc ClassificationService, eventBus EventBus) *ClassifyImageCommandHandler {
 	return &ClassifyImageCommandHandler{
 		imageDAO:      imageDAO,
 		classifierSvc: classifierSvc,
@@ -156,12 +185,12 @@ func (h *ClassifyImageCommandHandler) CanHandle(commandType string) bool {
 type CompareImagesCommandHandler struct {
 	imageDAO    interfaces.ImageFileDAO
 	matchDAO    interfaces.PotentialMatchDAO
-	compareSvc  interfaces.ComparisonService
+	compareSvc  ComparisonService
 	eventBus    EventBus
 }
 
 // NewCompareImagesCommandHandler creates a new compare images command handler
-func NewCompareImagesCommandHandler(imageDAO interfaces.ImageFileDAO, matchDAO interfaces.PotentialMatchDAO, compareSvc interfaces.ComparisonService, eventBus EventBus) *CompareImagesCommandHandler {
+func NewCompareImagesCommandHandler(imageDAO interfaces.ImageFileDAO, matchDAO interfaces.PotentialMatchDAO, compareSvc ComparisonService, eventBus EventBus) *CompareImagesCommandHandler {
 	return &CompareImagesCommandHandler{
 		imageDAO:   imageDAO,
 		matchDAO:   matchDAO,

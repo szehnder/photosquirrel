@@ -10,6 +10,12 @@ import (
 	"github.com/szehnder/imagehoarder/pkg/models"
 )
 
+// workItem represents a work item for batch processing
+type workItem struct {
+	target Target
+	action Action
+}
+
 // BatchOperationEngine handles intelligent batch operations with rule-based actions
 type BatchOperationEngine struct {
 	ruleEngine      *RuleEngine
@@ -384,10 +390,7 @@ func (boe *BatchOperationEngine) executeActions(ctx context.Context, operation *
 		workerCount = 4
 	}
 
-	type workItem struct {
-		target Target
-		action Action
-	}
+	// workItem is now defined at package level (see top of file)
 
 	workChan := make(chan workItem, 100)
 	resultChan := make(chan ProcessedItem, 100)
