@@ -1,0 +1,198 @@
+package compare
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/szehnder/imagehoarder/pkg/config"
+)
+
+func TestGetScanPassId(t *testing.T) {
+	// Note: These tests require database connectivity
+	// In a real test environment, you'd want to use a test database
+
+	t.Run("WithValidArgument", func(t *testing.T) {
+		conf := config.AppConfig{}
+		args := []string{"123"}
+
+		result, err := getScanPassId(conf, args...)
+		require.NoError(t, err)
+		assert.Equal(t, uint(123), result)
+	})
+
+	t.Run("WithInvalidArgument", func(t *testing.T) {
+		conf := config.AppConfig{}
+		args := []string{"invalid"}
+
+		_, err := getScanPassId(conf, args...)
+		assert.Error(t, err)
+		assert.Contains(t, err.Error(), "invalid syntax")
+	})
+
+	t.Run("WithMultipleArguments", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("Skipping database test in short mode")
+		}
+
+		conf := config.AppConfig{}
+		args := []string{"123", "456"}
+
+		// Should take first argument only
+		result, err := getScanPassId(conf, args...)
+		require.NoError(t, err)
+		assert.Equal(t, uint(123), result)
+	})
+
+	t.Run("WithZeroArgument", func(t *testing.T) {
+		conf := config.AppConfig{}
+		args := []string{"0"}
+
+		result, err := getScanPassId(conf, args...)
+		require.NoError(t, err)
+		assert.Equal(t, uint(0), result)
+	})
+
+	t.Run("WithNegativeArgument", func(t *testing.T) {
+		conf := config.AppConfig{}
+		args := []string{"-1"}
+
+		// This should technically work since we convert to uint,
+		// but it's not a valid use case
+		result, err := getScanPassId(conf, args...)
+		require.NoError(t, err)
+		// Note: Converting -1 to uint gives a very large number
+		assert.NotEqual(t, uint(0), result)
+	})
+}
+
+// Mock tests that don't require database
+func TestGetScanPassId_ArgumentParsing(t *testing.T) {
+	tests := []struct {
+		name        string
+		args        []string
+		expected    uint
+		expectError bool
+	}{
+		{
+			name:        "Valid positive number",
+			args:        []string{"42"},
+			expected:    42,
+			expectError: false,
+		},
+		{
+			name:        "Valid zero",
+			args:        []string{"0"},
+			expected:    0,
+			expectError: false,
+		},
+		{
+			name:        "Invalid string",
+			args:        []string{"abc"},
+			expected:    0,
+			expectError: true,
+		},
+		{
+			name:        "Valid large number",
+			args:        []string{"999999"},
+			expected:    999999,
+			expectError: false,
+		},
+		{
+			name:        "Empty string",
+			args:        []string{""},
+			expected:    0,
+			expectError: true,
+		},
+		{
+			name:        "Decimal number",
+			args:        []string{"42.5"},
+			expected:    0,
+			expectError: true,
+		},
+	}
+
+	conf := config.AppConfig{}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := getScanPassId(conf, tt.args...)
+
+			if tt.expectError {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+				assert.Equal(t, tt.expected, result)
+			}
+		})
+	}
+}
+
+// Test the Run function error handling
+func TestRun_ErrorHandling(t *testing.T) {
+	t.Run("InvalidArgument", func(t *testing.T) {
+		err := Run("invalid")
+		assert.Error(t, err)
+	})
+
+	t.Run("NoArguments", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("Skipping database test in short mode")
+		}
+
+		// This will try to find the most recent scan pass
+		// In a test environment without data, this should fail
+		err := Run()
+		assert.Error(t, err)
+	})
+}
+
+// Test edge cases
+func TestEdgeCases(t *testing.T) {
+	t.Run("MaxUintValue", func(t *testing.T) {
+		conf := config.AppConfig{}
+		// Test with maximum uint32 value
+		args := []string{"4294967295"}
+
+		result, err := getScanPassId(conf, args...)
+		require.NoError(t, err)
+		assert.Equal(t, uint(4294967295), result)
+	})
+
+	t.Run("VeryLargeNumber", func(t *testing.T) {
+		conf := config.AppConfig{}
+		// Test with a number larger than uint32 max (should still work on 64-bit systems)
+		args := []string{"999999999999"}
+
+		result, err := getScanPassId(conf, args...)
+		require.NoError(t, err)
+		assert.Equal(t, uint(999999999999), result)
+	})
+}
+
+// Benchmark tests
+func BenchmarkGetScanPassId_ValidArgument(b *testing.B) {
+	conf := config.AppConfig{}
+	args := []string{"123456"}
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_, err := getScanPassId(conf, args...)
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkGetScanPassId_InvalidArgument(b *testing.B) {
+	conf := config.AppConfig{}
+	args := []string{"invalid"}
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_, err := getScanPassId(conf, args...)
+		if err == nil {
+			b.Fatal("Expected error but got none")
+		}
+	}
+}

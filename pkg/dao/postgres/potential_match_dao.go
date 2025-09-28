@@ -1,6 +1,8 @@
 package postgres
 
 import (
+	"fmt"
+
 	"github.com/samber/do"
 	"github.com/szehnder/imagehoarder/pkg/interfaces"
 	"gorm.io/gorm"

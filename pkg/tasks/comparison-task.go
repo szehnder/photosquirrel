@@ -93,10 +93,10 @@ func (proc *ImageComparator) ProcessTask(ctx context.Context, t *asynq.Task) err
 func (proc *ImageComparator) ImageComparisonHandler(p ImageComparePayload) error {
 	//log.Printf("Finding Similar images to: src=%d", p.ImageFileId)
 	var result []DistanceResult
-	query := proc.DB.Raw("SELECT hash_distance.*,"+
-		" Case When hash_distance.target <= hash_distance.comparison Then hash_distance.target Else hash_distance.comparison End as first,"+
-		" Case When hash_distance.target <= hash_distance.comparison Then hash_distance.comparison Else hash_distance.target End as second"+
-		" FROM hash_distance"+
+	query := proc.DB.Raw("SELECT hash_distance_view.*,"+
+		" Case When hash_distance_view.target <= hash_distance_view.comparison Then hash_distance_view.target Else hash_distance_view.comparison End as first,"+
+		" Case When hash_distance_view.target <= hash_distance_view.comparison Then hash_distance_view.comparison Else hash_distance_view.target End as second"+
+		" FROM hash_distance_view"+
 		" WHERE target=? and abs_distance<=?",
 		p.ImageFileId, proc.Conf.DistanceThreshold).Scan(&result)
 	if query.Error != nil {

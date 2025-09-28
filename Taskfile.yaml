@@ -45,3 +45,57 @@ tasks:
     cmds:
       - echo 'Resetting the database'
       - go run ./cmd/goose-migrate/main.go reset
+  reset-testdata:
+    desc: Reset testdata to known state with realistic duplicate scenarios
+    cmds:
+      - echo 'Resetting testdata for comprehensive duplicate testing'
+      - ./scripts/reset-testdata.sh
+
+  # Cross-platform build tasks
+  build:
+    desc: Build for current platform
+    cmds:
+      - echo 'Building for current platform'
+      - wails build
+
+  build-all:
+    desc: Build for all platforms (Windows, macOS, Linux)
+    cmds:
+      - task: build-windows
+      - task: build-macos
+      - task: build-linux
+
+  build-windows:
+    desc: Build for Windows (amd64)
+    cmds:
+      - echo 'Building for Windows amd64'
+      - wails build -platform windows/amd64 -ldflags "-s -w"
+
+  build-macos:
+    desc: Build for macOS (amd64 and arm64)
+    cmds:
+      - echo 'Building for macOS amd64'
+      - wails build -platform darwin/amd64 -ldflags "-s -w"
+      - echo 'Building for macOS arm64 (Apple Silicon)'
+      - wails build -platform darwin/arm64 -ldflags "-s -w"
+
+  build-linux:
+    desc: Build for Linux (amd64 and arm64)
+    cmds:
+      - echo 'Building for Linux amd64'
+      - wails build -platform linux/amd64 -ldflags "-s -w"
+      - echo 'Building for Linux arm64'
+      - wails build -platform linux/arm64 -ldflags "-s -w"
+
+  build-dev:
+    desc: Development build with hot reload
+    cmds:
+      - echo 'Starting development build with hot reload'
+      - wails dev
+
+  build-clean:
+    desc: Clean build artifacts and rebuild
+    cmds:
+      - echo 'Cleaning build artifacts'
+      - rm -rf build/
+      - wails build -clean

@@ -2,6 +2,7 @@ package mongo
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/samber/do"
@@ -26,7 +27,7 @@ func NewScanPassDAO(injector *do.Injector) (interfaces.ScanPassDAO, error) {
 
 func (dao *ScanPassDAO) Find(id uint) (models.ScanPass, error) {
 	var scanPass models.ScanPass
-	objectID, err := primitive.ObjectIDFromHex(string(id))
+	objectID, err := primitive.ObjectIDFromHex(fmt.Sprintf("%d", id))
 	if err != nil {
 		return scanPass, err
 	}
@@ -62,7 +63,7 @@ func (dao *ScanPassDAO) FindMostRecent() (models.ScanPass, error) {
 }
 
 func (dao *ScanPassDAO) Archive(id uint) error {
-	objectID, err := primitive.ObjectIDFromHex(string(id))
+	objectID, err := primitive.ObjectIDFromHex(fmt.Sprintf("%d", id))
 	if err != nil {
 		return err
 	}

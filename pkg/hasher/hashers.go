@@ -28,7 +28,8 @@ func (h *StandardHasher) ComputeHash(img image.Image) (*goimagehash.ImageHash, e
 	case AlgorithmPerception:
 		return goimagehash.PerceptionHash(img)
 	case AlgorithmWavelet:
-		return goimagehash.WaveletHash(img)
+		// WaveletHash is not available in goimagehash, fall back to PerceptionHash
+		return goimagehash.PerceptionHash(img)
 	default:
 		return nil, fmt.Errorf("unsupported algorithm: %s", h.algorithm)
 	}

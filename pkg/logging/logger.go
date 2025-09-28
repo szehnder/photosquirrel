@@ -102,8 +102,14 @@ func (l *Logger) WithContext(ctx context.Context) *Logger {
 		attrs = append(attrs, slog.String("request_id", requestID))
 	}
 
+	// Convert slog.Attr to any
+	anyAttrs := make([]any, len(attrs))
+	for i, attr := range attrs {
+		anyAttrs[i] = attr
+	}
+
 	return &Logger{
-		slogger: l.slogger.With(attrs...),
+		slogger: l.slogger.With(anyAttrs...),
 		config:  l.config,
 	}
 }
@@ -115,8 +121,14 @@ func (l *Logger) WithFields(fields map[string]interface{}) *Logger {
 		attrs = append(attrs, slog.Any(key, value))
 	}
 
+	// Convert slog.Attr to any
+	anyAttrs := make([]any, len(attrs))
+	for i, attr := range attrs {
+		anyAttrs[i] = attr
+	}
+
 	return &Logger{
-		slogger: l.slogger.With(attrs...),
+		slogger: l.slogger.With(anyAttrs...),
 		config:  l.config,
 	}
 }

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/szehnder/imagehoarder/pkg/image-classifier"
+	"github.com/szehnder/imagehoarder/pkg/interfaces"
 )
 
 type AnthropicProvider struct {
@@ -57,7 +57,7 @@ type AnthropicResponse struct {
 	} `json:"usage"`
 }
 
-func NewAnthropicProvider(config image_classifier.ClassificationConfig) (*AnthropicProvider, error) {
+func NewAnthropicProvider(config interfaces.ClassificationConfig) (*AnthropicProvider, error) {
 	apiKey := config.APIKey
 	if apiKey == "" {
 		apiKey = os.Getenv("ANTHROPIC_API_KEY")

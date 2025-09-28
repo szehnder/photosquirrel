@@ -2,6 +2,7 @@ package mongo
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/samber/do"
@@ -23,7 +24,7 @@ func NewPotentialMatchDAO(injector *do.Injector) (interfaces.PotentialMatchDAO, 
 }
 
 func (dao *PotentialMatchDAO) Ignore(ID int64) error {
-	objectID, err := primitive.ObjectIDFromHex(string(ID))
+	objectID, err := primitive.ObjectIDFromHex(fmt.Sprintf("%d", ID))
 	if err != nil {
 		return err
 	}
@@ -37,7 +38,7 @@ func (dao *PotentialMatchDAO) Ignore(ID int64) error {
 }
 
 func (dao *PotentialMatchDAO) Archive(ID int64) error {
-	objectID, err := primitive.ObjectIDFromHex(string(ID))
+	objectID, err := primitive.ObjectIDFromHex(fmt.Sprintf("%d", ID))
 	if err != nil {
 		return err
 	}

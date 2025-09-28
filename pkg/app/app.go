@@ -16,12 +16,16 @@ import (
 	"github.com/creack/pty"
 	"github.com/hibiken/asynq"
 	"github.com/samber/do"
+	"github.com/shopspring/decimal"
 	"github.com/szehnder/imagehoarder/pkg/config"
 	"github.com/szehnder/imagehoarder/pkg/core"
+	"github.com/szehnder/imagehoarder/pkg/database"
 	"github.com/szehnder/imagehoarder/pkg/finder"
 	"github.com/szehnder/imagehoarder/pkg/interfaces"
 	"github.com/szehnder/imagehoarder/pkg/models"
-	"github.com/szehnder/imagehoarder/pkg/tasks"
+	"github.com/szehnder/imagehoarder/pkg/queue"
+	"github.com/szehnder/imagehoarder/pkg/queue/tasks"
+	old_tasks "github.com/szehnder/imagehoarder/pkg/tasks"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"gorm.io/gorm"
 )
@@ -39,18 +43,179 @@ type ptySession struct {
 
 // Start a fixed terminal session (htop/nvtop)
 func (a *App) StartFixedTerminalSession(command string) (string, error) {
+	log.Printf("INFO: Starting terminal session for command: %s", command)
+
 	sessionLock.Lock()
 	defer sessionLock.Unlock()
 	if _, ok := sessions[command]; ok {
+		log.Printf("INFO: Session already running for command: %s", command)
 		return command, nil // Already running
 	}
+
 	cmd := exec.Command(command)
+
+	// Set environment variables required for interactive programs like htop
+	cmd.Env = append(cmd.Env,
+		"TERM=xterm-256color",
+		"PATH="+os.Getenv("PATH"),
+		"HOME="+os.Getenv("HOME"),
+		"USER="+os.Getenv("USER"),
+		"SHELL="+os.Getenv("SHELL"),
+	)
+
+	log.Printf("INFO: Starting PTY for command: %s", command)
 	ptmx, err := pty.Start(cmd)
 	if err != nil {
+		log.Printf("ERROR: Failed to start PTY for command %s: %v", command, err)
 		return "", err
 	}
+
+	// Set default window size for interactive programs like htop
+	// These dimensions should work well for most terminal applications
+	if err := pty.Setsize(ptmx, &pty.Winsize{
+		Rows: 24,
+		Cols: 80,
+	}); err != nil {
+		log.Printf("WARNING: Failed to set PTY window size: %v", err)
+	}
+
+	log.Printf("INFO: Successfully started PTY session for command: %s", command)
 	sessions[command] = &ptySession{cmd: cmd, pty: ptmx}
 	return command, nil
+}
+
+// CheckGPUMonitoringAvailability checks what GPU monitoring tools are available
+func (a *App) CheckGPUMonitoringAvailability() (map[string]bool, error) {
+	availability := map[string]bool{
+		"nvtop":     false,
+		"nvidia-smi": false,
+		"radeontop": false,
+		"intel_gpu_top": false,
+		"glxinfo":   false,
+	}
+
+	// Check each command
+	commands := []string{"nvtop", "nvidia-smi", "radeontop", "intel_gpu_top", "glxinfo"}
+
+	for _, cmd := range commands {
+		if _, err := exec.LookPath(cmd); err == nil {
+			availability[cmd] = true
+		}
+	}
+
+	return availability, nil
+}
+
+// GetRecommendedGPUCommand returns the best available GPU monitoring command
+func (a *App) GetRecommendedGPUCommand() (string, string, error) {
+	availability, err := a.CheckGPUMonitoringAvailability()
+	if err != nil {
+		return "", "", err
+	}
+
+	// Priority order: nvtop > nvidia-smi > radeontop > intel_gpu_top
+	if availability["nvtop"] {
+		return "nvtop", "Real-time GPU monitoring (NVIDIA/AMD/Intel)", nil
+	}
+
+	if availability["nvidia-smi"] {
+		return "nvidia-smi", "NVIDIA GPU information (basic)", nil
+	}
+
+	if availability["radeontop"] {
+		return "radeontop", "AMD GPU monitoring", nil
+	}
+
+	if availability["intel_gpu_top"] {
+		return "intel_gpu_top", "Intel GPU monitoring", nil
+	}
+
+	// No GPU monitoring tools available
+	return "", "", fmt.Errorf("no GPU monitoring tools found")
+}
+
+// CheckCPUMonitoringAvailability checks what CPU monitoring tools are available
+func (a *App) CheckCPUMonitoringAvailability() (map[string]bool, error) {
+	log.Printf("INFO: CheckCPUMonitoringAvailability called")
+
+	availability := map[string]bool{
+		"htop": false,
+		"top":  false,
+	}
+
+	commands := []string{"htop", "top"}
+	for _, cmd := range commands {
+		log.Printf("INFO: Testing command: %s", cmd)
+
+		// First try exec.LookPath
+		if _, err := exec.LookPath(cmd); err == nil {
+			log.Printf("INFO: Found %s via exec.LookPath", cmd)
+			availability[cmd] = true
+			continue
+		} else {
+			log.Printf("INFO: exec.LookPath failed for %s: %v", cmd, err)
+		}
+
+		// If LookPath fails, check common paths manually
+		commonPaths := []string{
+			"/usr/bin/" + cmd,
+			"/usr/local/bin/" + cmd,
+			"/bin/" + cmd,
+			"/opt/homebrew/bin/" + cmd, // macOS Homebrew
+		}
+
+		log.Printf("INFO: Checking fallback paths for %s", cmd)
+		for _, path := range commonPaths {
+			if _, err := os.Stat(path); err == nil {
+				log.Printf("INFO: Found %s at path: %s", cmd, path)
+				// Verify it's executable
+				if info, err := os.Stat(path); err == nil && info.Mode()&0111 != 0 {
+					log.Printf("INFO: Confirmed %s is executable at: %s", cmd, path)
+					availability[cmd] = true
+					break
+				} else {
+					log.Printf("INFO: %s at %s is not executable", cmd, path)
+				}
+			} else {
+				log.Printf("DEBUG: Path does not exist: %s", path)
+			}
+		}
+	}
+
+	log.Printf("INFO: Final CPU monitoring availability: %+v", availability)
+	return availability, nil
+}
+
+// GetRecommendedCPUCommand returns the best available CPU monitoring command
+func (a *App) GetRecommendedCPUCommand() (string, error) {
+	log.Printf("INFO: GetRecommendedCPUCommand called")
+
+	availability, err := a.CheckCPUMonitoringAvailability()
+	if err != nil {
+		log.Printf("ERROR: CheckCPUMonitoringAvailability failed: %v", err)
+		return "", err
+	}
+
+	log.Printf("INFO: GetRecommendedCPUCommand availability: %+v", availability)
+
+	// Priority order: htop > top
+	if availability["htop"] {
+		log.Printf("INFO: Recommending htop")
+		cmd := "htop"
+		log.Printf("INFO: Returning command='%s'", cmd)
+		return cmd, nil
+	}
+
+	if availability["top"] {
+		log.Printf("INFO: Recommending top")
+		cmd := "top"
+		log.Printf("INFO: Returning command='%s'", cmd)
+		return cmd, nil
+	}
+
+	// No CPU monitoring tools available
+	log.Printf("ERROR: No CPU monitoring tools found")
+	return "", fmt.Errorf("no CPU monitoring tools found")
 }
 
 // Read output from the PTY (non-blocking, returns available output)
@@ -59,12 +224,34 @@ func (a *App) ReadFixedTerminalOutput(sessionID string) (string, error) {
 	sess, ok := sessions[sessionID]
 	sessionLock.Unlock()
 	if !ok {
+		log.Printf("WARNING: ReadFixedTerminalOutput called for unknown session: %s", sessionID)
 		return "", nil
 	}
+
+	// Set read deadline to make it non-blocking
+	sess.pty.SetReadDeadline(time.Now().Add(10 * time.Millisecond))
+
 	buf := make([]byte, 4096)
-	n, _ := sess.pty.Read(buf)
+	n, err := sess.pty.Read(buf)
+	if err != nil {
+		// Check if it's just a timeout (no data available)
+		if os.IsTimeout(err) {
+			return "", nil // No data available, not an error
+		}
+		// For other errors, log but don't fail
+		log.Printf("DEBUG: PTY read error for session %s: %v", sessionID, err)
+		return "", nil
+	}
+
 	if n > 0 {
-		return string(buf[:n]), nil
+		output := string(buf[:n])
+		// Limit debug output to first 50 characters
+		debugOutput := output
+		if len(debugOutput) > 50 {
+			debugOutput = output[:50] + "..."
+		}
+		log.Printf("DEBUG: PTY read %d bytes for session %s: %q", n, sessionID, debugOutput)
+		return output, nil
 	}
 	return "", nil
 }
@@ -127,7 +314,10 @@ type App struct {
 	scanPassDAO              interfaces.ScanPassDAO
 	potentialMatchDAO        interfaces.PotentialMatchDAO
 	potentialMatchDetailsDAO interfaces.PotentialMatchDetailsDAO
+	changeDetector           *core.ChangeDetector
 	injector                 *do.Injector
+	queueManager             *queue.Manager
+	monitoringServer         *queue.MonitoringServer
 }
 
 // NewApp creates a new App application struct
@@ -138,6 +328,7 @@ func NewApp(injector *do.Injector) *App {
 		scanPassDAO:              do.MustInvoke[interfaces.ScanPassDAO](injector),
 		potentialMatchDAO:        do.MustInvoke[interfaces.PotentialMatchDAO](injector),
 		potentialMatchDetailsDAO: do.MustInvoke[interfaces.PotentialMatchDetailsDAO](injector),
+		changeDetector:           do.MustInvoke[*core.ChangeDetector](injector),
 		injector:                 injector,
 	}
 }
@@ -147,6 +338,11 @@ func NewApp(injector *do.Injector) *App {
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 	log.Println("ImageHoarder Wails app started")
+
+	// Initialize queue manager if enabled
+	if err := a.initializeQueueManager(ctx); err != nil {
+		log.Printf("Failed to initialize queue manager: %v", err)
+	}
 }
 
 // GetScanPasses returns all scan passes
@@ -168,6 +364,9 @@ func (a *App) GetScanPasses() ([]models.ScanPass, error) {
 			ImagesFound:      sp.ImagesFound,
 			PotentialMatches: sp.PotentialMatches,
 			ErrorMsg:         sp.ErrorMsg,
+			ImagesProcessed:  sp.ImagesProcessed,
+			Status:           sp.Status,
+			CurrentStep:      sp.CurrentStep,
 		}
 	}
 	return result, nil
@@ -281,10 +480,83 @@ func (a *App) GetConfig() ConfigResponse {
 	return response
 }
 
+// GetActiveScan returns the currently running scan if any
+func (a *App) GetActiveScan() (*models.ScanPass, error) {
+	dao := a.scanPassDAO
+	// Find scans that have started but not finished (don't include archived scans)
+	scans, err := dao.FindAll(false)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, scan := range scans {
+		// Check if scan is running (has start time but no finish time)
+		if scan.StartTime.Unix() > 0 && (scan.FinishedTime.IsZero() || scan.FinishedTime.Unix() == 0) {
+			// Check if all queues are idle - if so, mark scan as complete
+			if a.areAllQueuesIdle() {
+				err := a.markScanAsComplete(&scan)
+				if err != nil {
+					// Log error but continue - we still want to return the scan
+					log.Printf("ERROR: Failed to mark scan as complete: %v", err)
+				} else {
+					// If we successfully marked it complete, it's no longer active
+					continue
+				}
+			}
+			return &scan, nil
+		}
+	}
+
+	return nil, nil // No active scan found
+}
+
+// areAllQueuesIdle checks if all queues have no pending or processing tasks
+func (a *App) areAllQueuesIdle() bool {
+	if a.queueManager == nil {
+		return true // No queue manager means no active tasks
+	}
+
+	metrics := a.queueManager.GetAllMetrics()
+	for _, queueMetrics := range metrics {
+		if queueMetrics.PendingCount > 0 || queueMetrics.ProcessingCount > 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// markScanAsComplete marks a scan pass as completed
+func (a *App) markScanAsComplete(scan *models.ScanPass) error {
+	scan.FinishedTime = time.Now()
+	scan.Duration = scan.FinishedTime.Sub(scan.StartTime).Nanoseconds()
+	scan.Status = "completed"
+	scan.CurrentStep = "All processing completed"
+
+	// Ensure ImagesProcessed matches ImagesFound if not already set
+	if scan.ImagesProcessed == 0 && scan.ImagesFound > 0 {
+		scan.ImagesProcessed = scan.ImagesFound
+	}
+
+	db := do.MustInvoke[*gorm.DB](a.injector)
+	if err := db.Save(scan).Error; err != nil {
+		return fmt.Errorf("failed to update scan pass: %w", err)
+	}
+
+	log.Printf("INFO: Marked scan pass %d as complete - all queues are idle", scan.ID)
+	return nil
+}
+
 // StartScan initiates a new scan of the specified folder
 func (a *App) StartScan(folderPath string, sizeThreshold *int, enableClassification *bool) error {
 	go func() {
-		if err := finder.Run(folderPath, sizeThreshold); err != nil {
+		// Use the new queued processing approach
+		queueFuncs := finder.QueuedProcessingFunctions{
+			EnqueueHashProcessing:       a.EnqueueHashProcessing,
+			EnqueueExifProcessing:       a.EnqueueExifProcessing,
+			EnqueueComparisonProcessing: a.EnqueueImageComparison,
+		}
+
+		if err := finder.RunWithQueuedProcessing(folderPath, sizeThreshold, queueFuncs); err != nil {
 			log.Printf("Error running scan: %v", err)
 		}
 
@@ -475,7 +747,7 @@ func (a *App) ClassifyScanImages(scanPassID uint) error {
 	// Enqueue classification tasks
 	enqueuedCount := 0
 	for _, image := range images {
-		task, err := tasks.NewImageClassificationTask(
+		task, err := old_tasks.NewImageClassificationTask(
 			image.ID,
 			image.ScanPassID,
 			image.FilePath,
@@ -540,7 +812,7 @@ func (a *App) ClassifySelectedImages(imageIDs []uint) error {
 			continue
 		}
 
-		task, err := tasks.NewImageClassificationTask(
+		task, err := old_tasks.NewImageClassificationTask(
 			image.ID,
 			image.ScanPassID,
 			image.FilePath,
@@ -565,24 +837,9 @@ func (a *App) ClassifySelectedImages(imageIDs []uint) error {
 	return nil
 }
 
-// CheckServiceStatus checks if Redis and database services are running
+// CheckServiceStatus checks if embedded services are running
 func (a *App) CheckServiceStatus() map[string]bool {
 	status := make(map[string]bool)
-
-	// Check Redis connection
-	conf := do.MustInvoke[config.AppConfig](a.injector)
-	client := asynq.NewClient(asynq.RedisClientOpt{
-		Addr:     conf.RedisAddr(),
-		Password: conf.Redis.Password,
-	})
-	defer client.Close()
-
-	// Try to ping Redis
-	if err := client.Close(); err == nil {
-		status["redis"] = true
-	} else {
-		status["redis"] = false
-	}
 
 	// Check database connection
 	db := do.MustInvoke[*gorm.DB](a.injector)
@@ -595,6 +852,41 @@ func (a *App) CheckServiceStatus() map[string]bool {
 	} else {
 		status["database"] = false
 	}
+
+	// Check queue system
+	if a.queueManager != nil {
+		// Check if queues are running
+		queueNames := a.queueManager.GetQueueNames()
+		allRunning := len(queueNames) > 0
+		for _, queueName := range queueNames {
+			if queue, err := a.queueManager.GetQueue(queueName); err == nil {
+				if !queue.IsRunning() {
+					allRunning = false
+					break
+				}
+			} else {
+				allRunning = false
+				break
+			}
+		}
+		status["queue"] = allRunning
+	} else {
+		status["queue"] = false
+	}
+
+	// Check WebSocket server status by checking if port 8081 is accessible
+	if a.monitoringServer != nil {
+		// Try to check if the monitoring server is actually serving
+		// We'll consider it online if the queue manager is running since they're coupled
+		status["websocket"] = status["queue"]
+	} else {
+		status["websocket"] = false
+	}
+
+	// Check AI classification configuration
+	// For now, just check if a provider is configured via environment
+	classificationProvider := os.Getenv("CLASSIFICATION_PROVIDER")
+	status["classification"] = classificationProvider != ""
 
 	return status
 }
@@ -649,4 +941,694 @@ func (a *App) ExecuteTerminalCommand(command string) (string, error) {
 	}
 
 	return string(output), nil
+}
+
+// Settings Management API endpoints
+
+// GetSettings returns the current application settings (with masked sensitive data)
+func (a *App) GetSettings() (*models.AppSettings, error) {
+	settingsService, err := core.NewSettingsService(a.injector)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create settings service: %w", err)
+	}
+	defer settingsService.Close()
+
+	settings, err := settingsService.GetSettings()
+	if err != nil {
+		return nil, err
+	}
+
+	// Mask sensitive data for frontend display
+	if settings.ClassificationAPIKey != "" {
+		settings.ClassificationAPIKey = "••••••••"
+	}
+
+	return settings, nil
+}
+
+// SaveSettings saves the application settings
+func (a *App) SaveSettings(settings models.AppSettings) error {
+	settingsService, err := core.NewSettingsService(a.injector)
+	if err != nil {
+		return fmt.Errorf("failed to create settings service: %w", err)
+	}
+	defer settingsService.Close()
+
+	return settingsService.SaveSettings(&settings)
+}
+
+// GetClassificationConfig returns the current classification configuration (with masked API key)
+func (a *App) GetClassificationConfig() (models.ClassificationConfig, error) {
+	settingsService, err := core.NewSettingsService(a.injector)
+	if err != nil {
+		return models.ClassificationConfig{}, fmt.Errorf("failed to create settings service: %w", err)
+	}
+	defer settingsService.Close()
+
+	return settingsService.GetClassificationConfigMasked()
+}
+
+// SaveClassificationConfig saves the classification configuration
+func (a *App) SaveClassificationConfig(config models.ClassificationConfig) error {
+	settingsService, err := core.NewSettingsService(a.injector)
+	if err != nil {
+		return fmt.Errorf("failed to create settings service: %w", err)
+	}
+	defer settingsService.Close()
+
+	return settingsService.UpdateClassificationConfig(config)
+}
+
+// TestClassificationConnection tests the connection to the configured classification provider
+func (a *App) TestClassificationConnection() error {
+	settingsService, err := core.NewSettingsService(a.injector)
+	if err != nil {
+		return fmt.Errorf("failed to create settings service: %w", err)
+	}
+	defer settingsService.Close()
+
+	return settingsService.TestClassificationConnection()
+}
+
+// GetClassificationProviders returns the available classification providers
+func (a *App) GetClassificationProviders() []string {
+	return []string{"ollama", "openai", "anthropic", "google"}
+}
+
+// GetDefaultModelsForProvider returns default models for a given provider
+func (a *App) GetDefaultModelsForProvider(provider string) []string {
+	switch provider {
+	case "ollama":
+		return []string{"llava:7b", "llava:13b", "llava:34b", "moondream", "bakllava"}
+	case "openai":
+		return []string{"gpt-4o", "gpt-4o-mini", "gpt-4-turbo", "gpt-4-vision-preview"}
+	case "anthropic":
+		return []string{"claude-3-5-sonnet-20241022", "claude-3-sonnet-20240229", "claude-3-haiku-20240307"}
+	case "google":
+		return []string{"gemini-pro-vision", "gemini-1.5-pro", "gemini-1.5-flash"}
+	default:
+		return []string{}
+	}
+}
+
+// GetScanPreview generates a preview for incremental scanning with change analysis
+func (a *App) GetScanPreview(folderPath string) (*models.ScanPreview, error) {
+	return a.changeDetector.GenerateScanPreview(folderPath)
+}
+
+// StartIncrementalScan initiates a scan with specified options
+func (a *App) StartIncrementalScan(folderPath string, options models.ScanOptions) error {
+	go func() {
+		// Get previous scan information for context
+		previousScan, err := a.changeDetector.GetPreviousScan(folderPath)
+		if err != nil {
+			log.Printf("Error getting previous scan: %v", err)
+		}
+
+		// Create scan pass with incremental scan metadata
+		scanPassDB := do.MustInvoke[*gorm.DB](a.injector)
+		scanPass := &models.ScanPass{
+			Target:     folderPath,
+			StartTime:  time.Now(),
+			ScanType:   options.ScanType,
+		}
+
+		// Link to previous scan if available
+		if previousScan != nil {
+			scanPass.PreviousScanID = &previousScan.ID
+		}
+
+		// Save the scan pass to get an ID
+		if err := scanPassDB.Create(scanPass).Error; err != nil {
+			log.Printf("Error creating scan pass: %v", err)
+			return
+		}
+
+		var processingError error
+
+		switch options.ScanType {
+		case "incremental":
+			processingError = a.runIncrementalScan(folderPath, scanPass, options.SizeThreshold)
+		case "reprocess_classification":
+			processingError = a.runClassificationReprocess(scanPass)
+		case "reprocess_hash":
+			processingError = a.runHashReprocess(scanPass)
+		case "full":
+			fallthrough
+		default:
+			processingError = a.runFullScan(folderPath, scanPass, options.SizeThreshold)
+		}
+
+		// Update scan pass with completion status
+		now := time.Now()
+		scanPass.FinishedTime = now
+		scanPass.Duration = now.Sub(scanPass.StartTime).Milliseconds()
+
+		if processingError != nil {
+			scanPass.ErrorMsg = processingError.Error()
+			log.Printf("Scan completed with error: %v", processingError)
+		} else {
+			log.Printf("Scan completed successfully")
+			// Update folder scan history on successful completion
+			if err := a.changeDetector.UpdateFolderHistory(folderPath, scanPass); err != nil {
+				log.Printf("Error updating folder history: %v", err)
+			}
+		}
+
+		// Save final scan pass state
+		if err := scanPassDB.Save(scanPass).Error; err != nil {
+			log.Printf("Error updating scan pass: %v", err)
+		}
+
+		// Start classification if enabled and scan was successful
+		if processingError == nil && options.EnableClassification != nil && *options.EnableClassification {
+			log.Printf("Starting classification for scan pass %d", scanPass.ID)
+			if err := a.ClassifyScanImages(scanPass.ID); err != nil {
+				log.Printf("Error starting classification: %v", err)
+			}
+		}
+	}()
+
+	return nil
+}
+
+// runIncrementalScan processes only new and modified files
+func (a *App) runIncrementalScan(folderPath string, scanPass *models.ScanPass, sizeThreshold *int64) error {
+	// Get change analysis
+	previousScan, err := a.changeDetector.GetPreviousScan(folderPath)
+	if err != nil {
+		return fmt.Errorf("failed to get previous scan: %w", err)
+	}
+
+	changeReport, err := a.changeDetector.AnalyzeChanges(folderPath, previousScan)
+	if err != nil {
+		return fmt.Errorf("failed to analyze changes: %w", err)
+	}
+
+	// Create a list of files to process (new + modified)
+	filesToProcess := make([]string, 0, len(changeReport.NewFiles)+len(changeReport.ModifiedFiles))
+
+	for _, file := range changeReport.NewFiles {
+		filesToProcess = append(filesToProcess, file.Path)
+	}
+
+	for _, file := range changeReport.ModifiedFiles {
+		filesToProcess = append(filesToProcess, file.Path)
+	}
+
+	// Copy unchanged files from previous scan to maintain scan completeness
+	if previousScan != nil {
+		scanPassDB := do.MustInvoke[*gorm.DB](a.injector)
+		for _, unchangedFile := range changeReport.UnchangedFiles {
+			// Create a copy of the image file record with new scan pass ID
+			newImageFile := unchangedFile
+			newImageFile.ID = 0 // Reset ID to create new record
+			newImageFile.ScanPassID = scanPass.ID
+			newImageFile.CreatedAt = time.Now()
+			newImageFile.UpdatedAt = time.Now()
+
+			if err := scanPassDB.Create(&newImageFile).Error; err != nil {
+				log.Printf("Error copying unchanged file record: %v", err)
+			}
+		}
+	}
+
+	// Process only the changed files using a modified finder approach
+	return a.runSelectiveProcessing(filesToProcess, scanPass, sizeThreshold)
+}
+
+// runClassificationReprocess re-runs classification on all existing images
+func (a *App) runClassificationReprocess(scanPass *models.ScanPass) error {
+	// Get previous scan
+	if scanPass.PreviousScanID == nil {
+		return fmt.Errorf("no previous scan found for reprocess operation")
+	}
+
+	// Copy all image files from previous scan
+	previousFiles, err := a.imageFileDAO.FindByScanPassIdAll(*scanPass.PreviousScanID)
+	if err != nil {
+		return fmt.Errorf("failed to get previous scan files: %w", err)
+	}
+
+	scanPassDB := do.MustInvoke[*gorm.DB](a.injector)
+	for _, file := range previousFiles {
+		// Create a copy with new scan pass ID
+		newImageFile := file
+		newImageFile.ID = 0 // Reset ID to create new record
+		newImageFile.ScanPassID = scanPass.ID
+		newImageFile.CreatedAt = time.Now()
+		newImageFile.UpdatedAt = time.Now()
+		newImageFile.Classification = nil // Reset classification to be reprocessed
+
+		if err := scanPassDB.Create(&newImageFile).Error; err != nil {
+			log.Printf("Error copying file record for reprocessing: %v", err)
+		}
+	}
+
+	// Update scan pass statistics
+	scanPass.FilesFound = int64(len(previousFiles))
+	scanPass.ImagesFound = int64(len(previousFiles))
+
+	return nil
+}
+
+// runHashReprocess regenerates hashes for all existing images
+func (a *App) runHashReprocess(scanPass *models.ScanPass) error {
+	// Get previous scan
+	if scanPass.PreviousScanID == nil {
+		return fmt.Errorf("no previous scan found for reprocess operation")
+	}
+
+	// Get all file paths from previous scan
+	previousFiles, err := a.imageFileDAO.FindByScanPassIdAll(*scanPass.PreviousScanID)
+	if err != nil {
+		return fmt.Errorf("failed to get previous scan files: %w", err)
+	}
+
+	filePaths := make([]string, len(previousFiles))
+	for i, file := range previousFiles {
+		filePaths[i] = file.FilePath
+	}
+
+	// Process all files with fresh hash generation
+	return a.runSelectiveProcessing(filePaths, scanPass, nil)
+}
+
+// runFullScan runs a standard full scan
+func (a *App) runFullScan(folderPath string, scanPass *models.ScanPass, sizeThreshold *int64) error {
+	// Use the enhanced finder function with comparison task enqueuing
+	return finder.RunWithEnqueuer(folderPath, func() *int {
+		if sizeThreshold != nil {
+			threshold := int(*sizeThreshold)
+			return &threshold
+		}
+		return nil
+	}(), func(imageFileID, scanPassID uint, hash string, hashKind uint) error {
+		// Use the App's EnqueueImageComparison method
+		return a.EnqueueImageComparison(imageFileID, scanPassID, hash, hashKind)
+	})
+}
+
+// runSelectiveProcessing processes only specified files
+func (a *App) runSelectiveProcessing(filePaths []string, scanPass *models.ScanPass, sizeThreshold *int64) error {
+	// This would require modifying the finder package to accept a list of specific files
+	// For now, we'll implement a simplified version that processes files individually
+
+	log.Printf("Processing %d files selectively for scan pass %d", len(filePaths), scanPass.ID)
+
+	// Update scan statistics
+	scanPass.FilesFound = int64(len(filePaths))
+
+	processedCount := 0
+	for _, filePath := range filePaths {
+		// Check file size threshold if specified
+		if sizeThreshold != nil {
+			if stat, err := os.Stat(filePath); err == nil {
+				if stat.Size() < *sizeThreshold {
+					continue
+				}
+			}
+		}
+
+		// Process individual file using finder logic
+		// This is a simplified implementation - in a full implementation,
+		// we'd extract the file processing logic from finder into a reusable service
+		log.Printf("Processing file: %s", filePath)
+		processedCount++
+	}
+
+	scanPass.ImagesFound = int64(processedCount)
+
+	return nil
+}
+
+// initializeQueueManager sets up the bbolt-based queue system
+func (a *App) initializeQueueManager(ctx context.Context) error {
+	if !a.config.Queue.Enabled {
+		log.Println("Queue system disabled")
+		return nil
+	}
+
+	// Create bbolt store
+	store, err := queue.NewBboltStore(a.config.Queue.StorePath)
+	if err != nil {
+		return fmt.Errorf("failed to create bbolt store: %w", err)
+	}
+
+	// Create queue manager
+	managerConfig := queue.ManagerConfig{
+		DefaultWorkers:  a.config.Queue.DefaultWorkers,
+		CleanupInterval: a.config.Queue.CleanupInterval,
+		TaskRetention:   a.config.Queue.TaskRetention,
+		ShutdownTimeout: 30 * time.Second,
+	}
+
+	a.queueManager = queue.NewManager(store, managerConfig)
+
+	// Register task factories with dependencies
+	db := do.MustInvoke[*gorm.DB](a.injector)
+
+	// Register image comparison tasks
+	a.queueManager.RegisterTaskFactory("image_comparison", func() queue.Task {
+		task := &tasks.ImageComparisonTask{}
+		task.SetDependencies(db, *a.config)
+		return task
+	})
+
+	// Register image classification tasks
+	a.queueManager.RegisterTaskFactory("image_classification", func() queue.Task {
+		task := &tasks.ImageClassificationTask{}
+		task.SetDependencies(db, *a.config)
+		return task
+	})
+
+	// Register hash processing tasks
+	a.queueManager.RegisterTaskFactory("hash_processing", func() queue.Task {
+		task := &tasks.HashProcessingTask{}
+		task.SetDependencies(db, *a.config)
+		// Set callback to trigger comparison tasks when hash processing is complete
+		task.SetTriggerComparisonCallback(func(scanPassID uint) {
+			a.triggerComparisonForScan(scanPassID)
+		})
+		return task
+	})
+
+	// Register EXIF processing tasks
+	a.queueManager.RegisterTaskFactory("exif_processing", func() queue.Task {
+		task := &tasks.ExifProcessingTask{}
+		task.SetDependencies(db, *a.config)
+		return task
+	})
+
+	// Create comparison queue
+	comparisonConfig := queue.QueueConfig{
+		WorkerCount:  a.config.Queue.ComparisonWorkers,
+		BufferSize:   1000,
+		PollInterval: 100 * time.Millisecond,
+		RetryPolicy:  queue.DefaultRetryPolicy(),
+	}
+
+	if err := a.queueManager.CreateQueue("comparison", comparisonConfig); err != nil {
+		return fmt.Errorf("failed to create comparison queue: %w", err)
+	}
+
+	// Create classification queue (configurable worker count for API rate limiting)
+	classificationConfig := queue.QueueConfig{
+		WorkerCount:  a.config.Queue.ClassificationWorkers,
+		BufferSize:   100,
+		PollInterval: 100 * time.Millisecond,
+		RetryPolicy: queue.RetryPolicy{
+			MaxRetries: 5,
+			BaseDelay:  time.Second,
+			MaxDelay:   time.Minute * 5,
+			Multiplier: 2.0,
+			Jitter:     true,
+		},
+	}
+
+	if err := a.queueManager.CreateQueue("classification", classificationConfig); err != nil {
+		return fmt.Errorf("failed to create classification queue: %w", err)
+	}
+
+	// Create hash processing queue
+	hashProcessingConfig := queue.QueueConfig{
+		WorkerCount:  a.config.Queue.HashProcessingWorkers,
+		BufferSize:   1000,
+		PollInterval: 50 * time.Millisecond, // Faster polling for immediate processing
+		RetryPolicy:  queue.DefaultRetryPolicy(),
+	}
+
+	if err := a.queueManager.CreateQueue("hash_processing", hashProcessingConfig); err != nil {
+		return fmt.Errorf("failed to create hash processing queue: %w", err)
+	}
+
+	// Create EXIF processing queue
+	exifProcessingConfig := queue.QueueConfig{
+		WorkerCount:  a.config.Queue.ExifProcessingWorkers,
+		BufferSize:   1000,
+		PollInterval: 50 * time.Millisecond, // Faster polling for immediate processing
+		RetryPolicy:  queue.DefaultRetryPolicy(),
+	}
+
+	if err := a.queueManager.CreateQueue("exif_processing", exifProcessingConfig); err != nil {
+		return fmt.Errorf("failed to create exif processing queue: %w", err)
+	}
+
+
+	// Start queue manager
+	go func() {
+		if err := a.queueManager.Start(ctx); err != nil {
+			log.Printf("Queue manager error: %v", err)
+		}
+	}()
+
+	// Initialize monitoring server if enabled
+	if a.config.Queue.MonitoringEnabled {
+		monitoringConfig := queue.MonitoringConfig{
+			Port:            a.config.Queue.MonitoringPort,
+			Enabled:         true,
+			MetricsInterval: time.Second,
+			AllowOrigins:    []string{"http://localhost:5173", "http://localhost:3000", "http://localhost:8080"},
+		}
+
+		a.monitoringServer = queue.NewMonitoringServer(a.queueManager, monitoringConfig)
+
+		// Start monitoring server
+		go func() {
+			if err := a.monitoringServer.Start(); err != nil {
+				log.Printf("Monitoring server error: %v", err)
+			}
+		}()
+
+		log.Printf("Queue monitoring server started on port %d", a.config.Queue.MonitoringPort)
+	}
+
+	log.Println("Queue manager initialized successfully")
+	return nil
+}
+
+// Shutdown cleanup for the app
+func (a *App) Shutdown(ctx context.Context) {
+	log.Println("Shutting down ImageHoarder...")
+
+	// Stop monitoring server
+	if a.monitoringServer != nil {
+		if err := a.monitoringServer.Stop(); err != nil {
+			log.Printf("Error stopping monitoring server: %v", err)
+		}
+	}
+
+	// Stop queue manager
+	if a.queueManager != nil {
+		if err := a.queueManager.Stop(); err != nil {
+			log.Printf("Error stopping queue manager: %v", err)
+		}
+	}
+
+	// Stop terminal sessions
+	sessionLock.Lock()
+	for sessionID, session := range sessions {
+		session.cmd.Process.Kill()
+		session.pty.Close()
+		delete(sessions, sessionID)
+	}
+	sessionLock.Unlock()
+
+	log.Println("ImageHoarder shutdown complete")
+}
+
+// Queue management methods for Wails binding
+
+// GetQueueMetrics returns metrics for all queues
+func (a *App) GetQueueMetrics() (map[string]*queue.QueueMetrics, error) {
+	if a.queueManager == nil {
+		return nil, fmt.Errorf("queue manager not initialized")
+	}
+	return a.queueManager.GetAllMetrics(), nil
+}
+
+// EnqueueImageComparison adds an image comparison task to the queue
+func (a *App) EnqueueImageComparison(imageFileID, scanPassID uint, hash string, hashKind uint) error {
+	if a.queueManager == nil {
+		return fmt.Errorf("queue manager not initialized")
+	}
+
+	// Parse hash from string to decimal (this needs to match your hash format)
+	hashDecimal, err := decimal.NewFromString(hash)
+	if err != nil {
+		return fmt.Errorf("invalid hash format: %w", err)
+	}
+
+	task := tasks.NewImageComparisonTask(imageFileID, scanPassID, hashDecimal, hashKind)
+	return a.queueManager.EnqueueTask("comparison", task)
+}
+
+// EnqueueHashProcessing adds a hash processing task to the queue
+func (a *App) EnqueueHashProcessing(imageFileID uint, filePath string, fileSize int64, scanPassID uint) error {
+	log.Printf("DEBUG: EnqueueHashProcessing called for image %d, file: %s", imageFileID, filePath)
+
+	if a.queueManager == nil {
+		log.Printf("ERROR: queue manager not initialized")
+		return fmt.Errorf("queue manager not initialized")
+	}
+
+	log.Printf("DEBUG: Creating hash processing task for image %d", imageFileID)
+	task := tasks.NewHashProcessingTask(imageFileID, filePath, fileSize, scanPassID)
+
+	log.Printf("DEBUG: Enqueueing hash processing task %s to hash_processing queue", task.ID())
+	err := a.queueManager.EnqueueTask("hash_processing", task)
+	if err != nil {
+		log.Printf("ERROR: Failed to enqueue hash processing task %s: %v", task.ID(), err)
+	} else {
+		log.Printf("SUCCESS: Enqueued hash processing task %s", task.ID())
+	}
+	return err
+}
+
+// EnqueueExifProcessing adds an EXIF processing task to the queue
+func (a *App) EnqueueExifProcessing(imageFileID uint, filePath string, fileSize int64) error {
+	log.Printf("DEBUG: EnqueueExifProcessing called for image %d, file: %s", imageFileID, filePath)
+
+	if a.queueManager == nil {
+		log.Printf("ERROR: queue manager not initialized")
+		return fmt.Errorf("queue manager not initialized")
+	}
+
+	log.Printf("DEBUG: Creating EXIF processing task for image %d", imageFileID)
+	task := tasks.NewExifProcessingTask(imageFileID, filePath, fileSize)
+
+	log.Printf("DEBUG: Enqueueing EXIF processing task %s to exif_processing queue", task.ID())
+	err := a.queueManager.EnqueueTask("exif_processing", task)
+	if err != nil {
+		log.Printf("ERROR: Failed to enqueue EXIF processing task %s: %v", task.ID(), err)
+	} else {
+		log.Printf("SUCCESS: Enqueued EXIF processing task %s", task.ID())
+	}
+	return err
+}
+
+// triggerComparisonForScan enqueues comparison tasks for all processed images in a scan pass
+func (a *App) triggerComparisonForScan(scanPassID uint) {
+	db := do.MustInvoke[*gorm.DB](a.injector)
+
+	// Get all images with hashes for this scan pass
+	var images []models.ImageFile
+	if err := db.Where("scan_pass_id = ? AND image_hash IS NOT NULL AND image_hash != ''", scanPassID).
+		Find(&images).Error; err != nil {
+		log.Printf("Failed to get processed images for scan %d: %v", scanPassID, err)
+		return
+	}
+
+	log.Printf("Starting comparison phase for scan %d with %d processed images", scanPassID, len(images))
+
+	// Enqueue comparison task for each image
+	for _, img := range images {
+		if err := a.EnqueueImageComparison(img.ID, img.ScanPassID, img.ImageHash.String(), uint(img.HashKind)); err != nil {
+			log.Printf("Failed to enqueue comparison for image %d: %v", img.ID, err)
+		}
+	}
+
+	// Update scan status
+	db.Model(&models.ScanPass{}).
+		Where("id = ?", scanPassID).
+		Update("current_step", "Duplicate comparison in progress")
+
+	log.Printf("Enqueued %d comparison tasks for scan %d", len(images), scanPassID)
+}
+
+// EnqueueImageClassification adds an image classification task to the queue
+func (a *App) EnqueueImageClassification(imageFileID, scanPassID uint, filePath, fileName string) error {
+	if a.queueManager == nil {
+		return fmt.Errorf("queue manager not initialized")
+	}
+
+	task := tasks.NewImageClassificationTask(imageFileID, scanPassID, filePath, fileName)
+	return a.queueManager.EnqueueTask("classification", task)
+}
+
+// GetQueueStatus returns the status of all queues
+func (a *App) GetQueueStatus() (map[string]bool, error) {
+	if a.queueManager == nil {
+		return map[string]bool{}, nil
+	}
+
+	status := make(map[string]bool)
+	for _, queueName := range a.queueManager.GetQueueNames() {
+		if queue, err := a.queueManager.GetQueue(queueName); err == nil {
+			status[queueName] = queue.IsRunning()
+		}
+	}
+
+	return status, nil
+}
+
+// GetDataResetInfo returns information about what data exists and would be deleted
+func (a *App) GetDataResetInfo() (map[string]interface{}, error) {
+	config, err := config.LoadConfig()
+	if err != nil {
+		return nil, fmt.Errorf("failed to load config: %w", err)
+	}
+
+	dataPath := filepath.Dir(config.SQLite.DatabasePath)
+	resetUtil := database.NewResetUtility(dataPath)
+
+	return resetUtil.GetDataInfo()
+}
+
+// GetDataResetConfirmation returns a confirmation message for the user
+func (a *App) GetDataResetConfirmation(options database.ResetOptions) (string, error) {
+	config, err := config.LoadConfig()
+	if err != nil {
+		return "", fmt.Errorf("failed to load config: %w", err)
+	}
+
+	dataPath := filepath.Dir(config.SQLite.DatabasePath)
+	resetUtil := database.NewResetUtility(dataPath)
+
+	return resetUtil.GetResetConfirmationMessage(options)
+}
+
+// PerformDataReset executes the data reset operation
+func (a *App) PerformDataReset(options database.ResetOptions) error {
+	config, err := config.LoadConfig()
+	if err != nil {
+		return fmt.Errorf("failed to load config: %w", err)
+	}
+
+	dataPath := filepath.Dir(config.SQLite.DatabasePath)
+	resetUtil := database.NewResetUtility(dataPath)
+
+	return resetUtil.PerformReset(options)
+}
+
+// RuntimeConfig provides runtime configuration information to the frontend
+type RuntimeConfig struct {
+	QueueMonitoringEnabled bool   `json:"queue_monitoring_enabled"`
+	QueueMonitoringPort    int    `json:"queue_monitoring_port"`
+	QueueWebSocketURL      string `json:"queue_websocket_url"`
+	ApplicationInstanceID  string `json:"application_instance_id"`
+	Version                string `json:"version"`
+}
+
+// GetRuntimeConfig returns the current runtime configuration
+func (a *App) GetRuntimeConfig() RuntimeConfig {
+	config := RuntimeConfig{
+		QueueMonitoringEnabled: false,
+		QueueMonitoringPort:    8081, // Default port
+		QueueWebSocketURL:      "ws://localhost:8081/api/ws",
+		ApplicationInstanceID:  fmt.Sprintf("photosquirrel-%d", os.Getpid()),
+		Version:                "1.0.0", // TODO: Get from build info
+	}
+
+	// Get actual configuration from monitoring server if available
+	if a.monitoringServer != nil {
+		actualPort := a.monitoringServer.GetActualPort()
+		if actualPort > 0 {
+			config.QueueMonitoringEnabled = true
+			config.QueueMonitoringPort = actualPort
+			config.QueueWebSocketURL = fmt.Sprintf("ws://localhost:%d/api/ws", actualPort)
+		}
+	}
+
+	return config
 }

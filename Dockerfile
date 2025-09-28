@@ -14,7 +14,7 @@ COPY frontend/ .
 RUN npm run build
 
 # Build stage for Go backend
-FROM --platform=$BUILDPLATFORM golang:1.21-alpine AS backend-builder
+FROM --platform=$BUILDPLATFORM golang:1.25-alpine AS backend-builder
 
 # Install build dependencies
 RUN apk add --no-cache \

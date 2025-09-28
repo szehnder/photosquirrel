@@ -29,17 +29,24 @@ func (d *ImageFileDAO) Find(id uint) (models.ImageFile, error) {
 }
 
 func (d *ImageFileDAO) FindByScanPassId(scanPassID uint, page int, pageSize int, sortBy string, sortOrder string) ([]models.ImageFile, int64, error) {
+	fmt.Printf("FindByScanPassId called with: scanPassID=%d, page=%d, pageSize=%d, sortBy=%s, sortOrder=%s\n", scanPassID, page, pageSize, sortBy, sortOrder)
+
 	// Validate sort parameters
-	validSortFields := map[string]bool{
-		"file_name":   true,
-		"file_size":   true,
-		"created_at":  true,
-		"modified_at": true,
+	validSortFields := map[string]string{
+		"filename":    "file_name",   // Frontend sends "filename", map to database column
+		"file_name":   "file_name",   // Also accept direct database column name
+		"file_size":   "file_size",
+		"created_at":  "created_at",
+		"modified_at": "modified_at",
 	}
 
-	if !validSortFields[sortBy] {
+	if mappedField, exists := validSortFields[sortBy]; exists {
+		sortBy = mappedField
+	} else {
 		sortBy = "created_at" // Default sort field
 	}
+
+	fmt.Printf("Using sortBy=%s after validation\n", sortBy)
 
 	if sortOrder != "asc" && sortOrder != "desc" {
 		sortOrder = "desc" // Default sort order
@@ -54,6 +61,8 @@ func (d *ImageFileDAO) FindByScanPassId(scanPassID uint, page int, pageSize int,
 		return nil, 0, fmt.Errorf("failed to count image files for scan pass id %d: %w", scanPassID, err)
 	}
 
+	fmt.Printf("Total count for scan_pass_id %d: %d\n", scanPassID, total)
+
 	// Get paginated results
 	var images []models.ImageFile
 	query := d.db.Where("scan_pass_id = ?", scanPassID).
@@ -65,5 +74,15 @@ func (d *ImageFileDAO) FindByScanPassId(scanPassID uint, page int, pageSize int,
 		return nil, 0, fmt.Errorf("failed to find image files for scan pass id %d: %w", scanPassID, err)
 	}
 
+	fmt.Printf("Found %d images for scan_pass_id %d (offset=%d, limit=%d)\n", len(images), scanPassID, offset, pageSize)
+
 	return images, total, nil
+}
+
+func (d *ImageFileDAO) FindByScanPassIdAll(scanPassID uint) ([]models.ImageFile, error) {
+	var images []models.ImageFile
+	if err := d.db.Where("scan_pass_id = ?", scanPassID).Find(&images).Error; err != nil {
+		return nil, fmt.Errorf("failed to find all image files for scan pass id %d: %w", scanPassID, err)
+	}
+	return images, nil
 }

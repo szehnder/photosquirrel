@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Photo Squirrel is a desktop application built with Go (backend) and Svelte (frontend) using the Wails framework for cross-platform desktop deployment. It finds and manages duplicate images using perceptual hashing, EXIF analysis, and AI-powered classification.
 
+The main reason this application exists is because I have collected many images files over time, and in some cases I didn't know if I had already saved the images or photo library to my hard drive, so in an abundance of caution, I likely stored copies upon copies of things. Now finding anything I actually care about or organizing them is really hard.  I need this app to help me sift through the trolls of image files that I have, identify duplicates and help me clean them up, but above all else I need it to be careful and help ME be careful to not lose something really important like photos of my child, key moments and people, pets, etc.  The things that really matter.  It's a tool designed to efficiently let me process my image collection, organize it, and do it in a way that's really transparent and careful so I don't delete something I'll regret later.  As an example, it's probably better to separate the duplicates found into their own place, vs. truly deleting them.  I can do that later if I want to.  But getting to a clean folder of deduplicated photos with rich information about them and organized by year, searchable by labels etc is key.
+
 ## Core Development Commands
 
 ### Building and Running

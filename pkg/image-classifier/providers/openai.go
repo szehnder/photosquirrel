@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/szehnder/imagehoarder/pkg/image-classifier"
+	"github.com/szehnder/imagehoarder/pkg/interfaces"
 )
 
 type OpenAIProvider struct {
@@ -24,12 +24,12 @@ type OpenAIProvider struct {
 }
 
 type OpenAIRequest struct {
-	Model     string    `json:"model"`
-	Messages  []Message `json:"messages"`
-	MaxTokens int       `json:"max_tokens"`
+	Model     string           `json:"model"`
+	Messages  []OpenAIMessage  `json:"messages"`
+	MaxTokens int              `json:"max_tokens"`
 }
 
-type Message struct {
+type OpenAIMessage struct {
 	Role    string    `json:"role"`
 	Content []Content `json:"content"`
 }
@@ -59,7 +59,7 @@ type Usage struct {
 	TotalTokens int `json:"total_tokens"`
 }
 
-func NewOpenAIProvider(config image_classifier.ClassificationConfig) (*OpenAIProvider, error) {
+func NewOpenAIProvider(config interfaces.ClassificationConfig) (*OpenAIProvider, error) {
 	apiKey := config.APIKey
 	if apiKey == "" {
 		apiKey = os.Getenv("OPENAI_API_KEY")
@@ -155,7 +155,7 @@ Respond with only the category names separated by commas, no explanations. For e
 
 	request := OpenAIRequest{
 		Model: p.model,
-		Messages: []Message{
+		Messages: []OpenAIMessage{
 			{
 				Role: "user",
 				Content: []Content{

@@ -3,8 +3,6 @@ package performance
 import (
 	"fmt"
 	"runtime"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
 )

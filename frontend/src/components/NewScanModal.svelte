@@ -1,11 +1,12 @@
 <script lang="ts">
     import { OpenDirectoryDialog } from '../../wailsjs/go/app/App.js';
+    import LearnMore from './LearnMore.svelte';
 
     export let selectedFolder: string;
     export let onClose: () => void;
     export let onStart: (sizeThreshold?: number, enableClassification?: boolean) => void;
     
-    let sizeThreshold: number = 100000; // Default value
+    let sizeThreshold: number = 1; // Default value
     let useCustomSizeThreshold = false;
     let enableClassification = false;
 
@@ -36,15 +37,16 @@
         role="document"
         aria-labelledby="modal-title"
     >
-        <h2 id="modal-title" class="text-xl font-bold mb-4">Start New Scan</h2>
+        <h2 id="modal-title" class="text-xl font-bold mb-4">📁 Scan Folder for Images</h2>
+        <p class="text-sm text-gray-600 dark:text-gray-300 mb-6">Find duplicates and organize your photos automatically</p>
         <div class="modal-body">
             <div class="folder-input-group">
                 <label for="folder-path" class="sr-only">Folder path to scan</label>
-                <input 
-                    type="text" 
-                    id="folder-path" 
+                <input
+                    type="text"
+                    id="folder-path"
                     bind:value={selectedFolder}
-                    placeholder="Enter folder path to scan..."
+                    placeholder="Choose a folder containing images..."
                     aria-required="true"
                 />
                 <button 
@@ -59,41 +61,43 @@
             
             <div class="size-threshold-group">
                 <label class="checkbox-label">
-                    <input 
-                        type="checkbox" 
+                    <input
+                        type="checkbox"
                         bind:checked={useCustomSizeThreshold}
-                        aria-label="Use custom size threshold"
+                        aria-label="Set minimum file size"
                     />
-                    <span>Use custom size threshold</span>
+                    <span>Set minimum file size</span>
+                    <LearnMore topic="file-size-threshold" position="bottom" />
                 </label>
-                
+
                 {#if useCustomSizeThreshold}
                     <div class="size-input-group">
-                        <label for="size-threshold" class="sr-only">Size threshold in bytes</label>
-                        <input 
-                            type="number" 
-                            id="size-threshold" 
+                        <label for="size-threshold" class="sr-only">Minimum file size in bytes</label>
+                        <input
+                            type="number"
+                            id="size-threshold"
                             bind:value={sizeThreshold}
-                            placeholder="Size threshold in bytes"
+                            placeholder="File size in bytes"
                             min="0"
                             aria-required="true"
                         />
-                        <span class="size-hint">bytes (minimum file size to include)</span>
+                        <span class="size-hint">bytes (skip files smaller than this)</span>
                     </div>
                 {/if}
             </div>
 
             <div class="classification-group">
                 <label class="checkbox-label">
-                    <input 
-                        type="checkbox" 
+                    <input
+                        type="checkbox"
                         bind:checked={enableClassification}
-                        aria-label="Enable image classification"
+                        aria-label="Enable AI categorization"
                     />
-                    <span>Enable image classification (requires Ollama with llava model)</span>
+                    <span>🤖 Enable AI categorization</span>
+                    <LearnMore topic="ai-classification" position="bottom" />
                 </label>
                 <p class="classification-hint">
-                    Uses AI to categorize images as logo, icon, people, nature, photo, diagram, screenshot, etc.
+                    Automatically sorts images as photos, screenshots, logos, documents, and more
                 </p>
             </div>
         </div>
@@ -105,13 +109,13 @@
             >
                 Cancel
             </button>
-            <button 
-                class="modal-button confirm" 
-                on:click={() => onStart(useCustomSizeThreshold ? sizeThreshold : undefined, enableClassification)} 
+            <button
+                class="modal-button confirm"
+                on:click={() => onStart(useCustomSizeThreshold ? sizeThreshold : undefined, enableClassification)}
                 disabled={!selectedFolder}
-                aria-label="Start scan"
+                aria-label="Analyze folder for images"
             >
-                Start Scan
+                📊 Analyze Folder
             </button>
         </div>
     </div>
@@ -195,6 +199,10 @@
         cursor: pointer;
         font-size: 0.875rem;
         color: var(--color-text, #1a1a1a);
+    }
+
+    .checkbox-label span {
+        flex: 1;
     }
 
     .checkbox-label input[type="checkbox"] {
