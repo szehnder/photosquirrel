@@ -23,4 +23,11 @@ type PotentialMatchDAO interface {
 type ImageFileDAO interface {
 	Find(id uint) (models.ImageFile, error)
 	FindByScanPassId(scanPassID uint, page int, pageSize int, sortBy string, sortOrder string) ([]models.ImageFile, int64, error)
+	FindByScanPassIdAll(scanPassID uint) ([]models.ImageFile, error)
+}
+
+type FolderScanHistoryDAO interface {
+	Find(folderPath string) (*models.FolderScanHistory, error)
+	CreateOrUpdate(history *models.FolderScanHistory) error
+	Delete(folderPath string) error
 }

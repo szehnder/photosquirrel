@@ -19,7 +19,10 @@ var finderCmd = &cobra.Command{
 		viper.BindPFlag("concurrent_workers", cmd.Flags().Lookup("concurrent-workers"))
 
 		// Set up dependencies
-		injector := config.SetupDependencies(false)
+		injector, err := config.SetupDependencies(false)
+		if err != nil {
+			panic(err)
+		}
 
 		// Set the injector as the default for the finder
 		config.SetDefaultInjector(injector)
@@ -31,7 +34,7 @@ var finderCmd = &cobra.Command{
 
 func init() {
 	finderCmd.PersistentFlags().Int("distance-threshold", 1000, "Sets how far apart the hash can be to consider an item a 'match'")
-	finderCmd.PersistentFlags().Int("size-threshold", 1000000, "Sets how far apart the size can be to consider an item a 'match'")
+	finderCmd.PersistentFlags().Int("size-threshold", 10, "Sets how far apart the size can be to consider an item a 'match'")
 	finderCmd.PersistentFlags().Int("concurrent-workers", 50, "Sets how many concurrent workers to use")
 	rootCmd.AddCommand(finderCmd)
 }

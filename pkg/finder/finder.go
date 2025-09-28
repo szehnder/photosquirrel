@@ -3,7 +3,6 @@ package finder
 import (
 	"context"
 	"fmt"
-	"log"
 	"strings"
 
 	"github.com/rwcarlsen/goexif/exif"
@@ -37,6 +36,11 @@ type ProcessImageResult struct {
 }
 
 func Run(folder string, sizeThreshold *int) error {
+	return RunWithEnqueuer(folder, sizeThreshold, nil)
+}
+
+// RunWithEnqueuer allows passing a custom enqueue function for comparison tasks
+func RunWithEnqueuer(folder string, sizeThreshold *int, enqueueComparisonFunc func(uint, uint, string, uint) error) error {
 	injector := do.DefaultInjector
 	conf := do.MustInvoke[config.AppConfig](injector)
 
@@ -56,6 +60,9 @@ func Run(folder string, sizeThreshold *int) error {
 		SizeThreshold:     uint(scanSizeThreshold),
 		DistanceThreshold: uint(conf.DistanceThreshold),
 		ConcurrentWorkers: uint(conf.ConcurrentWorkers),
+		Status:            "scanning",
+		CurrentStep:       "Looking for images in folder...",
+		ImagesProcessed:   0,
 	}
 	fmt.Println("----------------[Configuration]--------------------")
 	fmt.Println("Size threshold: ", scanSizeThreshold)
@@ -87,6 +94,8 @@ func Run(folder string, sizeThreshold *int) error {
 	fmt.Println("Done enqueuing images to process.")
 	scan.FilesFound = int64(fileCounter)
 	scan.ImagesFound = int64(len(images))
+	scan.Status = "processing"
+	scan.CurrentStep = "Processing image hashes and metadata..."
 	query = db.Save(&scan)
 	if query.Error != nil {
 		return query.Error
@@ -116,7 +125,7 @@ func Run(folder string, sizeThreshold *int) error {
 	enhancedWP.Start()
 
 	// This go routine listens for results from the worker pool
-	go ProcessImagesOrchestrator(p, "Processing Hashes and Exif Info", taskCount, waitC, resultC)
+	go ProcessImagesOrchestrator(p, "Processing Hashes and Exif Info", taskCount, waitC, resultC, db, scan.ID)
 	go func() {
 		for i, img := range images {
 			// Assign priorities based on file size (larger files get higher priority)
@@ -143,8 +152,8 @@ func Run(folder string, sizeThreshold *int) error {
 	enhancedWP.Stop()
 
 	comparisonWp := workerpool.NewBasicWorkerPool(conf.ConcurrentWorkers, nil)
-	go ProcessImagesOrchestrator(p, "Looking for Dupes", taskCount, waitC, resultC)
-	go FindPotentialMatches(images, resultC, p, conf, db, comparisonWp)
+	go ProcessImagesOrchestrator(p, "Looking for Dupes", taskCount, waitC, resultC, db, scan.ID)
+	go FindPotentialMatches(images, resultC, p, conf, db, comparisonWp, enqueueComparisonFunc)
 	<-waitC
 	comparisonWp.Stop()
 
@@ -155,6 +164,9 @@ func Run(folder string, sizeThreshold *int) error {
 	scan.PotentialMatches = uint(cnt)
 	scan.FinishedTime = time.Now()
 	scan.Duration = scan.FinishedTime.Sub(scan.StartTime).Nanoseconds()
+	scan.Status = "completed"
+	scan.CurrentStep = "Scan completed successfully"
+	scan.ImagesProcessed = scan.ImagesFound // Ensure all images are marked as processed
 	if err := db.Save(&scan).Error; err != nil {
 		return fmt.Errorf("Error saving scan pass: %w", err)
 	}
@@ -335,7 +347,7 @@ func extractImageDimensionsOptimized(path string, fileSize int64) (int, int, err
 }
 
 // This function listens for results from the worker pool
-func ProcessImagesOrchestrator(p *mpb.Progress, title string, taskCount int, waitC chan bool, resultC chan ProcessImageResult) {
+func ProcessImagesOrchestrator(p *mpb.Progress, title string, taskCount int, waitC chan bool, resultC chan ProcessImageResult, db *gorm.DB, scanID uint) {
 	var errorCount int
 	// Listen for responses from the worker pool
 	//progressbar.Default(int64(taskCount), "Hashing images")
@@ -357,6 +369,14 @@ func ProcessImagesOrchestrator(p *mpb.Progress, title string, taskCount int, wai
 			errorCount++
 		}
 
+		// Update progress in database every 10 images or on completion
+		if i%10 == 0 || i == taskCount-1 {
+			db.Model(&models.ScanPass{}).Where("id = ?", scanID).Updates(map[string]interface{}{
+				"images_processed": i + 1,
+				"updated_at":      time.Now(),
+			})
+		}
+
 		if i == taskCount-1 {
 			pb.SetCurrent(int64(taskCount))
 			waitC <- true
@@ -365,28 +385,32 @@ func ProcessImagesOrchestrator(p *mpb.Progress, title string, taskCount int, wai
 	}
 }
 
-func FindPotentialMatches(images []models.ImageFile, resultC chan<- ProcessImageResult, p *mpb.Progress, conf config.AppConfig, db *gorm.DB, wp workerpool.WorkerPool) {
+func FindPotentialMatches(images []models.ImageFile, resultC chan<- ProcessImageResult, p *mpb.Progress, conf config.AppConfig, db *gorm.DB, wp workerpool.WorkerPool, enqueueComparisonFunc func(uint, uint, string, uint) error) {
 	proc := tasks.ImageComparator{
 		Conf: conf,
 		DB:   db,
 	}
 	wp.SetProcessorFunc(func(img models.ImageFile) {
-		payload := tasks.ImageComparePayload{
-			ImageFileId: img.ID,
-			ScanPassId:  img.ScanPassID,
-			ImageHash:   img.ImageHash,
-			HashKind:    uint(img.HashKind),
+		var err error
+		if enqueueComparisonFunc != nil {
+			// Enqueue the comparison task instead of processing directly
+			err = enqueueComparisonFunc(img.ID, img.ScanPassID, img.ImageHash.String(), uint(img.HashKind))
+		} else {
+			// Fall back to direct processing (legacy behavior)
+			payload := tasks.ImageComparePayload{
+				ImageFileId: img.ID,
+				ScanPassId:  img.ScanPassID,
+				ImageHash:   img.ImageHash,
+				HashKind:    uint(img.HashKind),
+			}
+			err = proc.ImageComparisonHandler(payload)
 		}
-		err := proc.ImageComparisonHandler(payload)
 		resultC <- ProcessImageResult{img.ID, err}
-
 	})
 	wp.Run()
 
-	go func() {
-		for _, img := range images {
-			wp.AddTask(img)
-		}
-	}()
-
+	// Add all tasks synchronously to avoid race condition with wp.Stop()
+	for _, img := range images {
+		wp.AddTask(img)
+	}
 }

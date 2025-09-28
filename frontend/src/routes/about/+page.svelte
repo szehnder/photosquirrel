@@ -2,6 +2,7 @@
     import { onMount } from 'svelte';
     import { app } from '../../../wailsjs/go/models';
     import { GetConfig, CheckServiceStatus, OpenAsyncMon } from '../../../wailsjs/go/app/App.js';
+    import PageSubHeader from '../../components/PageSubHeader.svelte';
     
     let config: app.ConfigResponse | null = null;
     let error: string | null = null;
@@ -32,8 +33,12 @@
     }
 </script>
 
+<PageSubHeader
+    title="About"
+    subtitle="Application configuration and system information"
+/>
+
 <div class="about-container">
-    <h1>About</h1>
     
     {#if error}
         <div class="error-message">
@@ -59,37 +64,45 @@
         </div>
 
         <div class="config-section">
-            <h2>Database Configuration</h2>
+            <h2>Data Storage</h2>
             <div class="config-grid">
                 <div class="config-item">
-                    <span class="label">Host</span>
-                    <span class="value">{config.psql.host}</span>
+                    <span class="label">Database Type</span>
+                    <span class="value">SQLite (Embedded)</span>
                 </div>
                 <div class="config-item">
-                    <span class="label">Port</span>
-                    <span class="value">{config.psql.port}</span>
+                    <span class="label">Data Directory</span>
+                    <span class="value">./data/</span>
                 </div>
                 <div class="config-item">
-                    <span class="label">Database</span>
-                    <span class="value">{config.psql.database}</span>
+                    <span class="label">Queue Storage</span>
+                    <span class="value">./data/queues.db</span>
                 </div>
                 <div class="config-item">
-                    <span class="label">Options</span>
-                    <span class="value">{config.psql.options}</span>
+                    <span class="label">Backup Location</span>
+                    <span class="value">./data/backups/</span>
                 </div>
             </div>
         </div>
 
         <div class="config-section">
-            <h2>Redis Configuration</h2>
+            <h2>Application Information</h2>
             <div class="config-grid">
                 <div class="config-item">
-                    <span class="label">Host</span>
-                    <span class="value">{config.redis.host}</span>
+                    <span class="label">Application Mode</span>
+                    <span class="value">Embedded/Desktop</span>
                 </div>
                 <div class="config-item">
-                    <span class="label">Port</span>
-                    <span class="value">{config.redis.port}</span>
+                    <span class="label">Configuration Files</span>
+                    <span class="value">Stored locally with application data</span>
+                </div>
+                <div class="config-item">
+                    <span class="label">Hash Algorithm</span>
+                    <span class="value">{config.hash_algorithm || 'average'}</span>
+                </div>
+                <div class="config-item">
+                    <span class="label">Queue System</span>
+                    <span class="value">Embedded BBolt Database</span>
                 </div>
             </div>
         </div>
@@ -101,46 +114,65 @@
             {:else}
                 <div class="service-status">
                     <div class="status-item">
-                        <span class="label">Database</span>
+                        <span class="label">SQLite Database</span>
                         <span class="status {serviceStatus.database ? 'online' : 'offline'}">
                             {serviceStatus.database ? '🟢 Online' : '🔴 Offline'}
                         </span>
                     </div>
                     <div class="status-item">
-                        <span class="label">Redis</span>
-                        <span class="status {serviceStatus.redis ? 'online' : 'offline'}">
-                            {serviceStatus.redis ? '🟢 Online' : '🔴 Offline'}
+                        <span class="label">Queue System</span>
+                        <span class="status {serviceStatus.queue ? 'online' : 'offline'}">
+                            {serviceStatus.queue ? '🟢 Online' : '🔴 Offline'}
                         </span>
                     </div>
+                    <div class="status-item">
+                        <span class="label">WebSocket Server</span>
+                        <span class="status {serviceStatus.websocket ? 'online' : 'offline'}">
+                            {serviceStatus.websocket ? '🟢 Online' : '🔴 Offline'}
+                        </span>
+                    </div>
+                    {#if config.classification_provider}
+                    <div class="status-item">
+                        <span class="label">AI Classification ({config.classification_provider})</span>
+                        <span class="status {serviceStatus.classification ? 'online' : 'offline'}">
+                            {serviceStatus.classification ? '🟢 Configured' : '🟡 Not Configured'}
+                        </span>
+                    </div>
+                    {/if}
                 </div>
                 
-                {#if !serviceStatus.database || !serviceStatus.redis}
+                {#if !serviceStatus.database}
                     <div class="docker-instructions">
-                        <h3>Services Not Running</h3>
-                        <p>It looks like the required services (database and/or Redis) are not running. To start them with Docker Compose:</p>
-                        <div class="code-block">
-                            <code>docker-compose up -d</code>
-                        </div>
-                        <p>This will start:</p>
+                        <h3>Database Not Available</h3>
+                        <p>The SQLite database appears to be offline. This could indicate:</p>
                         <ul>
-                            <li>PostgreSQL database</li>
-                            <li>Redis server</li>
-                            <li>AsyncMon web interface</li>
-                            <li>Worker services</li>
+                            <li>Database file permissions issue</li>
+                            <li>Data directory not writable</li>
+                            <li>Database corruption (check logs)</li>
                         </ul>
-                        <p>After starting the services, refresh this page to check the status again.</p>
+                        <p>Try restarting the application or check the application logs for errors.</p>
                     </div>
                 {/if}
             {/if}
         </div>
 
         <div class="config-section">
-            <h2>AsyncMon Queue Monitor</h2>
-            <p>Monitor your background job queues and task processing in real-time.</p>
-            <button class="asyncmon-button" on:click={openAsyncMon}>
-                🚀 Open AsyncMon
-            </button>
-            <p class="asyncmon-hint">Opens the AsyncMon web interface in your default browser</p>
+            <h2>Data Management</h2>
+            <p>Your scan data, duplicate detection results, and image classifications are stored locally in the application's data directory.</p>
+            <div class="data-info">
+                <div class="info-item">
+                    <strong>Images:</strong> Your original image files are never modified or moved by this application.
+                </div>
+                <div class="info-item">
+                    <strong>Data Storage:</strong> Only metadata and scan results are stored in the local database.
+                </div>
+                <div class="info-item">
+                    <strong>Backups:</strong> Automatic backups are created before database migrations.
+                </div>
+                <div class="info-item">
+                    <strong>Reset:</strong> Use the Settings page to reset all stored data if needed.
+                </div>
+            </div>
         </div>
     {:else}
         <div class="loading">Loading configuration...</div>
@@ -152,12 +184,6 @@
         max-width: 800px;
         margin: 0 auto;
         padding: 2rem;
-    }
-
-    h1 {
-        font-size: 2rem;
-        margin-bottom: 2rem;
-        color: var(--color-text-1);
     }
 
     h2 {
@@ -306,5 +332,25 @@
         font-size: 0.875rem;
         color: var(--color-text-3);
         margin-top: 0.5rem;
+    }
+
+    .data-info {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        margin-top: 1rem;
+    }
+
+    .info-item {
+        padding: 0.75rem;
+        background-color: var(--color-bg-3);
+        border-radius: 0.375rem;
+        border-left: 3px solid #10b981;
+        color: var(--color-text-2);
+        line-height: 1.5;
+    }
+
+    .info-item strong {
+        color: var(--color-text-1);
     }
 </style> 

@@ -13,7 +13,10 @@ var updateStatusCmd = &cobra.Command{
 	Long:  `Update the status field to 'active' for all image files that have null or empty status`,
 	Run: func(cmd *cobra.Command, args []string) {
 		// Setup dependencies
-		injector := config.SetupDependencies(false)
+		injector, err := config.SetupDependencies(false)
+		if err != nil {
+			panic(err)
+		}
 
 		// Setup database
 		db, err := config.SetupDB(injector)

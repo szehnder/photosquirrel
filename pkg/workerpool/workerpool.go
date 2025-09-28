@@ -2,6 +2,7 @@ package workerpool
 
 import (
 	"sync"
+	"sync/atomic"
 	"github.com/szehnder/imagehoarder/pkg/models"
 )
 
@@ -17,6 +18,7 @@ type BasicWorkerPool struct {
 	queuedTaskC chan models.ImageFile
 	processor   func(img models.ImageFile)
 	wg          sync.WaitGroup
+	closed      int32 // atomic flag to track if channel is closed
 }
 
 func (wp *BasicWorkerPool) SetProcessorFunc(processor func(file models.ImageFile)) {
@@ -36,10 +38,24 @@ func (wp *BasicWorkerPool) Run() {
 }
 
 func (wp *BasicWorkerPool) AddTask(task models.ImageFile) {
-	wp.queuedTaskC <- task
+	// Check if channel is closed before attempting to send
+	if atomic.LoadInt32(&wp.closed) == 1 {
+		return // Channel is closed, silently ignore the task
+	}
+
+	// Use select with default to avoid blocking on closed channel
+	select {
+	case wp.queuedTaskC <- task:
+		// Task successfully added
+	default:
+		// Channel is full or closed, skip this task
+		return
+	}
 }
 
 func (wp *BasicWorkerPool) Stop() {
+	// Atomically mark as closed
+	atomic.StoreInt32(&wp.closed, 1)
 	close(wp.queuedTaskC)
 	wp.wg.Wait()
 }

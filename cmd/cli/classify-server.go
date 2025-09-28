@@ -34,7 +34,10 @@ var classifyServerCmd = &cobra.Command{
 		)
 
 		// Set up dependencies
-		injector := config.SetupDependencies(false)
+		injector, err := config.SetupDependencies(false)
+		if err != nil {
+			panic(err)
+		}
 		db, err := config.SetupDB(injector)
 		if err != nil {
 			CheckError(err)

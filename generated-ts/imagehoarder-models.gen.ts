@@ -1,7 +1,7 @@
 /* Do not change, this code is generated from Golang structs */
 
 
-export class Decimal {
+export class Time {
 
 
     constructor(source: any = {}) {
@@ -9,7 +9,7 @@ export class Decimal {
 
     }
 }
-export class Time {
+export class Decimal {
 
 
     constructor(source: any = {}) {
@@ -19,16 +19,16 @@ export class Time {
 }
 export class ImageFile {
     ID: number;
-    CreatedAt: Time;
-    UpdatedAt: Time;
+    CreatedAt: number;
+    UpdatedAt: number;
     filename: string;
     file_path: string;
     thumbnail: number[];
     file_size: number;
-    image_hash: Decimal;
+    image_hash: string;
     hash_kind: number;
     hash_error?: string;
-    modified_at: Time;
+    modified_at: number;
     extension: string;
     scan_pass_id: number;
     decode_error?: string;
@@ -37,23 +37,23 @@ export class ImageFile {
     uuid: number[];
     width?: number;
     height?: number;
-    aspect_ratio?: Decimal;
+    aspect_ratio?: string;
     status: string;
     classification?: string;
 
     constructor(source: any = {}) {
         if ('string' === typeof source) source = JSON.parse(source);
         this.ID = source["ID"];
-        this.CreatedAt = this.convertValues(source["CreatedAt"], Time);
-        this.UpdatedAt = this.convertValues(source["UpdatedAt"], Time);
+        this.CreatedAt = source["CreatedAt"];
+        this.UpdatedAt = source["UpdatedAt"];
         this.filename = source["filename"];
         this.file_path = source["file_path"];
         this.thumbnail = source["thumbnail"];
         this.file_size = source["file_size"];
-        this.image_hash = this.convertValues(source["image_hash"], Decimal);
+        this.image_hash = source["image_hash"];
         this.hash_kind = source["hash_kind"];
         this.hash_error = source["hash_error"];
-        this.modified_at = this.convertValues(source["modified_at"], Time);
+        this.modified_at = source["modified_at"];
         this.extension = source["extension"];
         this.scan_pass_id = source["scan_pass_id"];
         this.decode_error = source["decode_error"];
@@ -62,115 +62,91 @@ export class ImageFile {
         this.uuid = source["uuid"];
         this.width = source["width"];
         this.height = source["height"];
-        this.aspect_ratio = this.convertValues(source["aspect_ratio"], Decimal);
+        this.aspect_ratio = source["aspect_ratio"];
         this.status = source["status"];
         this.classification = source["classification"];
     }
-
-	convertValues(a: any, classs: any, asMap: boolean = false): any {
-	    if (!a) {
-	        return a;
-	    }
-	    if (Array.isArray(a)) {
-	        return (a as any[]).map(elem => this.convertValues(elem, classs));
-	    } else if ("object" === typeof a) {
-	        if (asMap) {
-	            for (const key of Object.keys(a)) {
-	                a[key] = new classs(a[key]);
-	            }
-	            return a;
-	        }
-	        return new classs(a);
-	    }
-	    return a;
-	}
 }
 export class PotentialMatch {
     ID: number;
-    CreatedAt: Time;
-    UpdatedAt: Time;
+    CreatedAt: number;
+    UpdatedAt: number;
     target: number;
     match: number;
     confidence: number;
     match_details: number[];
     ignored_at: number;
-    archived_at?: Time;
+    archived_at?: number;
     selected_image_id?: number;
     moved_image_id?: number;
     decision_type?: string;
-    decision_made_at?: Time;
+    decision_made_at?: number;
 
     constructor(source: any = {}) {
         if ('string' === typeof source) source = JSON.parse(source);
         this.ID = source["ID"];
-        this.CreatedAt = this.convertValues(source["CreatedAt"], Time);
-        this.UpdatedAt = this.convertValues(source["UpdatedAt"], Time);
+        this.CreatedAt = source["CreatedAt"];
+        this.UpdatedAt = source["UpdatedAt"];
         this.target = source["target"];
         this.match = source["match"];
         this.confidence = source["confidence"];
         this.match_details = source["match_details"];
         this.ignored_at = source["ignored_at"];
-        this.archived_at = this.convertValues(source["archived_at"], Time);
+        this.archived_at = source["archived_at"];
         this.selected_image_id = source["selected_image_id"];
         this.moved_image_id = source["moved_image_id"];
         this.decision_type = source["decision_type"];
-        this.decision_made_at = this.convertValues(source["decision_made_at"], Time);
+        this.decision_made_at = source["decision_made_at"];
     }
-
-	convertValues(a: any, classs: any, asMap: boolean = false): any {
-	    if (!a) {
-	        return a;
-	    }
-	    if (Array.isArray(a)) {
-	        return (a as any[]).map(elem => this.convertValues(elem, classs));
-	    } else if ("object" === typeof a) {
-	        if (asMap) {
-	            for (const key of Object.keys(a)) {
-	                a[key] = new classs(a[key]);
-	            }
-	            return a;
-	        }
-	        return new classs(a);
-	    }
-	    return a;
-	}
 }
 export class ScanPass {
     id: number;
-    CreatedAt: Time;
-    UpdatedAt: Time;
+    CreatedAt: number;
+    UpdatedAt: number;
     target: string;
     files_found: number;
     images_found: number;
-    start_time: Time;
-    finished_time: Time;
+    start_time: number;
+    finished_time: number;
     duration: number;
     error_msg: string;
     image_files: ImageFile[];
-    archived_at?: Time;
+    archived_at?: number;
     size_threshold: number;
     distance_threshold: number;
     concurrent_workers: number;
     potential_matches: number;
+    previous_scan_id?: number;
+    scan_type: string;
+    baseline_created: boolean;
+    images_processed: number;
+    status: string;
+    current_step: string;
 
     constructor(source: any = {}) {
         if ('string' === typeof source) source = JSON.parse(source);
         this.id = source["id"];
-        this.CreatedAt = this.convertValues(source["CreatedAt"], Time);
-        this.UpdatedAt = this.convertValues(source["UpdatedAt"], Time);
+        this.CreatedAt = source["CreatedAt"];
+        this.UpdatedAt = source["UpdatedAt"];
         this.target = source["target"];
         this.files_found = source["files_found"];
         this.images_found = source["images_found"];
-        this.start_time = this.convertValues(source["start_time"], Time);
-        this.finished_time = this.convertValues(source["finished_time"], Time);
+        this.start_time = source["start_time"];
+        this.finished_time = source["finished_time"];
         this.duration = source["duration"];
         this.error_msg = source["error_msg"];
         this.image_files = this.convertValues(source["image_files"], ImageFile);
-        this.archived_at = this.convertValues(source["archived_at"], Time);
+        this.archived_at = source["archived_at"];
         this.size_threshold = source["size_threshold"];
         this.distance_threshold = source["distance_threshold"];
         this.concurrent_workers = source["concurrent_workers"];
         this.potential_matches = source["potential_matches"];
+        this.previous_scan_id = source["previous_scan_id"];
+        this.scan_type = source["scan_type"];
+        this.baseline_created = source["baseline_created"];
+        this.images_processed = source["images_processed"];
+        this.status = source["status"];
+        this.current_step = source["current_step"];
     }
 
 	convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -256,4 +232,218 @@ export class PotentialMatchDetails {
         this.decision_type = source["decision_type"];
         this.decision_made_at = source["decision_made_at"];
     }
+}
+export class GetScanImagesResponse {
+    images: ImageFile[];
+    total: number;
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.images = this.convertValues(source["images"], ImageFile);
+        this.total = source["total"];
+    }
+
+	convertValues(a: any, classs: any, asMap: boolean = false): any {
+	    if (!a) {
+	        return a;
+	    }
+	    if (Array.isArray(a)) {
+	        return (a as any[]).map(elem => this.convertValues(elem, classs));
+	    } else if ("object" === typeof a) {
+	        if (asMap) {
+	            for (const key of Object.keys(a)) {
+	                a[key] = new classs(a[key]);
+	            }
+	            return a;
+	        }
+	        return new classs(a);
+	    }
+	    return a;
+	}
+}
+export class AppSettings {
+    id: number;
+    created_at: number;
+    updated_at: number;
+    classification_provider: string;
+    classification_base_url: string;
+    classification_model: string;
+    classification_max_retries: number;
+    classification_timeout: number;
+    concurrent_workers: number;
+    distance_threshold: number;
+    size_threshold: number;
+    hash_algorithm: string;
+    extra_config: number[];
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.id = source["id"];
+        this.created_at = source["created_at"];
+        this.updated_at = source["updated_at"];
+        this.classification_provider = source["classification_provider"];
+        this.classification_base_url = source["classification_base_url"];
+        this.classification_model = source["classification_model"];
+        this.classification_max_retries = source["classification_max_retries"];
+        this.classification_timeout = source["classification_timeout"];
+        this.concurrent_workers = source["concurrent_workers"];
+        this.distance_threshold = source["distance_threshold"];
+        this.size_threshold = source["size_threshold"];
+        this.hash_algorithm = source["hash_algorithm"];
+        this.extra_config = source["extra_config"];
+    }
+}
+export class ClassificationConfig {
+    provider: string;
+    api_key?: string;
+    base_url?: string;
+    model?: string;
+    max_retries: number;
+    timeout: number;
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.provider = source["provider"];
+        this.api_key = source["api_key"];
+        this.base_url = source["base_url"];
+        this.model = source["model"];
+        this.max_retries = source["max_retries"];
+        this.timeout = source["timeout"];
+    }
+}
+export class FolderScanHistory {
+    id: number;
+    CreatedAt: number;
+    UpdatedAt: number;
+    folder_path: string;
+    last_scan_id: number;
+    last_scan_date: number;
+    file_count: number;
+    image_count: number;
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.id = source["id"];
+        this.CreatedAt = source["CreatedAt"];
+        this.UpdatedAt = source["UpdatedAt"];
+        this.folder_path = source["folder_path"];
+        this.last_scan_id = source["last_scan_id"];
+        this.last_scan_date = source["last_scan_date"];
+        this.file_count = source["file_count"];
+        this.image_count = source["image_count"];
+    }
+}
+export class ChangeSummary {
+    new_count: number;
+    modified_count: number;
+    deleted_count: number;
+    unchanged_count: number;
+    total_files: number;
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.new_count = source["new_count"];
+        this.modified_count = source["modified_count"];
+        this.deleted_count = source["deleted_count"];
+        this.unchanged_count = source["unchanged_count"];
+        this.total_files = source["total_files"];
+    }
+}
+export class FileInfo {
+    path: string;
+    size: number;
+    modified_at: number;
+    extension: string;
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.path = source["path"];
+        this.size = source["size"];
+        this.modified_at = source["modified_at"];
+        this.extension = source["extension"];
+    }
+}
+export class FileChangeReport {
+    new_files: FileInfo[];
+    modified_files: FileInfo[];
+    deleted_files: ImageFile[];
+    unchanged_files: ImageFile[];
+    summary: ChangeSummary;
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.new_files = this.convertValues(source["new_files"], FileInfo);
+        this.modified_files = this.convertValues(source["modified_files"], FileInfo);
+        this.deleted_files = this.convertValues(source["deleted_files"], ImageFile);
+        this.unchanged_files = this.convertValues(source["unchanged_files"], ImageFile);
+        this.summary = this.convertValues(source["summary"], ChangeSummary);
+    }
+
+	convertValues(a: any, classs: any, asMap: boolean = false): any {
+	    if (!a) {
+	        return a;
+	    }
+	    if (Array.isArray(a)) {
+	        return (a as any[]).map(elem => this.convertValues(elem, classs));
+	    } else if ("object" === typeof a) {
+	        if (asMap) {
+	            for (const key of Object.keys(a)) {
+	                a[key] = new classs(a[key]);
+	            }
+	            return a;
+	        }
+	        return new classs(a);
+	    }
+	    return a;
+	}
+}
+
+
+export class ScanOptions {
+    scan_type: string;
+    size_threshold?: number;
+    enable_classification?: boolean;
+    force_reprocess: boolean;
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.scan_type = source["scan_type"];
+        this.size_threshold = source["size_threshold"];
+        this.enable_classification = source["enable_classification"];
+        this.force_reprocess = source["force_reprocess"];
+    }
+}
+export class ScanPreview {
+    folder_path: string;
+    previous_scan?: ScanPass;
+    change_report?: FileChangeReport;
+    recommended_options: string[];
+    time_estimates: {[key: string]: number};
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.folder_path = source["folder_path"];
+        this.previous_scan = this.convertValues(source["previous_scan"], ScanPass);
+        this.change_report = this.convertValues(source["change_report"], FileChangeReport);
+        this.recommended_options = source["recommended_options"];
+        this.time_estimates = source["time_estimates"];
+    }
+
+	convertValues(a: any, classs: any, asMap: boolean = false): any {
+	    if (!a) {
+	        return a;
+	    }
+	    if (Array.isArray(a)) {
+	        return (a as any[]).map(elem => this.convertValues(elem, classs));
+	    } else if ("object" === typeof a) {
+	        if (asMap) {
+	            for (const key of Object.keys(a)) {
+	                a[key] = new classs(a[key]);
+	            }
+	            return a;
+	        }
+	        return new classs(a);
+	    }
+	    return a;
+	}
 }

@@ -13,12 +13,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/szehnder/imagehoarder/pkg/image-classifier"
+	"github.com/szehnder/imagehoarder/pkg/interfaces"
 )
 
 type GoogleProvider struct {
 	apiKey  string
 	baseURL string
+	model   string
 	client  *http.Client
 }
 
@@ -56,7 +57,7 @@ type GoogleResponse struct {
 	} `json:"usageMetadata"`
 }
 
-func NewGoogleProvider(config image_classifier.ClassificationConfig) (*GoogleProvider, error) {
+func NewGoogleProvider(config interfaces.ClassificationConfig) (*GoogleProvider, error) {
 	apiKey := config.APIKey
 	if apiKey == "" {
 		apiKey = os.Getenv("GOOGLE_API_KEY")
@@ -70,6 +71,13 @@ func NewGoogleProvider(config image_classifier.ClassificationConfig) (*GooglePro
 		baseURL = "https://generativelanguage.googleapis.com/v1beta"
 	}
 
+	// Use configured model or default to updated Gemini model
+	model := config.Model
+	if model == "" || model == "gemini-pro-vision" {
+		// Default to the latest Gemini vision model
+		model = "gemini-1.5-flash"
+	}
+
 	timeout := time.Duration(config.Timeout) * time.Second
 	if timeout == 0 {
 		timeout = 30 * time.Second
@@ -78,6 +86,7 @@ func NewGoogleProvider(config image_classifier.ClassificationConfig) (*GooglePro
 	return &GoogleProvider{
 		apiKey:  apiKey,
 		baseURL: baseURL,
+		model:   model,
 		client: &http.Client{
 			Timeout: timeout,
 		},
@@ -165,8 +174,8 @@ Respond with only the category names separated by commas, no explanations. For e
 		return "", fmt.Errorf("failed to marshal request: %w", err)
 	}
 
-	// Use Gemini Pro Vision model
-	url := fmt.Sprintf("%s/models/gemini-pro-vision:generateContent?key=%s", p.baseURL, p.apiKey)
+	// Use configured model
+	url := fmt.Sprintf("%s/models/%s:generateContent?key=%s", p.baseURL, p.model, p.apiKey)
 
 	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewBuffer(jsonData))
 	if err != nil {
@@ -203,7 +212,7 @@ Respond with only the category names separated by commas, no explanations. For e
 }
 
 func (p *GoogleProvider) Health(ctx context.Context) error {
-	// Google doesn't have a simple health endpoint, so we'll list models
+	// Use the models list endpoint to verify API access
 	url := fmt.Sprintf("%s/models?key=%s", p.baseURL, p.apiKey)
 
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
@@ -213,12 +222,21 @@ func (p *GoogleProvider) Health(ctx context.Context) error {
 
 	resp, err := p.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("health check failed: %w", err)
+		return fmt.Errorf("connection failed: %w", err)
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusUnauthorized {
+		return fmt.Errorf("invalid API key or insufficient permissions")
+	}
+
+	if resp.StatusCode == http.StatusForbidden {
+		return fmt.Errorf("API key lacks required permissions for Generative Language API")
+	}
+
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("health check failed with status %d", resp.StatusCode)
+		body, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("API error (status %d): %s", resp.StatusCode, string(body))
 	}
 
 	return nil

@@ -4,33 +4,22 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
+	"os"
 	"time"
 
-	"github.com/szehnder/imagehoarder/pkg/config"
+	"github.com/szehnder/imagehoarder/pkg/interfaces"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
 
-// ConnectionConfig holds database connection configuration
-type ConnectionConfig struct {
-	MaxIdleConns    int
-	MaxOpenConns    int
-	ConnMaxLifetime time.Duration
-	ConnMaxIdleTime time.Duration
-
-	// Health check settings
-	HealthCheckInterval time.Duration
-	QueryTimeout        time.Duration
-
-	// Performance settings
-	PreparedStatements bool
-	LogLevel          logger.LogLevel
-}
+// ConnectionConfig is an alias for interfaces.ConnectionConfig for backward compatibility
+type ConnectionConfig = interfaces.ConnectionConfig
 
 // DefaultConnectionConfig returns optimized default settings
-func DefaultConnectionConfig() ConnectionConfig {
-	return ConnectionConfig{
+func DefaultConnectionConfig() interfaces.ConnectionConfig {
+	return interfaces.ConnectionConfig{
 		MaxIdleConns:        10,
 		MaxOpenConns:        100,
 		ConnMaxLifetime:     time.Hour,
@@ -38,7 +27,7 @@ func DefaultConnectionConfig() ConnectionConfig {
 		HealthCheckInterval: 30 * time.Second,
 		QueryTimeout:        30 * time.Second,
 		PreparedStatements:  true,
-		LogLevel:           logger.Warn,
+		LogLevel:           int(logger.Warn),
 	}
 }
 
@@ -84,18 +73,13 @@ type HealthCheck struct {
 }
 
 // NewConnectionManager creates an optimized database connection
-func NewConnectionManager(appConfig config.AppConfig, connConfig ConnectionConfig) (*ConnectionManager, error) {
+func NewConnectionManager(appConfig interfaces.AppConfig, connConfig interfaces.ConnectionConfig) (*ConnectionManager, error) {
 	// Create custom logger
 	customLogger := logger.New(
-		logger.NewWriter(logger.Config{
-			SlowThreshold:             200 * time.Millisecond,
-			LogLevel:                  connConfig.LogLevel,
-			IgnoreRecordNotFoundError: true,
-			Colorful:                  true,
-		}),
+		log.New(os.Stdout, "\r\n", log.LstdFlags),
 		logger.Config{
 			SlowThreshold:             200 * time.Millisecond,
-			LogLevel:                  connConfig.LogLevel,
+			LogLevel:                  logger.LogLevel(connConfig.LogLevel),
 			IgnoreRecordNotFoundError: true,
 			Colorful:                  true,
 		},
@@ -279,22 +263,9 @@ func NewQueryOptimizer(db *gorm.DB) *QueryOptimizer {
 func (qo *QueryOptimizer) OptimizeQuery(query *gorm.DB, hints QueryHints) *gorm.DB {
 	optimized := query
 
-	// Apply index hints
-	if len(hints.UseIndex) > 0 {
-		for _, index := range hints.UseIndex {
-			optimized = optimized.Hint(fmt.Sprintf("USE INDEX (%s)", index))
-		}
-	}
-
-	// Apply JOIN hints
-	if hints.UseHashJoin {
-		optimized = optimized.Hint("USE_HASH_JOIN")
-	}
-
-	// Apply ordering optimization
-	if hints.OptimizeOrder {
-		optimized = optimized.Hint("ORDER_OPTIMIZE")
-	}
+	// Note: Advanced query hints like USE INDEX, USE_HASH_JOIN, etc.
+	// are not supported in GORM v1. These would require raw SQL.
+	// For now, we only apply timeout settings.
 
 	// Set query timeout
 	if hints.TimeoutSeconds > 0 {

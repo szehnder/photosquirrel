@@ -1,6 +1,6 @@
 -- +goose Up
 -- +goose StatementBegin
--- ALTER TABLE image_files ADD COLUMN classification TEXT;
+ALTER TABLE image_files ADD COLUMN classification TEXT;
 -- +goose StatementEnd
 
 -- +goose Down

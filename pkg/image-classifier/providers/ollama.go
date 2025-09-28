@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/szehnder/imagehoarder/pkg/image-classifier"
+	"github.com/szehnder/imagehoarder/pkg/interfaces"
 )
 
 type OllamaProvider struct {
@@ -23,12 +23,12 @@ type OllamaProvider struct {
 }
 
 type OllamaRequest struct {
-	Model    string    `json:"model"`
-	Messages []Message `json:"messages"`
-	Stream   bool      `json:"stream"`
+	Model    string           `json:"model"`
+	Messages []OllamaMessage  `json:"messages"`
+	Stream   bool             `json:"stream"`
 }
 
-type Message struct {
+type OllamaMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
 }
@@ -43,7 +43,7 @@ type OllamaResponse struct {
 	Done bool `json:"done"`
 }
 
-func NewOllamaProvider(config image_classifier.ClassificationConfig) (*OllamaProvider, error) {
+func NewOllamaProvider(config interfaces.ClassificationConfig) (*OllamaProvider, error) {
 	baseURL := config.BaseURL
 	if baseURL == "" {
 		baseURL = os.Getenv("OLLAMA_URL")
@@ -142,7 +142,7 @@ Respond with only the category names separated by commas, no explanations. For e
 
 	request := OllamaRequest{
 		Model: p.model,
-		Messages: []Message{
+		Messages: []OllamaMessage{
 			{
 				Role:    "user",
 				Content: fmt.Sprintf(`<image src="data:image/%s;base64,%s" /> %s`, imageType, base64Image, prompt),

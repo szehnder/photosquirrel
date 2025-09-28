@@ -3,7 +3,7 @@
     import type { ColumnDef, Table, RowModel, CellContext } from '@tanstack/table-core';
     import { models } from '../../wailsjs/go/models';
     import { writable, derived } from 'svelte/store';
-    // type T = $$Generic;
+
     export let data: T[] = [];
     export let columns: ColumnDef<T>[] = [];
     export let pageSize = 20;
@@ -15,37 +15,46 @@
     export let onSort: (field: string) => void;
     export let onRowClick: (row: T) => void = () => {};
 
-    // Debug logging for initial props
-    $: console.log('Initial Data:', data);
-    $: console.log('Initial Columns:', columns);
+    // Create stable stores for data and columns
+    let dataStore = writable<T[]>([]);
+    let columnsStore = writable<ColumnDef<T>[]>([]);
+    let tableStore = writable<Table<T> | null>(null);
 
-    // Create stores for data and columns
-    let dataStore = writable<T[]>(data);
-    let columnsStore = writable<ColumnDef<T>[]>(columns);
+    // Track last table configuration to avoid unnecessary re-creations
+    let lastDataLength = 0;
+    let lastColumnsLength = 0;
+    let lastSortBy = '';
+    let lastSortOrder = '';
+    let lastPageSize = 0;
+    let lastPageIndex = 0;
 
     // Update stores when props change
     $: {
-        console.log('Updating stores with new data:', data);
         dataStore.set(data);
         columnsStore.set(columns);
     }
 
-    // Create a store for the table instance
-    let tableStore = writable<Table<T> | null>(null);
+    // Get derived values
+    const table = derived(tableStore, ($tableStore) => $tableStore);
+    const rows = derived(table, ($table) => $table?.getRowModel()?.rows ?? []);
+    const headerGroups = derived(table, ($table) => $table?.getHeaderGroups() ?? []);
 
-    // Initialize the table
+    // Create or update table only when necessary
     $: {
-        if (data.length === 0 || columns.length === 0) {
-            console.log('Skipping table creation - no data or columns');
-            tableStore.set(null);
-        } else {
-            console.log('Creating table with data:', $dataStore);
-            console.log('Creating table with columns:', $columnsStore);
-            
+        const needsRecreation =
+            data.length !== lastDataLength ||
+            columns.length !== lastColumnsLength ||
+            sortBy !== lastSortBy ||
+            sortOrder !== lastSortOrder ||
+            pageSize !== lastPageSize ||
+            (currentPage - 1) !== lastPageIndex ||
+            !$table;
+
+        if (needsRecreation && data.length > 0 && columns.length > 0) {
             try {
-                let table = createTable({
-                    data: $dataStore,
-                    columns: $columnsStore,
+                const newTable = createTable({
+                    data: data,
+                    columns: columns,
                     getCoreRowModel: getCoreRowModel(),
                     getSortedRowModel: getSortedRowModel(),
                     getPaginationRowModel: getPaginationRowModel(),
@@ -70,33 +79,21 @@
                     renderFallbackValue: null
                 });
 
-                console.log('Created table instance:', table);
-                tableStore.set(table);
+                tableStore.set(newTable);
+
+                // Update tracking variables
+                lastDataLength = data.length;
+                lastColumnsLength = columns.length;
+                lastSortBy = sortBy;
+                lastSortOrder = sortOrder;
+                lastPageSize = pageSize;
+                lastPageIndex = currentPage - 1;
             } catch (error) {
                 console.error('Error creating table:', error);
                 tableStore.set(null);
             }
-        }
-    }
-
-    // Get the current table instance and its properties using derived stores
-    const table = derived(tableStore, ($tableStore) => $tableStore);
-    const rows = derived(table, ($table) => $table?.getRowModel()?.rows ?? []);
-    const headerGroups = derived(table, ($table) => $table?.getHeaderGroups() ?? []);
-
-    // Debug logging for derived values
-    $: {
-        console.log('Current table:', $table);
-        if ($table) {
-            console.log('Row model:', $table.getRowModel());
-            console.log('Rows:', $rows);
-            console.log('Row count:', $rows.length);
-            console.log('Header groups:', $headerGroups);
-            console.log('Header group count:', $headerGroups.length);
-            if ($headerGroups.length > 0) {
-                console.log('First header group:', $headerGroups[0]);
-                console.log('Headers:', $headerGroups[0]?.headers);
-            }
+        } else if (data.length === 0 || columns.length === 0) {
+            tableStore.set(null);
         }
     }
 </script>
@@ -124,9 +121,20 @@
                 </thead>
                 <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
                     {#each $rows as row}
-                        <tr 
+                        <tr
                             class="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors duration-150 cursor-pointer"
-                            on:click={() => onRowClick(row.original)}
+                            on:click={(event) => {
+                                // Check if the click was on a checkbox or in the checkbox column
+                                const target = event.target as HTMLElement;
+                                if (target.tagName === 'INPUT' && (target as HTMLInputElement).type === 'checkbox') {
+                                    return; // Don't trigger row click for checkbox
+                                }
+                                const cell = target.closest('td');
+                                if (cell && cell.cellIndex === 0) {
+                                    return; // Don't trigger row click for first column (checkbox column)
+                                }
+                                onRowClick(row.original);
+                            }}
                         >
                             {#each row.getVisibleCells() as cell}
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
@@ -146,14 +154,14 @@
         <div class="flex items-center justify-between border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3">
             {#if Math.ceil(data.length / pageSize) > 1}
                 <div class="flex items-center gap-4">
-                    <button 
+                    <button
                         class="relative inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
                         disabled={currentPage <= 1}
                         on:click={() => onPageChange(currentPage - 1)}
                     >
                         Previous
                     </button>
-                    <button 
+                    <button
                         class="relative inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
                         disabled={currentPage >= Math.ceil(data.length / pageSize)}
                         on:click={() => onPageChange(currentPage + 1)}
@@ -180,7 +188,7 @@
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">There is no data to display at this time.</p>
         </div>
     {/if}
-</div> 
+</div>
 
 <style>
     /* Remove the previous style block as we're using Tailwind classes now */

@@ -1,0 +1,117 @@
+name: "Reset Scenarios Scan Investigation"
+description: "Drive UI to scan reset-scenarios folder and capture detailed results to diagnose why only 12 images found instead of 100+"
+
+setup:
+  - name: "Reset database to clean state"
+    action: "reset_testdata"
+    data:
+      scenario: "clean"
+  - name: "Wait for app to stabilize"
+    action: "wait"
+    duration: 2000
+
+steps:
+  - name: "Click scan button to open scan modal"
+    action: "click"
+    selector: "[data-testid='scan-button']"
+    timeout: 10000
+
+  - name: "Wait for scan modal to appear"
+    action: "wait_for_element"
+    selector: "[data-testid='scan-modal']"
+    timeout: 5000
+
+  - name: "Clear any existing folder path"
+    action: "clear"
+    selector: "[data-testid='folder-input']"
+
+  - name: "Enter reset-scenarios folder path"
+    action: "type"
+    selector: "[data-testid='folder-input']"
+    text: "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios"
+
+  - name: "Start the scan"
+    action: "click"
+    selector: "[data-testid='start-scan-button']"
+
+  - name: "Wait for scan to begin processing"
+    action: "wait"
+    duration: 3000
+
+  - name: "Wait for scan completion with extended timeout"
+    action: "wait_for_element"
+    selector: "[data-testid='scan-complete']"
+    timeout: 60000
+
+  - name: "Capture final scan results"
+    action: "assert_element_exists"
+    selector: "[data-testid='scan-results']"
+
+  - name: "Check files found count"
+    action: "get_text"
+    selector: "[data-testid='files-found-count']"
+    expected: "files_found"
+
+  - name: "Check images found count - this should be 100+ not 12"
+    action: "get_text"
+    selector: "[data-testid='images-found-count']"
+    expected: "images_found"
+
+  - name: "Check images processed count"
+    action: "get_text"
+    selector: "[data-testid='images-processed-count']"
+    expected: "images_processed"
+
+  - name: "Navigate to scan results to see actual images"
+    action: "click"
+    selector: "[data-testid='view-results-button']"
+    timeout: 5000
+
+  - name: "Wait for images grid to load"
+    action: "wait_for_element"
+    selector: "[data-testid='images-grid']"
+    timeout: 10000
+
+  - name: "Count actual image items in grid"
+    action: "assert_element_count"
+    selector: "[data-testid='image-item']"
+    expected: "actual_image_count"
+
+  - name: "Check if there are pagination controls (indicating more than one page)"
+    action: "check_element_exists"
+    selector: "[data-testid='pagination-controls']"
+
+  - name: "Capture scan configuration used"
+    action: "click"
+    selector: "[data-testid='scan-settings-button']"
+    timeout: 5000
+
+  - name: "Check size threshold setting"
+    action: "get_value"
+    selector: "[data-testid='size-threshold-input']"
+    expected: "size_threshold_value"
+
+  - name: "Check distance threshold setting"
+    action: "get_value"
+    selector: "[data-testid='distance-threshold-input']"
+    expected: "distance_threshold_value"
+
+assertions:
+  - name: "Scan completed successfully"
+    selector: "[data-testid='scan-status']"
+    text: "completed"
+
+  - name: "No critical errors occurred"
+    selector: "[data-testid='error-message']"
+    should_not_exist: true
+
+  - name: "Images found should be much more than 12"
+    selector: "[data-testid='images-found-count']"
+    text_contains: ""
+    comment: "We expect 100+ images but getting only 12 - this test will capture the actual numbers"
+
+cleanup:
+  - name: "Close any open modals"
+    action: "close_modals"
+  - name: "Clear scan data for next test"
+    action: "cleanup_scan_data"

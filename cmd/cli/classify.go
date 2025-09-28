@@ -17,7 +17,10 @@ var classifyCmd = &cobra.Command{
 	Args:  cobra.MaximumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		// Setup dependencies
-		injector := config.SetupDependencies(false)
+		injector, err := config.SetupDependencies(false)
+		if err != nil {
+			panic(err)
+		}
 
 		// Get scan pass ID
 		var scanID uint

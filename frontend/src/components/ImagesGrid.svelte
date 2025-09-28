@@ -2,6 +2,7 @@
     import { models } from '../../wailsjs/go/models';
     import TanStackTable from './TanStackTable.svelte';
     import type { ColumnDef, CellContext } from '@tanstack/table-core';
+    import { createEventDispatcher, onMount } from 'svelte';
 
     export let images: models.ImageFile[] = [];
     export let currentPage = 1;
@@ -13,26 +14,52 @@
     export let onSort: (field: string) => void;
     export let onImageClick: (image: models.ImageFile) => void = () => {};
     export let onClassifySelected: (imageIds: number[]) => void = () => {};
+    export let onReclassifyImage: (imageId: number) => void = () => {};
 
+    let showOnlyUnclassified = false;
     let selectedImages: Set<number> = new Set();
-    let selectAll = false;
 
-    // Create reactive columns that update when selection changes
-    $: columns = [
+    // Reactive values
+    $: selectedIds = Array.from(selectedImages);
+    $: selectedCount = selectedIds.length;
+
+    // Filter images based on classification status
+    $: filteredImages = showOnlyUnclassified
+        ? images.filter(img => !img.classification || img.classification.trim() === '')
+        : images;
+
+    // Table data without modification - let the button handle its own state
+    $: tableData = filteredImages;
+
+    // Update the count displays
+    $: classifiedCount = images.filter(img => img.classification && img.classification.trim() !== '').length;
+    $: unclassifiedCount = images.length - classifiedCount;
+
+    // Clean up selections when filtering changes
+    $: {
+        if (showOnlyUnclassified || !showOnlyUnclassified) {
+            const visibleImageIds = new Set(tableData.map(img => img.ID));
+            selectedImages = new Set([...selectedImages].filter(id => visibleImageIds.has(id)));
+        }
+    }
+
+    // Create stable columns with toggle button
+    const columns: ColumnDef<models.ImageFile>[] = [
         {
             id: 'select',
             header: 'Select',
             cell: (info: CellContext<models.ImageFile, unknown>) => {
                 const image = info.row.original;
-                const isChecked = selectedImages.has(image.ID);
+                const isSelected = selectedImages.has(image.ID);
                 return `
                     <div class="flex items-center justify-center">
-                        <input 
-                            type="checkbox" 
-                            ${isChecked ? 'checked' : ''} 
-                            class="checkbox"
+                        <button
+                            class="toggle-button ${isSelected ? 'selected' : 'unselected'}"
                             data-image-id="${image.ID}"
-                        />
+                            aria-label="${isSelected ? 'Deselect' : 'Select'} image ${image.filename}"
+                        >
+                            ${isSelected ? '✓' : '○'}
+                        </button>
                     </div>
                 `;
             }
@@ -60,7 +87,28 @@
         {
             accessorKey: 'classification',
             header: 'Classification',
-            cell: (info: CellContext<models.ImageFile, unknown>) => formatClassification(info.getValue() as string),
+            cell: (info: CellContext<models.ImageFile, unknown>) => {
+                const classification = info.getValue() as string;
+                const hasClassification = classification && classification.trim() !== '';
+                if (hasClassification) {
+                    return `
+                        <div class="flex items-center gap-2">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300">
+                                ✓ ${formatClassification(classification)}
+                            </span>
+                            <button class="text-xs text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 reclassify-btn" data-image-id="${info.row.original.ID}">
+                                Reclassify
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    return `
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+                            Not classified
+                        </span>
+                    `;
+                }
+            },
         },
         {
             accessorKey: 'modified_at',
@@ -94,94 +142,140 @@
     }
 
     function handleSelectAll() {
-        if (selectAll) {
-            selectedImages.clear();
+        if (selectedCount === tableData.length && tableData.length > 0) {
+            // Deselect all visible images
+            tableData.forEach(img => selectedImages.delete(img.ID));
         } else {
-            images.forEach(img => selectedImages.add(img.ID));
+            // Select all visible images
+            tableData.forEach(img => selectedImages.add(img.ID));
         }
-        selectAll = !selectAll;
         selectedImages = selectedImages; // Trigger reactivity
     }
 
-    function handleSelectImage(imageId: number, checked: boolean) {
-        if (checked) {
-            selectedImages.add(imageId);
-        } else {
+    function toggleSelection(imageId: number) {
+        if (selectedImages.has(imageId)) {
             selectedImages.delete(imageId);
+        } else {
+            selectedImages.add(imageId);
         }
         selectedImages = selectedImages; // Trigger reactivity
-        selectAll = selectedImages.size === images.length;
     }
 
-    function handleClassifySelected() {
-        const selectedIds = Array.from(selectedImages);
-        if (selectedIds.length > 0) {
-            onClassifySelected(selectedIds);
+
+    async function handleClassifySelected() {
+        if (selectedCount === 0) return;
+
+        // Show confirmation for large batches
+        if (selectedCount > 50) {
+            const confirmed = confirm(
+                `You are about to classify ${selectedCount} images. This may take a while and use API credits. Are you sure you want to continue?`
+            );
+            if (!confirmed) return;
         }
+
+        onClassifySelected(selectedIds);
     }
 
     function handleRowClick(image: models.ImageFile) {
         onImageClick(image);
     }
 
-    // Handle checkbox events via event delegation
+    // Handle toggle button clicks and other events via event delegation
     function handleTableClick(event: Event) {
         const target = event.target as HTMLElement;
-        
-        // If clicking on a checkbox, handle the selection
-        if (target.tagName === 'INPUT' && (target as HTMLInputElement).type === 'checkbox') {
-            const checkbox = target as HTMLInputElement;
-            const imageId = parseInt(checkbox.getAttribute('data-image-id') || '0');
+
+        // Handle toggle button clicks
+        if (target.classList.contains('toggle-button')) {
+            const imageId = parseInt(target.getAttribute('data-image-id') || '0');
             if (imageId > 0) {
-                handleSelectImage(imageId, checkbox.checked);
+                toggleSelection(imageId);
                 event.stopPropagation(); // Prevent row click
             }
+            return;
         }
-        
-        // If clicking on the checkbox column (first column), prevent row click
+
+        // If clicking on a reclassify button, handle reclassification
+        if (target.classList.contains('reclassify-btn')) {
+            const imageId = parseInt(target.getAttribute('data-image-id') || '0');
+            if (imageId > 0) {
+                const confirmed = confirm(
+                    'This image is already classified. Do you want to reclassify it? This may overwrite the existing classification.'
+                );
+                if (confirmed) {
+                    onReclassifyImage(imageId);
+                }
+                event.stopPropagation(); // Prevent row click
+            }
+            return;
+        }
+
+        // If clicking on the select column (first column), prevent row click
         const cell = target.closest('td');
         if (cell && cell.cellIndex === 0) {
-            event.stopPropagation(); // Prevent row click for checkbox column
+            event.stopPropagation(); // Prevent row click for select column
         }
     }
+
 </script>
 
-<div class="space-y-4">
+<div class="space-y-2">
     <div class="flex justify-between items-center">
-        <h2 class="text-xl font-semibold">Images in Scan</h2>
+        <div class="flex flex-col gap-1">
+            <h2 class="text-xl font-semibold">Images in Scan</h2>
+            <div class="text-sm text-gray-600 dark:text-gray-400">
+                {classifiedCount} classified • {unclassifiedCount} unclassified • {images.length} total
+                {#if showOnlyUnclassified}
+                    (showing {tableData.length} unclassified)
+                {/if}
+            </div>
+        </div>
         <div class="flex items-center gap-4">
-            <label class="flex items-center gap-2 cursor-pointer">
-                <input 
-                    type="checkbox" 
-                    checked={selectAll}
-                    on:change={handleSelectAll}
+            <label class="flex items-center gap-2 text-sm">
+                <input
+                    type="checkbox"
+                    bind:checked={showOnlyUnclassified}
                     class="checkbox"
                 />
-                <span class="text-sm">Select All</span>
+                Show only unclassified
             </label>
-            {#if selectedImages.size > 0}
-                <button 
+            <button
+                class="btn btn-sm variant-outline-secondary"
+                on:click={handleSelectAll}
+            >
+                {selectedCount === tableData.length && tableData.length > 0 ? 'Deselect All' : 'Select All'}
+            </button>
+            {#if selectedCount > 0}
+                <span class="text-sm text-gray-600 dark:text-gray-400">
+                    {selectedCount} of {tableData.length} selected
+                </span>
+                <button
                     class="btn btn-sm variant-filled-primary"
                     on:click={handleClassifySelected}
                 >
-                    Classify Selected ({selectedImages.size})
+                    Classify {selectedCount} Image{selectedCount === 1 ? '' : 's'}
                 </button>
+            {:else}
+                <span class="text-sm text-gray-500 italic">
+                    Select images to classify them
+                </span>
             {/if}
         </div>
     </div>
 
-    <TanStackTable
-        data={images}
-        columns={columns}
-        pageSize={pageSize}
-        currentPage={currentPage}
-        sortBy={sortBy}
-        sortOrder={sortOrder}
-        onPageChange={onPageChange}
-        onSort={onSort}
-        onRowClick={handleRowClick}
-        on:click={handleTableClick}
-    />
+    {#key selectedIds.join(',')}
+        <TanStackTable
+            data={tableData}
+            columns={columns}
+            pageSize={pageSize}
+            currentPage={currentPage}
+            sortBy={sortBy}
+            sortOrder={sortOrder}
+            onPageChange={onPageChange}
+            onSort={onSort}
+            onRowClick={handleRowClick}
+            on:click={handleTableClick}
+        />
+    {/key}
 </div>
 
 <style>
@@ -190,4 +284,49 @@
         height: 16px;
         cursor: pointer;
     }
-</style> 
+
+    :global(.toggle-button) {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: 2px solid #d1d5db;
+        background: white;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        font-weight: bold;
+        transition: all 0.2s ease;
+        user-select: none;
+    }
+
+    :global(.toggle-button:hover) {
+        border-color: #3b82f6;
+        transform: scale(1.1);
+    }
+
+    :global(.toggle-button.unselected) {
+        color: #9ca3af;
+        border-color: #d1d5db;
+        background: white;
+    }
+
+    :global(.toggle-button.selected) {
+        color: white;
+        background: #3b82f6;
+        border-color: #3b82f6;
+    }
+
+    :global(.dark .toggle-button.unselected) {
+        background: #374151;
+        border-color: #6b7280;
+        color: #9ca3af;
+    }
+
+    :global(.dark .toggle-button.selected) {
+        background: #3b82f6;
+        border-color: #3b82f6;
+        color: white;
+    }
+</style>

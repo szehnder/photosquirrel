@@ -1,0 +1,59 @@
+name: "Basic Duplicate Detection"
+description: "Test scanning and finding duplicates in reset testdata"
+
+setup:
+  - name: "Reset test data"
+    action: "reset_testdata"
+    data:
+      scenario: "basic"
+  - name: "Wait for setup"
+    action: "wait"
+    duration: 1000
+
+steps:
+  - name: "Open scan modal"
+    action: "click"
+    selector: "[data-testid='scan-button']"
+
+  - name: "Enter folder path"
+    action: "type"
+    selector: "[data-testid='folder-input']"
+    text: "testdata/simple-test"
+
+  - name: "Start scan"
+    action: "click"
+    selector: "[data-testid='start-scan-button']"
+
+  - name: "Wait for scan completion"
+    action: "wait_for_element"
+    selector: "[data-testid='scan-complete']"
+    timeout: 30000
+
+  - name: "Check images found"
+    action: "assert_text"
+    selector: "[data-testid='images-found-count']"
+    text: "2"
+
+  - name: "Navigate to duplicates"
+    action: "click"
+    selector: "[data-testid='duplicates-tab']"
+
+  - name: "Verify duplicate found"
+    action: "assert_element_count"
+    selector: "[data-testid='duplicate-match']"
+    expected: 1
+
+assertions:
+  - name: "No error messages"
+    selector: "[data-testid='error-message']"
+    should_not_exist: true
+
+  - name: "Processing completed"
+    selector: "[data-testid='processing-status']"
+    text: "Complete"
+
+cleanup:
+  - name: "Cleanup scan data"
+    action: "cleanup_scan_data"
+  - name: "Close modals"
+    action: "close_modals"

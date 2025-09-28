@@ -1,9 +1,8 @@
 package io
 
 import (
-	"context"
 	"fmt"
-	"io"
+	iolib "io"
 	"os"
 	"path/filepath"
 	"sync"
@@ -229,7 +228,7 @@ func (io *IOOptimizer) bufferedRead(filename string) ([]byte, error) {
 	size := int(fileInfo.Size())
 	data := make([]byte, size)
 
-	_, err = io.ReadAtLeast(file, data, size)
+	_, err = iolib.ReadAtLeast(file, data, size)
 	return data, err
 }
 

@@ -13,10 +13,10 @@ import (
 var db *gorm.DB
 
 func init() {
-
 	injector, err := config.SetupDependencies(false)
 	if err != nil {
-		return err
+		fmt.Printf("Error setting up dependencies: %v\n", err)
+		return
 	}
 	db2, _ := config.SetupDB(injector)
 	db = db2
@@ -34,6 +34,9 @@ func upGormMigrations(_ *sql.Tx) error {
 	if err := db.AutoMigrate(&models.PotentialMatch{}); err != nil {
 		return err
 	}
+	if err := db.AutoMigrate(&models.AppSettings{}); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -47,6 +50,10 @@ func downGormMigrations(_ *sql.Tx) error {
 		return err
 	}
 	if err := db.Migrator().DropTable(&models.PotentialMatch{}); err != nil {
+		return err
+	}
+
+	if err := db.Migrator().DropTable(&models.AppSettings{}); err != nil {
 		return err
 	}
 

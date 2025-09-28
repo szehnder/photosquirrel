@@ -31,7 +31,7 @@ func main() {
 	app := app.NewApp(injector)
 
 	// Create application with options
-	err := wails.Run(&options.App{
+	err = wails.Run(&options.App{
 		Title:  "Photo Squirrel",
 		Width:  1024,
 		Height: 768,

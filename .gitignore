@@ -8,3 +8,5 @@ node_modules
 ollama-data
 imagehoarder
 main
+data/
+data/*.db*
