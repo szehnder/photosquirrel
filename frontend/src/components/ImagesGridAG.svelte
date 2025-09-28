@@ -209,9 +209,15 @@
         }
 
         // Force grid to refresh to update checkbox states
-        if (gridApi) {
+        if (gridApi && gridApi.refreshCells) {
             setTimeout(() => {
-                gridApi.refreshCells({ force: true });
+                try {
+                    gridApi.refreshCells({ force: true });
+                } catch (error) {
+                    console.warn('Grid refresh failed, trying alternative method:', error);
+                    // Fallback: redraw rows instead of refreshCells
+                    gridApi.redrawRows();
+                }
             }, 10);
         }
     }
@@ -247,9 +253,14 @@
             }
 
             // Force grid to refresh to update checkbox states
-            if (gridApi) {
+            if (gridApi && gridApi.refreshCells) {
                 setTimeout(() => {
-                    gridApi.refreshCells({ force: true });
+                    try {
+                        gridApi.refreshCells({ force: true });
+                    } catch (error) {
+                        console.warn('Grid refresh failed, trying alternative method:', error);
+                        gridApi.redrawRows();
+                    }
                 }, 10);
             }
         } catch (error) {
@@ -366,7 +377,14 @@
                 // Force grid to refresh
                 setTimeout(() => {
                     if (gridApi) {
-                        gridApi.refreshCells();
+                        if (gridApi.refreshCells) {
+                            try {
+                                gridApi.refreshCells();
+                            } catch (error) {
+                                console.warn('Grid refresh failed:', error);
+                                gridApi.redrawRows();
+                            }
+                        }
                         console.log('Grid refreshed');
                     }
                 }, 100);
