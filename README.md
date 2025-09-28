@@ -156,7 +156,7 @@ graph TB
 ### Key Design Patterns
 
 - **Plugin Architecture**: Extensible providers for classification, hashing, and processing
-- **Event-Driven Architecture**: Loose coupling with event sourcing and CQRS
+- **Event-Driven Architecture**: Loose coupling with event sourcing and async processing
 - **Worker Pool Concurrency**: Configurable parallelism without mutex contention
 - **Multi-Database Support**: PostgreSQL and MongoDB via DAO pattern
 - **Dependency Injection**: Clean architecture with `github.com/samber/do`

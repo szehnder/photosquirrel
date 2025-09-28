@@ -78,3 +78,7 @@ func (d *ImageFileDAO) FindByScanPassIdAll(scanPassID uint) ([]models.ImageFile,
 	}
 	return images, nil
 }
+
+func (d *ImageFileDAO) Update(image *models.ImageFile) error {
+	return d.db.Save(image).Error
+}

@@ -2,7 +2,6 @@ package ml
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"sync"
 	"time"
@@ -512,7 +511,7 @@ func (p *MLPipeline) AnalyzeImage(ctx context.Context, imagePath string, imageFi
 	}
 
 	analysis := &ComprehensiveAnalysis{
-		ImageID:   imageFile.ID,
+		ImageID:   fmt.Sprintf("%d", imageFile.ID),
 		Timestamp: time.Now(),
 	}
 
@@ -678,11 +677,11 @@ func (p *MLPipeline) classifyScene(ctx context.Context, imagePath string) (*Scen
 
 	// Convert to our enhanced format
 	sceneClass := &SceneClassification{
-		PrimaryScene: result.Category,
-		Confidence:   result.Confidence,
-		Environment:  p.inferEnvironment(result.Category),
+		PrimaryScene: result,
+		Confidence:   0.8, // Default confidence since we only get string result
+		Environment:  p.inferEnvironment(result),
 		TimeOfDay:    p.inferTimeOfDay(imagePath),
-		Setting:      p.inferSetting(result.Category),
+		Setting:      p.inferSetting(result),
 	}
 
 	return sceneClass, nil

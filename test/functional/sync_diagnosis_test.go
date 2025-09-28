@@ -33,51 +33,11 @@ func (suite *SyncDiagnosisTestSuite) TestBasicScanWorkflow() {
 	// Start scan with detailed logging
 	suite.T().Logf("Starting scan of directory: %s", testDir)
 	start := time.Now()
-	err = suite.ctx.App.StartScan(testDir, nil, nil)
+	err = suite.ctx.App.StartScanSync(testDir, nil, nil)
 	suite.Require().NoError(err)
 
-	// Wait and check scan progress every second for detailed logging
-	for i := 0; i < 30; i++ {
-		time.Sleep(1 * time.Second)
-
-		// Check if we have any scan passes
-		var scanCount int64
-		suite.ctx.DB.Model(&struct{ ID uint }{}).Table("scan_passes").Count(&scanCount)
-		suite.T().Logf("After %d seconds: scan_passes count = %d", i+1, scanCount)
-
-		if scanCount > 0 {
-			// Get the latest scan pass
-			var scanPassID uint
-			err = suite.ctx.DB.Raw("SELECT id FROM scan_passes ORDER BY created_at DESC LIMIT 1").Scan(&scanPassID).Error
-			if err == nil && scanPassID > 0 {
-				suite.T().Logf("Found scan pass ID: %d", scanPassID)
-
-				// Check scan pass status
-				var status, currentStep string
-				var imagesFound, imagesProcessed int64
-				err = suite.ctx.DB.Raw(`
-					SELECT status, current_step, images_found, images_processed
-					FROM scan_passes WHERE id = ?
-				`, scanPassID).Row().Scan(&status, &currentStep, &imagesFound, &imagesProcessed)
-
-				if err == nil {
-					suite.T().Logf("Scan %d status: %s, step: %s, found: %d, processed: %d",
-						scanPassID, status, currentStep, imagesFound, imagesProcessed)
-				}
-
-				// Check if scan is complete
-				var finishedTime *string
-				err = suite.ctx.DB.Raw("SELECT finished_time FROM scan_passes WHERE id = ?", scanPassID).Row().Scan(&finishedTime)
-				if err == nil && finishedTime != nil {
-					suite.T().Logf("Scan completed!")
-					break
-				}
-			}
-		}
-	}
-
 	duration := time.Since(start)
-	suite.T().Logf("Total test duration: %v", duration)
+	suite.T().Logf("Scan completed in: %v", duration)
 
 	// Final verification
 	var finalScanPassID uint

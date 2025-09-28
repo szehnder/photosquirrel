@@ -1,6 +1,7 @@
 package functional
 
 import (
+	"os"
 	"testing"
 	"time"
 
@@ -29,7 +30,7 @@ func (suite *DuplicateDetectionTestSuite) TestBasicDuplicateDetection() {
 
 	// Start scan
 	start := time.Now()
-	err = suite.ctx.App.StartScan(testDir, nil, nil)
+	err = suite.ctx.App.StartScanSync(testDir, nil, nil)
 	suite.Require().NoError(err)
 
 	// Wait for scan to complete
@@ -39,7 +40,7 @@ func (suite *DuplicateDetectionTestSuite) TestBasicDuplicateDetection() {
 
 	duration := time.Since(start)
 
-	// Get the scan pass ID (in a real implementation, StartScan would return this)
+	// Get the scan pass ID (in a real implementation, StartScanSync would return this)
 	var scanPassID uint
 	err = suite.ctx.DB.Raw("SELECT id FROM scan_passes ORDER BY created_at DESC LIMIT 1").Scan(&scanPassID).Error
 	suite.Require().NoError(err)
@@ -76,7 +77,7 @@ func (suite *DuplicateDetectionTestSuite) TestComprehensiveDuplicateDetection() 
 
 	// Start scan
 	start := time.Now()
-	err = suite.ctx.App.StartScan(testDir, nil, nil)
+	err = suite.ctx.App.StartScanSync(testDir, nil, nil)
 	suite.Require().NoError(err)
 
 	// Wait for processing to complete
@@ -123,7 +124,7 @@ func (suite *DuplicateDetectionTestSuite) TestPerformanceWithLargeDataset() {
 
 	// Start scan
 	start := time.Now()
-	err = suite.ctx.App.StartScan(testDir, nil, nil)
+	err = suite.ctx.App.StartScanSync(testDir, nil, nil)
 	suite.Require().NoError(err)
 
 	// Wait for processing (longer timeout for performance test)
@@ -198,12 +199,13 @@ func (suite *DuplicateDetectionTestSuite) TestDatabaseSchemaValidation() {
 
 func (suite *DuplicateDetectionTestSuite) TestErrorHandling() {
 	// Test scanning a non-existent directory
-	err := suite.ctx.App.StartScan("/non/existent/path", nil, nil)
+	err := suite.ctx.App.StartScanSync("/non/existent/path", nil, nil)
 	suite.Error(err, "Should return error for non-existent path")
 
 	// Test scanning an empty directory
 	emptyDir := suite.ctx.TempDir + "/empty"
-	err = suite.ctx.App.StartScan(emptyDir, nil, nil)
+	os.MkdirAll(emptyDir, 0755) // Create the empty directory
+	err = suite.ctx.App.StartScanSync(emptyDir, nil, nil)
 	// This should not error, but should handle gracefully
 	suite.NoError(err)
 }

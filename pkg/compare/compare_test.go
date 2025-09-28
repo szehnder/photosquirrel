@@ -63,7 +63,7 @@ func TestGetScanPassId(t *testing.T) {
 	t.Run("WithValidArgument", func(t *testing.T) {
 		injector := setupTestInjector()
 		conf := do.MustInvoke[config.AppConfig](injector)
-		args := []string{"123"}
+		args := []interface{}{"123"}
 
 		result, err := getScanPassId(injector, conf, args...)
 		require.NoError(t, err)
@@ -73,7 +73,7 @@ func TestGetScanPassId(t *testing.T) {
 	t.Run("WithInvalidArgument", func(t *testing.T) {
 		injector := setupTestInjector()
 		conf := do.MustInvoke[config.AppConfig](injector)
-		args := []string{"invalid"}
+		args := []interface{}{"invalid"}
 
 		_, err := getScanPassId(injector, conf, args...)
 		assert.Error(t, err)
@@ -87,7 +87,7 @@ func TestGetScanPassId(t *testing.T) {
 
 		injector := setupTestInjector()
 		conf := do.MustInvoke[config.AppConfig](injector)
-		args := []string{"123", "456"}
+		args := []interface{}{"123", "456"}
 
 		// Should take first argument only
 		result, err := getScanPassId(injector, conf, args...)
@@ -98,7 +98,7 @@ func TestGetScanPassId(t *testing.T) {
 	t.Run("WithZeroArgument", func(t *testing.T) {
 		injector := setupTestInjector()
 		conf := do.MustInvoke[config.AppConfig](injector)
-		args := []string{"0"}
+		args := []interface{}{"0"}
 
 		result, err := getScanPassId(injector, conf, args...)
 		require.NoError(t, err)
@@ -108,7 +108,7 @@ func TestGetScanPassId(t *testing.T) {
 	t.Run("WithNegativeArgument", func(t *testing.T) {
 		injector := setupTestInjector()
 		conf := do.MustInvoke[config.AppConfig](injector)
-		args := []string{"-1"}
+		args := []interface{}{"-1"}
 
 		// This should technically work since we convert to uint,
 		// but it's not a valid use case
@@ -123,43 +123,43 @@ func TestGetScanPassId(t *testing.T) {
 func TestGetScanPassId_ArgumentParsing(t *testing.T) {
 	tests := []struct {
 		name        string
-		args        []string
+		args        []interface{}
 		expected    uint
 		expectError bool
 	}{
 		{
 			name:        "Valid positive number",
-			args:        []string{"42"},
+			args:        []interface{}{"42"},
 			expected:    42,
 			expectError: false,
 		},
 		{
 			name:        "Valid zero",
-			args:        []string{"0"},
+			args:        []interface{}{"0"},
 			expected:    0,
 			expectError: false,
 		},
 		{
 			name:        "Invalid string",
-			args:        []string{"abc"},
+			args:        []interface{}{"abc"},
 			expected:    0,
 			expectError: true,
 		},
 		{
 			name:        "Valid large number",
-			args:        []string{"999999"},
+			args:        []interface{}{"999999"},
 			expected:    999999,
 			expectError: false,
 		},
 		{
 			name:        "Empty string",
-			args:        []string{""},
+			args:        []interface{}{""},
 			expected:    0,
 			expectError: true,
 		},
 		{
 			name:        "Decimal number",
-			args:        []string{"42.5"},
+			args:        []interface{}{"42.5"},
 			expected:    0,
 			expectError: true,
 		},
@@ -181,10 +181,10 @@ func TestGetScanPassId_ArgumentParsing(t *testing.T) {
 	}
 }
 
-// Test the Run function error handling
 func TestRun_ErrorHandling(t *testing.T) {
 	t.Run("InvalidArgument", func(t *testing.T) {
-		err := Run("invalid")
+		injector := setupTestInjector()
+		err := Run("invalid", injector)
 		assert.Error(t, err)
 	})
 
@@ -193,9 +193,10 @@ func TestRun_ErrorHandling(t *testing.T) {
 			t.Skip("Skipping database test in short mode")
 		}
 
+		injector := setupTestInjector()
 		// This will try to find the most recent scan pass
 		// In a test environment without data, this should fail
-		err := Run()
+		err := Run(injector)
 		assert.Error(t, err)
 	})
 }
@@ -206,7 +207,7 @@ func TestEdgeCases(t *testing.T) {
 		injector := setupTestInjector()
 		conf := do.MustInvoke[config.AppConfig](injector)
 		// Test with maximum uint32 value
-		args := []string{"4294967295"}
+		args := []interface{}{"4294967295"}
 
 		result, err := getScanPassId(injector, conf, args...)
 		require.NoError(t, err)
@@ -217,7 +218,7 @@ func TestEdgeCases(t *testing.T) {
 		injector := setupTestInjector()
 		conf := do.MustInvoke[config.AppConfig](injector)
 		// Test with a number larger than uint32 max (should still work on 64-bit systems)
-		args := []string{"999999999999"}
+		args := []interface{}{"999999999999"}
 
 		result, err := getScanPassId(injector, conf, args...)
 		require.NoError(t, err)
@@ -227,7 +228,7 @@ func TestEdgeCases(t *testing.T) {
 
 // Benchmark tests
 func BenchmarkGetScanPassId_ValidArgument(b *testing.B) {
-	args := []string{"123456"}
+	args := []interface{}{"123456"}
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
@@ -241,7 +242,7 @@ func BenchmarkGetScanPassId_ValidArgument(b *testing.B) {
 }
 
 func BenchmarkGetScanPassId_InvalidArgument(b *testing.B) {
-	args := []string{"invalid"}
+	args := []interface{}{"invalid"}
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {

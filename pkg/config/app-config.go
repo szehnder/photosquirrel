@@ -14,7 +14,6 @@ import (
 	"github.com/szehnder/imagehoarder/pkg/database"
 	"github.com/szehnder/imagehoarder/pkg/interfaces"
 	mongodao "github.com/szehnder/imagehoarder/pkg/dao/mongo"
-	postgresdao "github.com/szehnder/imagehoarder/pkg/dao/postgres"
 	sqlitedao "github.com/szehnder/imagehoarder/pkg/dao/sqlite"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
@@ -420,14 +419,15 @@ func SetupDependencies(useMongoDB bool) (*do.Injector, error) {
 		do.Provide(injector, sqlitedao.NewPotentialMatchDAO)
 		do.Provide(injector, sqlitedao.NewFolderScanHistoryDAO)
 	case "postgres":
+		// PostgreSQL no longer supported, fall back to SQLite
 		fallthrough
 	default:
-		// PostgreSQL DAOs (default for backward compatibility)
-		do.Provide(injector, postgresdao.NewImageFileDAO)
-		do.Provide(injector, postgresdao.NewScanPassDAO)
-		do.Provide(injector, postgresdao.NewPotentialMatchDetailsDAO)
-		do.Provide(injector, postgresdao.NewPotentialMatchDAO)
-		do.Provide(injector, postgresdao.NewFolderScanHistoryDAO)
+		// SQLite DAOs (default)
+		do.Provide(injector, sqlitedao.NewImageFileDAO)
+		do.Provide(injector, sqlitedao.NewScanPassDAO)
+		do.Provide(injector, sqlitedao.NewPotentialMatchDetailsDAO)
+		do.Provide(injector, sqlitedao.NewPotentialMatchDAO)
+		do.Provide(injector, sqlitedao.NewFolderScanHistoryDAO)
 	}
 
 	// Override with useMongoDB parameter for backward compatibility

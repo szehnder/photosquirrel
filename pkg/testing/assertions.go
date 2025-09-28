@@ -60,7 +60,7 @@ func (ta *TestAssertions) AssertScanCompleted(scanPassID uint) {
 		"Scan should have a finish time")
 	assert.Empty(ta.t, scanPass.ErrorMsg,
 		"Scan should not have error messages: %s", scanPass.ErrorMsg)
-	assert.Greater(ta.t, scanPass.ImagesFound, 0,
+	assert.Greater(ta.t, scanPass.ImagesFound, int64(0),
 		"Scan should have found some images")
 }
 

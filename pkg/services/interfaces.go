@@ -4,9 +4,6 @@ import (
 	"context"
 	"io"
 	"time"
-
-	"github.com/szehnder/imagehoarder/pkg/events"
-	"github.com/szehnder/imagehoarder/pkg/models"
 )
 
 // ServiceRegistry manages service discovery and registration
@@ -502,4 +499,136 @@ type Service interface {
 	Stop(ctx context.Context) error
 	GetHealth() HealthStatus
 	GetMetrics() ServiceMetrics
+}
+
+// Missing type definitions for ComparisonService
+type DuplicateSearchRequest struct {
+	ImageIDs  []string `json:"image_ids"`
+	Threshold float64  `json:"threshold"`
+}
+
+type DuplicateSearchResponse struct {
+	Duplicates []SimilarityResult `json:"duplicates"`
+}
+
+type SimilarityResult struct {
+	ImageID    string  `json:"image_id"`
+	Similarity float64 `json:"similarity"`
+}
+
+type ComparisonFilter struct {
+	ScanID    string  `json:"scan_id"`
+	Threshold float64 `json:"threshold"`
+}
+
+type ComparisonResult struct {
+	Image1ID   string  `json:"image1_id"`
+	Image2ID   string  `json:"image2_id"`
+	Similarity float64 `json:"similarity"`
+}
+
+type DuplicateAction string
+
+const (
+	DuplicateActionDelete DuplicateAction = "delete"
+	DuplicateActionKeep   DuplicateAction = "keep"
+	DuplicateActionIgnore DuplicateAction = "ignore"
+)
+
+type ComparisonMetrics struct {
+	TotalComparisons int64 `json:"total_comparisons"`
+	AvgProcessingTime time.Duration `json:"avg_processing_time"`
+}
+
+// Missing type definitions for StorageService
+type StoreFileRequest struct {
+	FilePath string `json:"file_path"`
+	Metadata map[string]interface{} `json:"metadata"`
+}
+
+type StoreFileResponse struct {
+	FileID string `json:"file_id"`
+	Status string `json:"status"`
+}
+
+type FileMetadata struct {
+	FileID   string                 `json:"file_id"`
+	Metadata map[string]interface{} `json:"metadata"`
+}
+
+// Additional missing types for StorageService
+type SearchQuery struct {
+	Query  string                 `json:"query"`
+	Filter map[string]interface{} `json:"filter"`
+}
+
+type SearchResults struct {
+	Results []FileMetadata `json:"results"`
+	Total   int            `json:"total"`
+}
+
+type StorageStats struct {
+	TotalFiles   int64 `json:"total_files"`
+	TotalSize    int64 `json:"total_size"`
+	UsedSpace    int64 `json:"used_space"`
+	AvailSpace   int64 `json:"avail_space"`
+}
+
+type CleanupResult struct {
+	FilesRemoved int64 `json:"files_removed"`
+	SpaceFreed   int64 `json:"space_freed"`
+}
+
+type ArchiveFilter struct {
+	OlderThan time.Time `json:"older_than"`
+	Pattern   string    `json:"pattern"`
+}
+
+type ArchiveResult struct {
+	FilesArchived int64  `json:"files_archived"`
+	ArchivePath   string `json:"archive_path"`
+}
+
+type StorageMetrics struct {
+	Throughput    float64 `json:"throughput"`
+	ResponseTimes time.Duration `json:"response_times"`
+}
+
+// Missing types for NotificationService
+type Audience struct {
+	UserIDs []string `json:"user_ids"`
+	Groups  []string `json:"groups"`
+}
+
+type Schedule struct {
+	Time      time.Time `json:"time"`
+	Recurring bool      `json:"recurring"`
+}
+
+type SubscriptionRequest struct {
+	UserID string `json:"user_id"`
+	Topic  string `json:"topic"`
+}
+
+type SubscriptionUpdate struct {
+	Enabled bool                   `json:"enabled"`
+	Config  map[string]interface{} `json:"config"`
+}
+
+type Subscription struct {
+	ID     string `json:"id"`
+	UserID string `json:"user_id"`
+	Topic  string `json:"topic"`
+}
+
+type NotificationChannel struct {
+	ID     string `json:"id"`
+	Type   string `json:"type"`
+	Config map[string]interface{} `json:"config"`
+}
+
+type NotificationMetrics struct {
+	Sent      int64 `json:"sent"`
+	Failed    int64 `json:"failed"`
+	Delivered int64 `json:"delivered"`
 }

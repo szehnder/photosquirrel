@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 	"github.com/szehnder/imagehoarder/pkg/config"
-	"github.com/szehnder/imagehoarder/pkg/dao/postgres"
+	"github.com/szehnder/imagehoarder/pkg/dao/sqlite"
 	"github.com/szehnder/imagehoarder/pkg/finder"
 	"github.com/szehnder/imagehoarder/pkg/hasher"
 	"github.com/szehnder/imagehoarder/pkg/interfaces"
@@ -73,11 +73,11 @@ func (suite *IntegrationTestSuite) SetupSuite() {
 	})
 
 	// Setup DAOs
-	scanPassDAO, err := postgres.NewScanPassDAO(suite.injector)
+	scanPassDAO, err := sqlite.NewScanPassDAO(suite.injector)
 	require.NoError(suite.T(), err)
 	suite.scanPassDAO = scanPassDAO
 
-	imageDAO, err := postgres.NewImageFileDAO(suite.injector)
+	imageDAO, err := sqlite.NewImageFileDAO(suite.injector)
 	require.NoError(suite.T(), err)
 	suite.imageDAO = imageDAO
 
@@ -339,7 +339,7 @@ func (suite *IntegrationTestSuite) TestMultipleScanPasses() {
 	suite.db.Create(&scanPass1)
 
 	// Run first scan
-	err := finder.Run(suite.tempDir, scanPass1.ID, suite.injector)
+	err := finder.RunWithEnqueuer(suite.tempDir, nil, nil, suite.injector)
 	require.NoError(suite.T(), err)
 
 	// Create additional images

@@ -579,6 +579,36 @@ func (a *App) StartScan(folderPath string, sizeThreshold *int, enableClassificat
 	return nil
 }
 
+// StartScanSync runs a scan synchronously (for testing)
+func (a *App) StartScanSync(folderPath string, sizeThreshold *int, enableClassification *bool) error {
+	// Use the new queued processing approach
+	queueFuncs := finder.QueuedProcessingFunctions{
+		EnqueueHashProcessing:       a.EnqueueHashProcessing,
+		EnqueueExifProcessing:       a.EnqueueExifProcessing,
+		EnqueueComparisonProcessing: a.EnqueueImageComparison,
+	}
+
+	if err := finder.RunWithQueuedProcessing(folderPath, sizeThreshold, queueFuncs, a.injector); err != nil {
+		return err
+	}
+
+	// If classification is enabled, start classification after scan completes
+	if enableClassification != nil && *enableClassification {
+		// Get the most recent scan pass (the one we just created)
+		scanPassDAO := a.scanPassDAO
+		mostRecentScanPass, err := scanPassDAO.FindMostRecent()
+		if err != nil {
+			return fmt.Errorf("failed to find most recent scan pass for classification: %w", err)
+		}
+
+		log.Printf("Starting classification for scan pass %d", mostRecentScanPass.ID)
+		if err := a.ClassifyScanImages(mostRecentScanPass.ID); err != nil {
+			return fmt.Errorf("error starting classification: %w", err)
+		}
+	}
+	return nil
+}
+
 // OpenDirectoryDialog opens a native directory picker dialog and returns the selected path
 func (a *App) OpenDirectoryDialog() (string, error) {
 	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{

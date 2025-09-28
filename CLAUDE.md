@@ -74,7 +74,7 @@ cd frontend && npm run check
 - `pkg/tasks` handles async processing via Redis/Asynq
 
 **Database Abstraction**: DAO pattern with dual database support
-- `pkg/dao/postgres/` - PostgreSQL implementation
+- `pkg/dao/sqlite/` - SQLite implementation (default)
 - `pkg/dao/mongo/` - MongoDB implementation
 - Interfaces in `pkg/interfaces/dao.go`
 - Migrations in `migrations/` using goose
@@ -83,10 +83,9 @@ cd frontend && npm run check
 
 Environment variables with `SZ_` prefix or direct names:
 ```bash
-# Database (supports both PostgreSQL and MongoDB)
-SZ_PSQL_HOST=localhost
-SZ_PSQL_USER=username
-SZ_PSQL_DATABASE=imagehoarder
+# Database (supports SQLite and MongoDB)
+SZ_DATABASE_TYPE=sqlite  # or mongodb
+SZ_SQLITE_PATH=./imagehoarder.db
 
 # Processing
 SZ_CONCURRENT_WORKERS=4
@@ -173,7 +172,7 @@ CLASSIFICATION_MODEL=gpt-4o
 
 ### Database Operations
 - Use DAO pattern with interfaces for database abstraction
-- Support both PostgreSQL and MongoDB backends
+- Support both SQLite and MongoDB backends
 - Inject database dependencies via DI container
 
 ### Error Handling
@@ -196,7 +195,7 @@ CLASSIFICATION_MODEL=gpt-4o
 ### Integration Testing
 - Test complete workflows (scan → classify → compare)
 - Use test data in `testdata/` directory
-- Test both PostgreSQL and MongoDB backends
+- Test both SQLite and MongoDB backends
 
 ## Image Classification System
 

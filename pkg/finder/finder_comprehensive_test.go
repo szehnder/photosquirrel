@@ -156,7 +156,7 @@ func (suite *FinderTestSuite) TestRun() {
 	require.NoError(suite.T(), result.Error)
 
 	// Run the finder
-	err := Run(suite.tempDir, scanPass.ID, suite.injector)
+	err := RunWithEnqueuer(suite.tempDir, nil, nil, suite.injector)
 	require.NoError(suite.T(), err)
 
 	// Verify results
@@ -192,7 +192,7 @@ func (suite *FinderTestSuite) TestRun_NonExistentDirectory() {
 	result := suite.db.Create(&scanPass)
 	require.NoError(suite.T(), result.Error)
 
-	err := Run("/non/existent/directory", scanPass.ID, suite.injector)
+	err := RunWithEnqueuer("/non/existent/directory", nil, nil, suite.injector)
 	assert.Error(suite.T(), err)
 }
 
@@ -209,7 +209,7 @@ func (suite *FinderTestSuite) TestRun_EmptyDirectory() {
 	result := suite.db.Create(&scanPass)
 	require.NoError(suite.T(), result.Error)
 
-	err = Run(emptyDir, scanPass.ID, suite.injector)
+	err = RunWithEnqueuer(emptyDir, nil, nil, suite.injector)
 	require.NoError(suite.T(), err)
 
 	// Should complete successfully with no images found
@@ -226,20 +226,20 @@ func (suite *FinderTestSuite) TestImageProcessing() {
 
 	suite.Run("ProcessJPEG", func() {
 		info, err := os.Stat(jpegPath)
-		require.NoError(err)
+		require.NoError(suite.T(), err)
 
 		// This would normally be called within the finder
 		// We're testing the concept of image processing
-		assert.Greater(info.Size(), int64(0))
-		assert.Equal(".jpg", filepath.Ext(jpegPath))
+		assert.Greater(suite.T(), info.Size(), int64(0))
+		assert.Equal(suite.T(), ".jpg", filepath.Ext(jpegPath))
 	})
 
 	suite.Run("ProcessPNG", func() {
 		info, err := os.Stat(pngPath)
-		require.NoError(err)
+		require.NoError(suite.T(), err)
 
-		assert.Greater(info.Size(), int64(0))
-		assert.Equal(".png", filepath.Ext(pngPath))
+		assert.Greater(suite.T(), info.Size(), int64(0))
+		assert.Equal(suite.T(), ".png", filepath.Ext(pngPath))
 	})
 }
 
@@ -261,7 +261,7 @@ func (suite *FinderTestSuite) TestSizeThreshold() {
 		}, nil
 	})
 
-	err := Run(suite.tempDir, scanPass.ID, suite.injector)
+	err := RunWithEnqueuer(suite.tempDir, nil, nil, suite.injector)
 	require.NoError(suite.T(), err)
 
 	// Should find fewer or no images due to high size threshold
@@ -271,7 +271,7 @@ func (suite *FinderTestSuite) TestSizeThreshold() {
 
 	// Verify all found images are above threshold
 	for _, imgFile := range imageFiles {
-		assert.GreaterOrEqual(imgFile.FileSize, int64(1000000))
+		assert.GreaterOrEqual(suite.T(), imgFile.FileSize, int64(1000000))
 	}
 }
 
@@ -287,7 +287,7 @@ func (suite *FinderTestSuite) TestFileExtensions() {
 	result := suite.db.Create(&scanPass)
 	require.NoError(suite.T(), result.Error)
 
-	err := Run(suite.tempDir, scanPass.ID, suite.injector)
+	err := RunWithEnqueuer(suite.tempDir, nil, nil, suite.injector)
 	require.NoError(suite.T(), err)
 
 	// Verify all found files have valid image extensions
@@ -316,7 +316,7 @@ func (suite *FinderTestSuite) TestConcurrentProcessing() {
 				Status: "pending",
 			}
 			result := suite.db.Create(&scanPass)
-			require.NoError(result.Error)
+			require.NoError(suite.T(), result.Error)
 
 			// Update config with specific worker count
 			do.Override(suite.injector, func(i *do.Injector) (config.AppConfig, error) {
@@ -328,16 +328,16 @@ func (suite *FinderTestSuite) TestConcurrentProcessing() {
 			})
 
 			startTime := time.Now()
-			err := Run(suite.tempDir, scanPass.ID, suite.injector)
+			err := RunWithEnqueuer(suite.tempDir, nil, nil, suite.injector)
 			duration := time.Since(startTime)
 
-			require.NoError(err)
+			require.NoError(suite.T(), err)
 
 			// Verify results are consistent regardless of worker count
 			var imageFiles []models.ImageFile
 			result = suite.db.Where("scan_pass_id = ?", scanPass.ID).Find(&imageFiles)
-			require.NoError(result.Error)
-			assert.Greater(len(imageFiles), 0)
+			require.NoError(suite.T(), result.Error)
+			assert.Greater(suite.T(), len(imageFiles), 0)
 
 			suite.T().Logf("Worker count %d completed in %v", workerCount, duration)
 		})
@@ -346,15 +346,16 @@ func (suite *FinderTestSuite) TestConcurrentProcessing() {
 
 func (suite *FinderTestSuite) TestErrorHandling() {
 	suite.Run("InvalidScanPassID", func() {
-		err := Run(suite.tempDir, 99999, suite.injector)
-		assert.Error(err)
+		threshold := 99999
+		err := RunWithEnqueuer(suite.tempDir, &threshold, nil, suite.injector)
+		assert.Error(suite.T(), err)
 	})
 
 	suite.Run("ReadOnlyDirectory", func() {
 		// Create a directory with restricted permissions
 		restrictedDir := filepath.Join(suite.tempDir, "restricted")
 		err := os.Mkdir(restrictedDir, 0000) // No permissions
-		require.NoError(err)
+		require.NoError(suite.T(), err)
 		defer os.Chmod(restrictedDir, 0755) // Restore permissions for cleanup
 
 		scanPass := models.ScanPass{
@@ -362,9 +363,9 @@ func (suite *FinderTestSuite) TestErrorHandling() {
 			Status: "pending",
 		}
 		result := suite.db.Create(&scanPass)
-		require.NoError(result.Error)
+		require.NoError(suite.T(), result.Error)
 
-		err = Run(restrictedDir, scanPass.ID, suite.injector)
+		err = RunWithEnqueuer(restrictedDir, nil, nil, suite.injector)
 		// Should handle permission errors gracefully
 		// The exact behavior depends on implementation
 		// It might succeed with warnings or fail completely
@@ -422,7 +423,7 @@ func BenchmarkRun_SmallDirectory(b *testing.B) {
 		}
 		db.Create(&scanPass)
 
-		err := Run(tempDir, scanPass.ID, injector)
+		err := RunWithEnqueuer(tempDir, nil, nil, injector)
 		if err != nil {
 			b.Fatal(err)
 		}

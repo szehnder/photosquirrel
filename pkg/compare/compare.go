@@ -13,10 +13,22 @@ import (
 	"gorm.io/gorm"
 )
 
-func Run(args ...string) error {
-	injector, err := config.SetupDependencies(false)
-	if err != nil {
-		log.Fatalf("Failed to setup dependencies: %v", err)
+func Run(args ...interface{}) error {
+	var injector *do.Injector
+	var err error
+
+	if len(args) > 0 {
+		if inj, ok := args[len(args)-1].(*do.Injector); ok {
+			injector = inj
+			args = args[:len(args)-1]
+		}
+	}
+
+	if injector == nil {
+		injector, err = config.SetupDependencies(false)
+		if err != nil {
+			log.Fatalf("Failed to setup dependencies: %v", err)
+		}
 	}
 
 	conf := do.MustInvoke[config.AppConfig](injector)
@@ -28,8 +40,8 @@ func Run(args ...string) error {
 	return enqueueTasks(injector, scanPassId)
 }
 
-func getScanPassId(injector *do.Injector, conf config.AppConfig, args ...string) (uint, error) {
-	if len(args) != 1 {
+func getScanPassId(injector *do.Injector, conf config.AppConfig, args ...interface{}) (uint, error) {
+	if len(args) == 0 {
 		fmt.Println("No scan_pass_id provided, so looking for most recent...")
 
 		// Get database from injector
@@ -42,7 +54,11 @@ func getScanPassId(injector *do.Injector, conf config.AppConfig, args ...string)
 		}
 		return uint(imageResult.ScanPassID), nil
 	} else {
-		mId, err := strconv.Atoi(args[0])
+		strArgs := make([]string, len(args))
+		for i, v := range args {
+			strArgs[i] = fmt.Sprintf("%v", v)
+		}
+		mId, err := strconv.Atoi(strArgs[0])
 		if err != nil {
 			return 0, err
 		}

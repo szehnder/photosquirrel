@@ -192,7 +192,7 @@ func (t *ExifProcessingTask) updateImageFileWithError(errorMsg string) error {
 		return fmt.Errorf("failed to update image file EXIF error: %w", result.Error)
 	}
 
-	return fmt.Errorf(errorMsg)
+	return fmt.Errorf("%s", errorMsg)
 }
 
 // SetDependencies injects the required dependencies

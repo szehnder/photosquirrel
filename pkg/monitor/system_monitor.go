@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"os/exec"
 	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -619,7 +618,7 @@ func (sm *SystemMonitor) collectProcessMetrics(ctx context.Context) ([]ProcessMe
 			CPUPercent:    cpuPercent,
 			MemoryMB:      memoryMB,
 			MemoryPercent: float64(memoryPercent),
-			Status:        string(status),
+			Status:        strings.Join(status, ","),
 			NumThreads:    numThreads,
 			CreateTime:    createTime,
 			Username:      username,
@@ -830,7 +829,7 @@ func (am *AlertManager) calculateSeverity(value, threshold float64) analytics.Al
 	case ratio >= 2.0:
 		return analytics.AlertCritical
 	case ratio >= 1.5:
-		return analytics.AlertError
+		return analytics.AlertSevereError
 	case ratio >= 1.2:
 		return analytics.AlertWarning
 	default:

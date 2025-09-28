@@ -20,7 +20,7 @@ var _ = Describe("PotentialMatch", func() {
 			Target:     100,
 			Match:      200,
 			Confidence: 85,
-			IgnoredAt:  0,
+			IgnoredAt:  nil,
 		}
 	})
 
@@ -39,7 +39,7 @@ var _ = Describe("PotentialMatch", func() {
 		})
 
 		It("should have an ignored timestamp", func() {
-			Expect(potentialMatch.IgnoredAt).To(Equal(int64(0)))
+			Expect(potentialMatch.IgnoredAt).To(BeNil())
 		})
 	})
 
@@ -150,10 +150,10 @@ var _ = Describe("PotentialMatch", func() {
 
 	Describe("Status Management", func() {
 		It("should track ignored status", func() {
-			ignoredTime := time.Now().Unix()
-			potentialMatch.IgnoredAt = ignoredTime
+			ignoredTime := time.Now()
+			potentialMatch.IgnoredAt = &ignoredTime
 
-			Expect(potentialMatch.IgnoredAt).To(Equal(ignoredTime))
+			Expect(potentialMatch.IgnoredAt).To(Equal(&ignoredTime))
 		})
 
 		It("should track archived status", func() {
@@ -168,18 +168,19 @@ var _ = Describe("PotentialMatch", func() {
 			activePotentialMatch := models.PotentialMatch{
 				Target:    100,
 				Match:     200,
-				IgnoredAt: 0,
+				IgnoredAt: nil,
 			}
 
 			// Ignored match
+			ignoredTime := time.Now()
 			ignoredPotentialMatch := models.PotentialMatch{
 				Target:    100,
 				Match:     300,
-				IgnoredAt: time.Now().Unix(),
+				IgnoredAt: &ignoredTime,
 			}
 
-			Expect(activePotentialMatch.IgnoredAt).To(Equal(int64(0)))
-			Expect(ignoredPotentialMatch.IgnoredAt).To(BeNumerically(">", 0))
+			Expect(activePotentialMatch.IgnoredAt).To(BeNil())
+			Expect(ignoredPotentialMatch.IgnoredAt).ToNot(BeNil())
 		})
 	})
 

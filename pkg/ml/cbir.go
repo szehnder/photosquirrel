@@ -2,10 +2,8 @@ package ml
 
 import (
 	"context"
-	"encoding/binary"
 	"fmt"
 	"math"
-	"sort"
 	"sync"
 	"time"
 
@@ -147,9 +145,9 @@ type ImageFeature struct {
 }
 
 type ColorHistogramFeature struct {
-	RGB  [][]int `json:"rgb"`  // [r][g][b] histogram
-	HSV  [][]int `json:"hsv"`  // [h][s][v] histogram
-	LAB  [][]int `json:"lab"`  // [l][a][b] histogram
+	RGB  [][][]int `json:"rgb"`  // [r][g][b] histogram
+	HSV  [][][]int `json:"hsv"`  // [h][s][v] histogram
+	LAB  [][][]int `json:"lab"`  // [l][a][b] histogram
 	DominantColors []DominantColor `json:"dominant_colors"`
 }
 
@@ -332,7 +330,7 @@ func (c *CBIR) ExtractAndIndexImage(ctx context.Context, imagePath string, image
 		return nil, fmt.Errorf("feature extraction failed: %w", err)
 	}
 
-	feature.ImageID = imageFile.ID
+	feature.ImageID = fmt.Sprintf("%d", imageFile.ID)
 	feature.ImagePath = imagePath
 
 	// Store features

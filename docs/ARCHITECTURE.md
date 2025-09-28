@@ -83,57 +83,7 @@ graph TB
 
 ## Core Architectural Patterns
 
-### 1. Command Query Responsibility Segregation (CQRS)
-
-The system separates read and write operations to optimize performance and scalability:
-
-**Command Side (Writes)**
-- Handles state-changing operations
-- Focuses on business logic validation
-- Emits domain events
-- Optimized for write performance
-
-**Query Side (Reads)**
-- Handles data retrieval operations
-- Uses optimized read models
-- Supports complex queries and projections
-- Optimized for read performance
-
-```go
-// Command Handler Example
-type StartScanCommand struct {
-    Directory string
-    Options   ScanOptions
-}
-
-type StartScanHandler struct {
-    repo        ImageRepository
-    eventBus    EventBus
-    scanService ScanService
-}
-
-func (h *StartScanHandler) Handle(cmd StartScanCommand) error {
-    // Validate command
-    if err := h.validateDirectory(cmd.Directory); err != nil {
-        return err
-    }
-
-    // Create scan aggregate
-    scan := NewScanPass(cmd.Directory, cmd.Options)
-
-    // Start scan process
-    if err := h.scanService.StartScan(scan); err != nil {
-        return err
-    }
-
-    // Emit event
-    h.eventBus.Publish(ScanStartedEvent{ScanID: scan.ID})
-
-    return h.repo.Save(scan)
-}
-```
-
-### 2. Event-Driven Architecture
+### 1. Event-Driven Architecture
 
 The system uses domain events to achieve loose coupling and enable reactive behavior:
 
@@ -163,7 +113,7 @@ func (h *DuplicateDetectionHandler) Handle(event ImageProcessedEvent) error {
 }
 ```
 
-### 3. Plugin Architecture
+### 2. Plugin Architecture
 
 Extensible system supporting multiple classification providers and custom processing:
 
@@ -191,7 +141,7 @@ func (pm *PluginManager) GetProvider(name string) (ClassificationProvider, error
 }
 ```
 
-### 4. Repository Pattern with Multi-Database Support
+### 3. Repository Pattern with Multi-Database Support
 
 Abstracted data access supporting both PostgreSQL and MongoDB:
 

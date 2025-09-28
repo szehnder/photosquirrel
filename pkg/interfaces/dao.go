@@ -24,6 +24,7 @@ type ImageFileDAO interface {
 	Find(id uint) (models.ImageFile, error)
 	FindByScanPassId(scanPassID uint, page int, pageSize int, sortBy string, sortOrder string) ([]models.ImageFile, int64, error)
 	FindByScanPassIdAll(scanPassID uint) ([]models.ImageFile, error)
+	Update(image *models.ImageFile) error
 }
 
 type FolderScanHistoryDAO interface {

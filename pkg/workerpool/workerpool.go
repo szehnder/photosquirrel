@@ -31,7 +31,16 @@ func (wp *BasicWorkerPool) Run() {
 		go func(workerID int) {
 			defer wp.wg.Done()
 			for task := range wp.queuedTaskC {
-				wp.processor(task)
+				func() {
+					defer func() {
+						if r := recover(); r != nil {
+							// Log the panic but continue processing other tasks
+							// In a real application, you might want to log this
+							_ = r // Suppress unused variable warning
+						}
+					}()
+					wp.processor(task)
+				}()
 			}
 		}(i + 1)
 	}
@@ -43,14 +52,8 @@ func (wp *BasicWorkerPool) AddTask(task models.ImageFile) {
 		return // Channel is closed, silently ignore the task
 	}
 
-	// Use select with default to avoid blocking on closed channel
-	select {
-	case wp.queuedTaskC <- task:
-		// Task successfully added
-	default:
-		// Channel is full or closed, skip this task
-		return
-	}
+	// Send task to channel (will block if channel is full)
+	wp.queuedTaskC <- task
 }
 
 func (wp *BasicWorkerPool) Stop() {

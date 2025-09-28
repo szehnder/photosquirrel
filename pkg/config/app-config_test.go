@@ -117,9 +117,9 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	assert.Equal(t, "5432", config.PSQL.Port)
 	assert.Equal(t, "sslmode=disable", config.PSQL.Options)
 	assert.Equal(t, "imagehoarder", config.PSQL.Database)
-	assert.Equal(t, 4, config.ConcurrentWorkers)
+	assert.Equal(t, 1, config.ConcurrentWorkers)
 	assert.Equal(t, "6379", config.Redis.Port)
 	assert.Equal(t, "localhost", config.Redis.Host)
-	assert.Equal(t, 5, config.DistanceThreshold)
-	assert.Equal(t, 100000, config.SizeThreshold)
+	assert.Equal(t, 15, config.DistanceThreshold)
+	assert.Equal(t, 1, config.SizeThreshold)
 }

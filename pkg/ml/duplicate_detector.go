@@ -443,7 +443,7 @@ func (d *IntelligentDuplicateDetector) analyzeImagePair(ctx context.Context, ima
 	}
 
 	// Visual similarity analysis
-	if visualSim, err := d.calculateVisualSimilarity(ctx, image1.Path, image2.Path); err == nil {
+	if visualSim, err := d.calculateVisualSimilarity(ctx, image1.FilePath, image2.FilePath); err == nil {
 		pair.VisualSimilarity = visualSim
 	}
 
@@ -454,14 +454,14 @@ func (d *IntelligentDuplicateDetector) analyzeImagePair(ctx context.Context, ima
 
 	// Semantic similarity using CNN features
 	if d.config.EnableSiameseNetwork && d.siameseNetwork != nil {
-		if semSim, err := d.siameseNetwork.ComputeSimilarity(ctx, image1.Path, image2.Path); err == nil {
+		if semSim, err := d.siameseNetwork.ComputeSimilarity(ctx, image1.FilePath, image2.FilePath); err == nil {
 			pair.SemanticSimilarity = semSim
 		}
 	}
 
 	// Quality comparison
 	if d.config.EnableQualityRanking && d.qualityRanker != nil {
-		if qualComp, err := d.qualityRanker.CompareQuality(ctx, image1.Path, image2.Path); err == nil {
+		if qualComp, err := d.qualityRanker.CompareQuality(ctx, image1.FilePath, image2.FilePath); err == nil {
 			pair.QualityComparison = qualComp
 		}
 	}
@@ -524,17 +524,17 @@ func (d *IntelligentDuplicateDetector) calculateMetadataSimilarity(image1, image
 	score := &MetadataSimilarityScore{}
 
 	// Timestamp similarity
-	if !image1.ModTime.IsZero() && !image2.ModTime.IsZero() {
-		timeDiff := math.Abs(image1.ModTime.Sub(image2.ModTime).Seconds())
+	if !image1.ModifiedAt.IsZero() && !image2.ModifiedAt.IsZero() {
+		timeDiff := math.Abs(image1.ModifiedAt.Sub(image2.ModifiedAt).Seconds())
 		score.TimestampSimilarity = math.Max(0, 1.0 - timeDiff/86400) // Normalize to 24 hours
 	}
 
 	// Filename pattern matching
-	score.FilenamePatternMatch = d.calculateFilenamePatternSimilarity(image1.Filename, image2.Filename)
+	score.FilenamePatternMatch = d.calculateFilenamePatternSimilarity(image1.FileName, image2.FileName)
 
 	// Size similarity (for compression analysis)
-	if image1.Size > 0 && image2.Size > 0 {
-		sizeRatio := float64(min(image1.Size, image2.Size)) / float64(max(image1.Size, image2.Size))
+	if image1.FileSize > 0 && image2.FileSize > 0 {
+		sizeRatio := float64(min(image1.FileSize, image2.FileSize)) / float64(max(image1.FileSize, image2.FileSize))
 		// If sizes are very similar, might be exact duplicates
 		// If one is much smaller, might be compressed version
 		score.SettingsSimilarity = sizeRatio
@@ -636,8 +636,8 @@ func (d *IntelligentDuplicateDetector) analyzeContextualFactors(image1, image2 *
 
 	// Source analysis
 	if d.config.EnableSourceAnalysis {
-		source1 := d.inferImageSource(image1.Path)
-		source2 := d.inferImageSource(image2.Path)
+		source1 := d.inferImageSource(image1.FilePath)
+		source2 := d.inferImageSource(image2.FilePath)
 
 		if source1 != source2 {
 			factors = append(factors, ContextualFactor{
@@ -651,8 +651,8 @@ func (d *IntelligentDuplicateDetector) analyzeContextualFactors(image1, image2 *
 
 	// Timing analysis
 	if d.config.EnableTemporalAnalysis {
-		if !image1.ModTime.IsZero() && !image2.ModTime.IsZero() {
-			timeDiff := math.Abs(image1.ModTime.Sub(image2.ModTime).Hours())
+		if !image1.ModifiedAt.IsZero() && !image2.ModifiedAt.IsZero() {
+			timeDiff := math.Abs(image1.ModifiedAt.Sub(image2.ModifiedAt).Hours())
 			if timeDiff < 1 {
 				factors = append(factors, ContextualFactor{
 					Type:        ContextTiming,

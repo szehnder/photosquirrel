@@ -4,8 +4,6 @@ import (
 	"runtime"
 	"sync"
 	"time"
-
-	"github.com/szehnder/imagehoarder/pkg/workerpool"
 )
 
 // MetricsCollector aggregates various application metrics

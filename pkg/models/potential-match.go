@@ -14,7 +14,7 @@ type PotentialMatch struct {
 	Match           int64          `gorm:"uniqueIndex:compositeindex;index;not null" json:"match"`
 	Confidence      uint           `json:"confidence"`
 	MatchDetails    datatypes.JSON `json:"match_details"`
-	IgnoredAt       int64          `json:"ignored_at"`
+	IgnoredAt       *time.Time     `json:"ignored_at"`
 	ArchivedAt      *time.Time     `json:"archived_at"`
 	SelectedImageID *int64         `json:"selected_image_id"` // Which image was selected to keep
 	MovedImageID    *int64         `json:"moved_image_id"`    // Which image was moved to duplicates

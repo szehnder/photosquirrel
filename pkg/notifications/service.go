@@ -581,7 +581,7 @@ func mapAlertSeverityToPriority(severity analytics.AlertSeverity) Priority {
 	switch severity {
 	case analytics.AlertCritical:
 		return PriorityCritical
-	case analytics.AlertError:
+	case analytics.AlertSevereError:
 		return PriorityHigh
 	case analytics.AlertWarning:
 		return PriorityNormal

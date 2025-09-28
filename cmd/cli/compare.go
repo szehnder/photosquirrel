@@ -12,7 +12,11 @@ var compareCmd = &cobra.Command{
 	Long:  "Takes all the images in a Scan Pass and compares them to each other",
 	Run: func(cmd *cobra.Command, args []string) {
 		viper.BindPFlag("distance_threshold", cmd.Flags().Lookup("distance-threshold"))
-		CheckError(compare.Run(args...))
+		interfaceArgs := make([]interface{}, len(args))
+		for i, v := range args {
+			interfaceArgs[i] = v
+		}
+		CheckError(compare.Run(interfaceArgs...))
 	},
 }
 
