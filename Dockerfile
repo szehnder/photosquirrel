@@ -60,7 +60,7 @@ RUN go install github.com/wailsapp/wails/v2/cmd/wails@latest
 RUN wails build -clean -ldflags "-s -w -X main.version=$(git describe --tags --always --dirty)"
 
 # Production stage
-FROM alpine:3.18
+FROM alpine:3.22
 
 # Install runtime dependencies
 RUN apk add --no-cache \
