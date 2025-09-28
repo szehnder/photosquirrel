@@ -2,6 +2,7 @@
     import { onMount } from 'svelte';
     import Terminal from '../../components/Terminal.svelte';
     import { CheckCPUMonitoringAvailability, GetRecommendedCPUCommand } from '../../../wailsjs/go/app/App.js';
+    import PageSubHeader from '../../components/PageSubHeader.svelte';
 
     let cpuCommand = '';
     let cpuDescription = '';
@@ -61,17 +62,12 @@
     }
 </script>
 
+<PageSubHeader
+    title="System Performance"
+    subtitle={loading ? "Checking available CPU monitoring tools..." : error ? "⚠️ No CPU monitoring tools available" : `📊 ${cpuDescription}`}
+/>
+
 <div class="terminal-page">
-    <div class="page-header">
-        <h1>System Performance</h1>
-        {#if loading}
-            <p>Checking available CPU monitoring tools...</p>
-        {:else if error}
-            <p class="error-text">⚠️ No CPU monitoring tools available</p>
-        {:else}
-            <p>📊 {cpuDescription}</p>
-        {/if}
-    </div>
 
     {#if loading}
         <div class="loading-container">
@@ -138,21 +134,6 @@
         padding: 1rem;
         max-width: 1200px;
         margin: 0 auto;
-    }
-    .page-header {
-        margin-bottom: 2rem;
-    }
-    .page-header h1 {
-        color: #333;
-        margin-bottom: 0.5rem;
-    }
-    .page-header p {
-        color: #666;
-        margin: 0;
-    }
-    .error-text {
-        color: #e74c3c !important;
-        font-weight: 600;
     }
     .terminal-wrapper {
         margin-bottom: 2rem;

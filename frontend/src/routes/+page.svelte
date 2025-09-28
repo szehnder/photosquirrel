@@ -14,6 +14,7 @@
     import ScanConsoleModal from '../components/ScanConsoleModal.svelte';
     import DuplicateDetectionGuide from '../components/DuplicateDetectionGuide.svelte';
     import AICategorization from '../components/AICategorization.svelte';
+    import PageSubHeader from '../components/PageSubHeader.svelte';
    
 
     let recentScans: models.ScanPass[] = [];
@@ -569,13 +570,15 @@
     }
 </script>
 
-<div class=" flex flex-col">
-    <!-- Fixed header that's completely separate from content -->
-    <header class="bg-surface-100 p-4 border-b border-surface-200">
-        <p class="text-lg">Select a scan to review potential duplicates</p>
-        <div class="flex gap-4 items-center mt-4">
-            <select 
-                class="select w-full max-w-xs text-black" 
+<div class="flex flex-col">
+    <!-- Page Sub-Header -->
+    <PageSubHeader
+        title="Home"
+        subtitle="Select a scan to review potential duplicates"
+    >
+        <div slot="controls" class="flex gap-4 items-center">
+            <select
+                class="select w-full max-w-xs text-black"
                 on:change={(e) => {
                     const target = e.target as HTMLSelectElement;
                     const selectedOption = target.selectedOptions[0];
@@ -598,7 +601,7 @@
                 {/each}
             </select>
             <div class="flex items-center gap-2">
-                <SmallButton 
+                <SmallButton
                     onClick={() => {
                         GetScanPasses().then((scans) => {
                             recentScans = scans;
@@ -609,7 +612,7 @@
                     title="Refresh scan list"
                 />
                 {#if selectedScan}
-                    <SmallButton 
+                    <SmallButton
                         onClick={() => {
                             if (selectedScan) {
                                 handleDeleteScan(selectedScan, new MouseEvent('click'));
@@ -622,7 +625,7 @@
                 {/if}
             </div>
         </div>
-    </header>
+    </PageSubHeader>
     {#if showMatchComparison && selectedMatch}
     <div class="fixed inset-0 z-50 border-2 border-gray-200 dark:border-gray-700">
         <ImageComparisonModal 

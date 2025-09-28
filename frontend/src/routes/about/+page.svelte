@@ -2,6 +2,7 @@
     import { onMount } from 'svelte';
     import { app } from '../../../wailsjs/go/models';
     import { GetConfig, CheckServiceStatus, OpenAsyncMon } from '../../../wailsjs/go/app/App.js';
+    import PageSubHeader from '../../components/PageSubHeader.svelte';
     
     let config: app.ConfigResponse | null = null;
     let error: string | null = null;
@@ -32,8 +33,12 @@
     }
 </script>
 
+<PageSubHeader
+    title="About"
+    subtitle="Application configuration and system information"
+/>
+
 <div class="about-container">
-    <h1>About</h1>
     
     {#if error}
         <div class="error-message">
@@ -179,12 +184,6 @@
         max-width: 800px;
         margin: 0 auto;
         padding: 2rem;
-    }
-
-    h1 {
-        font-size: 2rem;
-        margin-bottom: 2rem;
-        color: var(--color-text-1);
     }
 
     h2 {

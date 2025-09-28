@@ -2,6 +2,7 @@
     import { onMount } from 'svelte';
     import Terminal from '../../components/Terminal.svelte';
     import { CheckGPUMonitoringAvailability, GetRecommendedGPUCommand } from '../../../wailsjs/go/app/App.js';
+    import PageSubHeader from '../../components/PageSubHeader.svelte';
 
     let gpuCommand = '';
     let gpuDescription = '';
@@ -45,17 +46,12 @@
     }
 </script>
 
+<PageSubHeader
+    title="Graphics Performance"
+    subtitle={loading ? "Checking available GPU monitoring tools..." : error ? "⚠️ No GPU monitoring tools available" : `📊 ${gpuDescription}`}
+/>
+
 <div class="terminal-page">
-    <div class="page-header">
-        <h1>GPU Monitor</h1>
-        {#if loading}
-            <p>Checking available GPU monitoring tools...</p>
-        {:else if error}
-            <p class="error-text">⚠️ No GPU monitoring tools available</p>
-        {:else}
-            <p>📊 {gpuDescription}</p>
-        {/if}
-    </div>
 
     {#if loading}
         <div class="loading-container">
@@ -119,21 +115,6 @@
         padding: 1rem;
         max-width: 1200px;
         margin: 0 auto;
-    }
-    .page-header {
-        margin-bottom: 2rem;
-    }
-    .page-header h1 {
-        color: #333;
-        margin-bottom: 0.5rem;
-    }
-    .page-header p {
-        color: #666;
-        margin: 0;
-    }
-    .error-text {
-        color: #e74c3c !important;
-        font-weight: 600;
     }
     .terminal-wrapper {
         margin-bottom: 2rem;
