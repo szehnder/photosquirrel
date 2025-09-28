@@ -29,11 +29,41 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Cache Go modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: Cache Wails CLI
+        id: cache-wails
+        uses: actions/cache@v4
+        with:
+          path: ~/go/bin/wails
+          key: wails-cli-${{ runner.os }}-v2
 
       - name: Install Wails CLI
+        if: steps.cache-wails.outputs.cache-hit != 'true'
         run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
 
+      - name: Cache system dependencies
+        id: cache-deps
+        uses: actions/cache@v4
+        with:
+          path: /var/cache/apt
+          key: ${{ runner.os }}-apt-gtk-webkit
+          restore-keys: |
+            ${{ runner.os }}-apt-
+
       - name: Install platform dependencies
+        if: steps.cache-deps.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libgtk-3-dev libwebkit2gtk-4.0-dev
@@ -43,13 +73,30 @@ jobs:
           cd frontend
           npm ci
 
+      - name: Cache frontend build
+        id: cache-frontend
+        uses: actions/cache@v4
+        with:
+          path: frontend/dist
+          key: frontend-build-${{ hashFiles('frontend/src/**/*', 'frontend/package-lock.json', 'frontend/vite.config.js', 'frontend/svelte.config.js') }}
+
       - name: Build frontend
+        if: steps.cache-frontend.outputs.cache-hit != 'true'
         run: |
           cd frontend
           npm run build
 
       - name: Build Wails application
         run: wails build -platform linux/amd64
+
+      - name: Cache build summary
+        run: |
+          echo "=== Cache Status Summary ==="
+          echo "Wails CLI cached: ${{ steps.cache-wails.outputs.cache-hit }}"
+          echo "System deps cached: ${{ steps.cache-deps.outputs.cache-hit }}"
+          echo "Frontend build cached: ${{ steps.cache-frontend.outputs.cache-hit }}"
+          echo "Go modules: automatic caching via setup-go and cache action"
+          echo "Node modules: automatic caching via setup-node"
 
       - name: Test Go modules (excluding packages that require frontend)
         run: go test -v ./pkg/models/... ./pkg/config/...
