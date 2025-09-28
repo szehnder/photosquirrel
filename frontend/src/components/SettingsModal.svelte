@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { GetSettings, SaveSettings, GetClassificationConfig, SaveClassificationConfig, TestClassificationConnection, GetClassificationProviders, GetDefaultModelsForProvider } from '../../wailsjs/go/app/App.js';
-	import { models } from '../../wailsjs/go/models';
+	import { GetSettings, SaveSettings, GetClassificationConfig, SaveClassificationConfig, TestClassificationConnection, GetClassificationProviders, GetDefaultModelsForProvider, GetDataResetInfo, GetDataResetConfirmation, PerformDataReset } from '../../wailsjs/go/app/App.js';
+	import { models, database } from '../../wailsjs/go/models';
 
 	type AppSettings = models.AppSettings;
 	type ClassificationConfig = models.ClassificationConfig;
@@ -15,6 +15,16 @@
 	let testing = false;
 	let testResult: { success: boolean; message: string } | null = null;
 	let error: string | null = null;
+	let showResetConfirmation = false;
+	let resetOptions: database.ResetOptions = {
+		database: true,
+		backups: false,
+		queue_data: true,
+		create_backup: false,
+		confirm_delete: true
+	};
+	let resetInfo: any = null;
+	let resetting = false;
 
 	let availableProviders: string[] = [];
 	let availableModels: string[] = [];
@@ -170,10 +180,40 @@
 		}
 	}
 
+	async function handleResetData() {
+		try {
+			resetInfo = await GetDataResetInfo();
+			showResetConfirmation = true;
+		} catch (err) {
+			error = `Failed to get reset info: ${err}`;
+		}
+	}
+
+	async function confirmReset() {
+		try {
+			resetting = true;
+			error = null;
+			await PerformDataReset(resetOptions);
+			showResetConfirmation = false;
+			testResult = { success: true, message: 'Data reset successfully! Application may need to be restarted.' };
+		} catch (err) {
+			error = `Failed to reset data: ${err}`;
+		} finally {
+			resetting = false;
+		}
+	}
+
+	function cancelReset() {
+		showResetConfirmation = false;
+		resetInfo = null;
+	}
+
 	function close() {
 		isOpen = false;
 		testResult = null;
 		error = null;
+		showResetConfirmation = false;
+		resetInfo = null;
 	}
 
 	function handleBackdropClick(event: MouseEvent) {
@@ -368,6 +408,24 @@
 								</div>
 							</div>
 						{/if}
+
+						<!-- Data Management Section -->
+						<div class="pt-6 border-t border-gray-200 dark:border-gray-600">
+							<h3 class="text-lg font-medium text-gray-900 dark:text-white mb-4">
+								🗑️ Data Management
+							</h3>
+							<p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
+								Reset application data to start fresh. This will remove all scan results, duplicates, and queue data.
+							</p>
+
+							<button
+								on:click={handleResetData}
+								disabled={loading || saving || testing}
+								class="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 border border-red-600 dark:border-red-400 rounded-md hover:bg-red-50 dark:hover:bg-red-900/20 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+							>
+								Reset All Data
+							</button>
+						</div>
 					</div>
 				{/if}
 			</div>
@@ -412,6 +470,150 @@
 						{/if}
 					</button>
 				</div>
+			</div>
+		</div>
+	</div>
+{/if}
+
+<!-- Reset Confirmation Modal -->
+{#if showResetConfirmation}
+	<div
+		class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60] p-4"
+		on:click={cancelReset}
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby="reset-title"
+	>
+		<div
+			class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full"
+			on:click|stopPropagation
+		>
+			<!-- Header -->
+			<div class="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-600">
+				<div class="flex items-center">
+					<div class="w-10 h-10 bg-red-100 dark:bg-red-900/20 rounded-full flex items-center justify-center mr-3">
+						<svg class="w-5 h-5 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
+						</svg>
+					</div>
+					<h2 id="reset-title" class="text-lg font-semibold text-gray-900 dark:text-white">
+						Reset All Data
+					</h2>
+				</div>
+				<button
+					on:click={cancelReset}
+					class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+					aria-label="Close reset dialog"
+				>
+					<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+					</svg>
+				</button>
+			</div>
+
+			<!-- Content -->
+			<div class="p-6">
+				<p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
+					This action will permanently delete all application data. This cannot be undone.
+				</p>
+
+				{#if resetInfo}
+					<div class="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4 mb-4">
+						<h4 class="text-sm font-medium text-yellow-800 dark:text-yellow-200 mb-2">
+							The following data will be removed:
+						</h4>
+						<ul class="text-sm text-yellow-700 dark:text-yellow-300 space-y-1">
+							{#if resetInfo.scan_passes > 0}
+								<li>• {resetInfo.scan_passes} scan passes</li>
+							{/if}
+							{#if resetInfo.image_files > 0}
+								<li>• {resetInfo.image_files} image files</li>
+							{/if}
+							{#if resetInfo.potential_matches > 0}
+								<li>• {resetInfo.potential_matches} potential matches</li>
+							{/if}
+							{#if resetInfo.queue_tasks > 0}
+								<li>• {resetInfo.queue_tasks} queue tasks</li>
+							{/if}
+							{#if resetInfo.database_size}
+								<li>• Database ({resetInfo.database_size})</li>
+							{/if}
+						</ul>
+					</div>
+				{/if}
+
+				<!-- Reset Options -->
+				<div class="space-y-3 mb-4">
+					<label class="flex items-center">
+						<input
+							type="checkbox"
+							bind:checked={resetOptions.database}
+							class="w-4 h-4 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500 dark:focus:ring-red-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+						/>
+						<span class="ml-2 text-sm text-gray-700 dark:text-gray-300">
+							Reset database (scan results, duplicates)
+						</span>
+					</label>
+					<label class="flex items-center">
+						<input
+							type="checkbox"
+							bind:checked={resetOptions.queue_data}
+							class="w-4 h-4 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500 dark:focus:ring-red-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+						/>
+						<span class="ml-2 text-sm text-gray-700 dark:text-gray-300">
+							Reset queue data
+						</span>
+					</label>
+					<label class="flex items-center">
+						<input
+							type="checkbox"
+							bind:checked={resetOptions.backups}
+							class="w-4 h-4 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500 dark:focus:ring-red-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+						/>
+						<span class="ml-2 text-sm text-gray-700 dark:text-gray-300">
+							Reset backup files
+						</span>
+					</label>
+					<label class="flex items-center">
+						<input
+							type="checkbox"
+							bind:checked={resetOptions.create_backup}
+							class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+						/>
+						<span class="ml-2 text-sm text-gray-700 dark:text-gray-300">
+							Create backup before reset
+						</span>
+					</label>
+				</div>
+
+				<p class="text-xs text-gray-500 dark:text-gray-400">
+					Note: Your original image files will not be affected, only the application's database and analysis.
+				</p>
+			</div>
+
+			<!-- Footer -->
+			<div class="flex items-center justify-end space-x-3 p-6 border-t border-gray-200 dark:border-gray-600">
+				<button
+					on:click={cancelReset}
+					disabled={resetting}
+					class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+				>
+					Cancel
+				</button>
+				<button
+					on:click={confirmReset}
+					disabled={resetting || (!resetOptions.database && !resetOptions.queue_data && !resetOptions.backups)}
+					class="px-4 py-2 text-sm font-medium text-white bg-red-600 border border-transparent rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+				>
+					{#if resetting}
+						<div class="flex items-center">
+							<div class="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+							Resetting...
+						</div>
+					{:else}
+						Reset Data
+					{/if}
+				</button>
 			</div>
 		</div>
 	</div>
