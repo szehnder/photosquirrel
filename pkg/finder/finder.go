@@ -36,12 +36,11 @@ type ProcessImageResult struct {
 }
 
 func Run(folder string, sizeThreshold *int) error {
-	return RunWithEnqueuer(folder, sizeThreshold, nil)
+	return RunWithEnqueuer(folder, sizeThreshold, nil, do.DefaultInjector)
 }
 
 // RunWithEnqueuer allows passing a custom enqueue function for comparison tasks
-func RunWithEnqueuer(folder string, sizeThreshold *int, enqueueComparisonFunc func(uint, uint, string, uint) error) error {
-	injector := do.DefaultInjector
+func RunWithEnqueuer(folder string, sizeThreshold *int, enqueueComparisonFunc func(uint, uint, string, uint) error, injector *do.Injector) error {
 	conf := do.MustInvoke[config.AppConfig](injector)
 
 	db := do.MustInvoke[*gorm.DB](injector)

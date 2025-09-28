@@ -406,7 +406,7 @@ func (a *App) GetPotentialMatches(scanPassID uint) ([]models.PotentialMatchDetai
 // GetPotentialMatchesWithFilter returns potential matches for a scan pass with optional filter for resolved matches
 func (a *App) GetPotentialMatchesWithFilter(scanPassID uint, includeResolved bool) ([]models.PotentialMatchDetails, error) {
 	// Use direct database query to ensure we get fresh data from the view
-	db := do.MustInvoke[*gorm.DB](do.DefaultInjector)
+	db := do.MustInvoke[*gorm.DB](a.injector)
 
 	var matches []models.PotentialMatchDetails
 	query := db.Raw("SELECT * FROM potential_match_details WHERE target_scan_pass_id = ? OR match_scan_pass_id = ?", scanPassID, scanPassID)
@@ -600,7 +600,7 @@ func (a *App) HandleDuplicateDecision(matchID uint, decision string) error {
 	// For now, let's implement a workaround by getting the match from the database directly
 
 	// Get the database connection
-	db := do.MustInvoke[*gorm.DB](do.DefaultInjector)
+	db := do.MustInvoke[*gorm.DB](a.injector)
 
 	// Find the potential match by looking for a record where either Target or Match equals the image ID
 	var potentialMatch models.PotentialMatch
@@ -775,7 +775,7 @@ func (a *App) ClassifyScanImages(scanPassID uint) error {
 // GetImageClassification returns the classification for a specific image
 func (a *App) GetImageClassification(imageID uint) (string, error) {
 	var image models.ImageFile
-	db := do.MustInvoke[*gorm.DB](do.DefaultInjector)
+	db := do.MustInvoke[*gorm.DB](a.injector)
 
 	if err := db.First(&image, imageID).Error; err != nil {
 		return "", fmt.Errorf("image not found: %w", err)
@@ -1226,7 +1226,7 @@ func (a *App) runFullScan(folderPath string, scanPass *models.ScanPass, sizeThre
 	}(), func(imageFileID, scanPassID uint, hash string, hashKind uint) error {
 		// Use the App's EnqueueImageComparison method
 		return a.EnqueueImageComparison(imageFileID, scanPassID, hash, hashKind)
-	})
+	}, a.injector)
 }
 
 // runSelectiveProcessing processes only specified files

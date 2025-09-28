@@ -119,8 +119,7 @@ func RunWithQueuedProcessing(folder string, sizeThreshold *int, queueFuncs Queue
 }
 
 // MonitorQueuedProcessingProgress can be called periodically to check progress and trigger comparison phase
-func MonitorQueuedProcessingProgress(scanPassID uint, queueFuncs QueuedProcessingFunctions) error {
-	injector := do.DefaultInjector
+func MonitorQueuedProcessingProgress(scanPassID uint, queueFuncs QueuedProcessingFunctions, injector *do.Injector) error {
 	db := do.MustInvoke[*gorm.DB](injector)
 
 	// Check how many images have been processed (have hashes)
