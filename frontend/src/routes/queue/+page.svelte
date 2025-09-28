@@ -1,7 +1,14 @@
 <script lang="ts">
     import QueueDashboard from '../../components/QueueDashboard.svelte';
+    import QueueOverview from '../../components/QueueOverview.svelte';
+    import PageSubHeader from '../../components/PageSubHeader.svelte';
 
     let showDetailedInfo = false;
+    let currentView = 'queues'; // 'overview' | 'queues'
+
+    // Mock data for overview since the full queue system isn't needed
+    let queues: any[] = [];
+    let totalTaskCounts = { pending: 0, processing: 0, completed: 0, failed: 0 };
 
     function openInfoModal() {
         showDetailedInfo = true;
@@ -12,9 +19,47 @@
     }
 </script>
 
-<div class="queue-page">
-    <!-- New queue dashboard -->
-    <QueueDashboard />
+<div class="fixed-subheader">
+    <PageSubHeader
+        title="Background Tasks"
+        subtitle={currentView === 'overview' ? "System performance and queue metrics" : "Monitor queue status and task progress"}
+    >
+        <div slot="controls" class="view-controls">
+            <div class="view-toggle">
+                <button
+                    class="toggle-btn"
+                    class:active={currentView === 'overview'}
+                    on:click={() => currentView = 'overview'}
+                >
+                    📊 Overview
+                </button>
+                <button
+                    class="toggle-btn"
+                    class:active={currentView === 'queues'}
+                    on:click={() => currentView = 'queues'}
+                >
+                    📋 Queues
+                </button>
+            </div>
+            <button
+                class="btn btn-sm variant-outline-primary info-btn"
+                on:click={openInfoModal}
+            >
+                ❓ Help
+            </button>
+        </div>
+    </PageSubHeader>
+</div>
+
+<div class="queue-page" class:overview-mode={currentView === 'overview'} class:queue-mode={currentView === 'queues'}>
+    {#if currentView === 'overview'}
+        <div class="overview-container">
+            <!-- Use a separate QueueDashboard instance just for the overview -->
+            <QueueDashboard showOverview={true} hideMainContent={true} />
+        </div>
+    {:else}
+        <QueueDashboard showOverview={false} />
+    {/if}
 </div>
 
 <!-- Info Modal -->
@@ -82,9 +127,86 @@
 {/if}
 
 <style>
+    .fixed-subheader {
+        position: sticky;
+        top: 75px; /* Height of main header */
+        z-index: 100;
+        background: inherit;
+    }
+
+    .view-controls {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    .view-toggle {
+        display: flex;
+        background: rgba(255, 255, 255, 0.2);
+        border-radius: 0.5rem;
+        padding: 0.25rem;
+        gap: 0.25rem;
+    }
+
+    .toggle-btn {
+        padding: 0.5rem 1rem;
+        border: none;
+        background: transparent;
+        color: rgba(255, 255, 255, 0.8);
+        border-radius: 0.375rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        font-size: 0.875rem;
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    .toggle-btn:hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: white;
+    }
+
+    .toggle-btn.active {
+        background: white;
+        color: #7c3aed;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    .info-btn {
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        color: white;
+    }
+
+    .info-btn:hover {
+        background: rgba(255, 255, 255, 0.1);
+        border-color: rgba(255, 255, 255, 0.5);
+    }
+
     .queue-page {
-        height: 100vh;
-        overflow: hidden;
+        min-height: calc(100vh - 190px); /* Account for fixed sub-header */
+        overflow-y: auto;
+    }
+
+    /* Overview mode: keep margins for nice spacing */
+    .queue-page.overview-mode {
+        padding: 1rem 0;
+        margin: 0;
+    }
+
+    /* Queue mode: full width with no margins */
+    .queue-page.queue-mode {
+        padding: 0;
+        margin: 0 -1rem; /* Negative margin to counteract container padding */
+    }
+
+    .overview-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 1rem;
+        height: fit-content;
+        max-height: calc(100vh - 220px); /* Ensure it fits with some padding */
+        overflow-y: auto;
+        background: transparent; /* Remove background to show just the cards */
     }
 
     /* Modal Styles for info modal (keep existing modal) */

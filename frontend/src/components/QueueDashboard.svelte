@@ -9,6 +9,11 @@
   import TaskList from './TaskList.svelte';
   import TaskDetails from './TaskDetails.svelte';
 
+  // Allow hiding the overview section
+  export let showOverview = true;
+  // Allow hiding the main queue management content (for overview-only mode)
+  export let hideMainContent = false;
+
   // Initialize API and WebSocket with default configuration
   const api = new QueueAPI();
   const ws = getQueueWebSocket();
@@ -115,9 +120,10 @@
   }
 </script>
 
-<div class="queue-dashboard">
+<div class="queue-dashboard" class:overview-mode={hideMainContent}>
   <!-- Header -->
-  <div class="dashboard-header">
+  <div class="dashboard-header" class:overview-only={hideMainContent}>
+    {#if !hideMainContent}
     <div class="header-content">
       <h1>Queue Monitor</h1>
       <div class="connection-status" class:connected>
@@ -133,13 +139,16 @@
         </span>
       </div>
     </div>
+    {/if}
 
     <!-- Global metrics overview -->
-    <QueueOverview {queues} totalCounts={$totalTaskCounts} />
+    {#if showOverview}
+      <QueueOverview {queues} totalCounts={$totalTaskCounts} />
+    {/if}
   </div>
 
   <!-- Error notification -->
-  {#if error}
+  {#if error && !hideMainContent}
     <div class="error-notification">
       <span class="error-icon">⚠️</span>
       <span class="error-message">{error}</span>
@@ -148,6 +157,7 @@
   {/if}
 
   <!-- Main content -->
+  {#if !hideMainContent}
   <div class="dashboard-content">
     <!-- Queue sidebar -->
     <div class="queue-sidebar">
@@ -227,9 +237,10 @@
       {/if}
     </div>
   </div>
+  {/if}
 
   <!-- Task details modal -->
-  {#if showTaskDetails && selectedTask && selectedQueue}
+  {#if showTaskDetails && selectedTask && selectedQueue && !hideMainContent}
     <TaskDetails
       queueName={selectedQueue}
       taskId={selectedTask}
@@ -255,6 +266,16 @@
     border-bottom: 1px solid #e2e8f0;
     padding: 1rem 1.5rem;
     flex-shrink: 0;
+  }
+
+  .dashboard-header.overview-only {
+    padding: 0;
+    border-bottom: none;
+    background: transparent;
+  }
+
+  .queue-dashboard.overview-mode {
+    background: transparent;
   }
 
   .header-content {

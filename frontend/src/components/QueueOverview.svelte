@@ -229,7 +229,7 @@
   </div>
 
   <!-- Queue Performance -->
-  <div class="overview-card">
+  <div class="overview-card performance-card">
     <div class="card-header">
       <h3>Queue Performance</h3>
     </div>
@@ -263,8 +263,12 @@
 <style>
   .queue-overview {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: 1fr 1fr;
     gap: 1rem;
+  }
+
+  .queue-overview .overview-card:last-child {
+    grid-column: 1 / -1;
   }
 
   .overview-card {
@@ -278,7 +282,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 1rem;
+    padding: 0.75rem 1rem;
     border-bottom: 1px solid #f1f5f9;
     background: #f8fafc;
   }
@@ -291,7 +295,7 @@
   }
 
   .card-content {
-    padding: 1rem;
+    padding: 0.75rem;
   }
 
   .health-card {
@@ -386,23 +390,27 @@
 
   .performance-list {
     display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
 
   .performance-item {
     display: flex;
-    justify-content: space-between;
+    flex-direction: column;
     align-items: center;
-    padding: 0.75rem;
+    padding: 0.5rem;
     background: #f8fafc;
     border-radius: 0.375rem;
+    min-width: 100px;
+    flex: 1;
+    text-align: center;
   }
 
   .queue-info {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
+    margin-bottom: 0.5rem;
   }
 
   .queue-name {
@@ -421,7 +429,8 @@
 
   .queue-metrics {
     display: flex;
-    gap: 1rem;
+    gap: 0.75rem;
+    justify-content: center;
   }
 
   .metric-small {
@@ -448,6 +457,10 @@
       grid-template-columns: 1fr;
     }
 
+    .queue-overview .overview-card:last-child {
+      grid-column: 1;
+    }
+
     .status-grid {
       grid-template-columns: 1fr;
     }
@@ -456,15 +469,12 @@
       grid-template-columns: 1fr;
     }
 
-    .performance-item {
+    .performance-list {
       flex-direction: column;
-      align-items: flex-start;
-      gap: 0.5rem;
     }
 
-    .queue-metrics {
-      align-self: stretch;
-      justify-content: space-around;
+    .performance-item {
+      min-width: auto;
     }
   }
 </style>
