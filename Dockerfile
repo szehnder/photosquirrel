@@ -1,8 +1,8 @@
 # Multi-stage Dockerfile for Photo Squirrel (ImageHoarder)
-# Supports multi-architecture builds (amd64, arm64)
+# For cross-platform builds, use: docker buildx build --platform linux/amd64,linux/arm64
 
 # Build stage for frontend
-FROM --platform=$BUILDPLATFORM node:24-alpine AS frontend-builder
+FROM node:24-alpine AS frontend-builder
 WORKDIR /app/frontend
 
 # Copy package files and install dependencies
@@ -14,7 +14,7 @@ COPY frontend/ .
 RUN npm run build
 
 # Build stage for Go backend
-FROM --platform=$BUILDPLATFORM golang:1.25-alpine AS backend-builder
+FROM golang:1.24-alpine AS backend-builder
 
 # Install build dependencies
 RUN apk add --no-cache \
@@ -24,22 +24,8 @@ RUN apk add --no-cache \
     gtk+3.0-dev \
     webkit2gtk-dev
 
-# Set build arguments for cross-compilation
-ARG TARGETPLATFORM
-ARG BUILDPLATFORM
-ARG TARGETOS
-ARG TARGETARCH
-
-# Set Go environment for cross-compilation
+# Set Go environment
 ENV CGO_ENABLED=1
-ENV GOOS=$TARGETOS
-ENV GOARCH=$TARGETARCH
-
-# Install cross-compilation tools if needed
-RUN if [ "$TARGETARCH" = "arm64" ] && [ "$BUILDPLATFORM" != "$TARGETPLATFORM" ]; then \
-    apk add --no-cache gcc-aarch64-linux-musl; \
-    export CC=aarch64-linux-musl-gcc; \
-    fi
 
 WORKDIR /app
 
@@ -73,7 +59,7 @@ RUN apk add --no-cache \
 RUN addgroup -g 1001 -S appgroup && \
     adduser -u 1001 -S appuser -G appgroup
 
-# Create directories
+# Create directories for embedded databases
 RUN mkdir -p /app/data /app/logs && \
     chown -R appuser:appgroup /app
 
@@ -84,15 +70,20 @@ COPY --from=backend-builder --chown=appuser:appgroup /app/build/bin/* /app/
 WORKDIR /app
 USER appuser
 
+# Set environment variables for embedded databases
+ENV DATABASE_TYPE=sqlite
+ENV SQLITE_DATABASE_PATH=/app/data/imagehoarder.db
+ENV QUEUE_STORE_PATH=/app/data/queues.db
+
 # Expose default ports (if the app serves HTTP)
 EXPOSE 8080
 
-# Health check
+# Health check (basic process check since it's a desktop app)
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD ["./imagehoarder", "--health-check"] || exit 1
+    CMD pgrep photosquirrel || exit 1
 
 # Set entrypoint
-ENTRYPOINT ["./imagehoarder"]
+ENTRYPOINT ["./photosquirrel"]
 
 # Default command
 CMD ["--help"]
