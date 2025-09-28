@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 	"gorm.io/datatypes"
+	"gorm.io/gorm"
 )
 
 type ImageFile struct {
@@ -25,10 +26,18 @@ type ImageFile struct {
 	DecodeError    *string          `json:"decode_error"`
 	ExifError      *string          `json:"exif_error"`
 	ExifData       datatypes.JSON   `json:"exif_data"`
-	UUID           uuid.UUID        `gorm:"type:uuid;default:uuid_generate_v4()" json:"uuid"`
+	UUID           uuid.UUID        `gorm:"type:string;size:36" json:"uuid"`
 	Width          *int             `json:"width"`
 	Height         *int             `json:"height"`
 	AspectRatio    *decimal.Decimal `json:"aspect_ratio"`
 	Status         string           `json:"status" gorm:"default:active"`
 	Classification *string          `json:"classification"`
+}
+
+// BeforeCreate hook to generate UUID before creating the record
+func (i *ImageFile) BeforeCreate(tx *gorm.DB) error {
+	if i.UUID == (uuid.UUID{}) {
+		i.UUID = uuid.New()
+	}
+	return nil
 }

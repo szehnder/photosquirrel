@@ -20,8 +20,7 @@ type QueuedProcessingFunctions struct {
 }
 
 // RunWithQueuedProcessing runs the image finding process using queued processing for hash, EXIF, and comparison
-func RunWithQueuedProcessing(folder string, sizeThreshold *int, queueFuncs QueuedProcessingFunctions) error {
-	injector := do.DefaultInjector
+func RunWithQueuedProcessing(folder string, sizeThreshold *int, queueFuncs QueuedProcessingFunctions, injector *do.Injector) error {
 	conf := do.MustInvoke[config.AppConfig](injector)
 	db := do.MustInvoke[*gorm.DB](injector)
 

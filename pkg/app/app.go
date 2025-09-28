@@ -556,7 +556,7 @@ func (a *App) StartScan(folderPath string, sizeThreshold *int, enableClassificat
 			EnqueueComparisonProcessing: a.EnqueueImageComparison,
 		}
 
-		if err := finder.RunWithQueuedProcessing(folderPath, sizeThreshold, queueFuncs); err != nil {
+		if err := finder.RunWithQueuedProcessing(folderPath, sizeThreshold, queueFuncs, a.injector); err != nil {
 			log.Printf("Error running scan: %v", err)
 		}
 
