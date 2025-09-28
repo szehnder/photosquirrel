@@ -20,30 +20,7 @@ jobs:
   test:
     name: Test & Coverage
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:15
-        env:
-          POSTGRES_PASSWORD: testpass
-          POSTGRES_USER: testuser
-          POSTGRES_DB: imagehoarder_test
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-
-      redis:
-        image: redis:7-alpine
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 6379:6379
+    # No external services needed - uses embedded SQLite and BoltDB
 
     steps:
       - name: Checkout code
@@ -83,29 +60,14 @@ jobs:
           cd frontend
           npm ci
 
-      - name: Run database migrations
-        run: |
-          go install github.com/pressly/goose/v3/cmd/goose@latest
-          cd migrations
-          goose postgres "postgres://testuser:testpass@localhost:5432/imagehoarder_test?sslmode=disable" up
-        env:
-          SZ_PSQL_HOST: localhost
-          SZ_PSQL_PORT: 5432
-          SZ_PSQL_USER: testuser
-          SZ_PSQL_PASSWORD: testpass
-          SZ_PSQL_DATABASE: imagehoarder_test
-
       - name: Run Go tests with coverage
         run: |
           go test -v -race -coverprofile=coverage.out -covermode=atomic ./...
         env:
-          SZ_PSQL_HOST: localhost
-          SZ_PSQL_PORT: 5432
-          SZ_PSQL_USER: testuser
-          SZ_PSQL_PASSWORD: testpass
-          SZ_PSQL_DATABASE: imagehoarder_test
-          SZ_REDIS_HOST: localhost
-          SZ_REDIS_PORT: 6379
+          # Use embedded databases (SQLite + BoltDB) - no external services needed
+          DATABASE_TYPE: sqlite
+          SQLITE_DATABASE_PATH: ./test_data/imagehoarder_test.db
+          QUEUE_STORE_PATH: ./test_data/queues_test.db
 
       - name: Run frontend tests
         run: |
