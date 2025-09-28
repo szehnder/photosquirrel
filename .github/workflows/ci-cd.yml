@@ -12,42 +12,9 @@ env:
   NODE_VERSION: '20'
 
 jobs:
-  # Security scanning and dependency analysis
-  security:
-    name: Security Scan
-    runs-on: ubuntu-latest
-    permissions:
-      security-events: write
-      contents: read
-      actions: read
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@master
-        with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          format: 'sarif'
-          output: 'trivy-results.sarif'
-
-      - name: Upload Trivy scan results to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
-        with:
-          sarif_file: 'trivy-results.sarif'
-
-      - name: Run CodeQL Analysis
-        uses: github/codeql-action/init@v3
-        with:
-          languages: go, javascript
-
-      - name: Autobuild
-        uses: github/codeql-action/autobuild@v3
-
-      - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
+  # Note: Security scanning (CodeQL, Trivy) removed as it requires GitHub Advanced Security
+  # which is only available for GitHub organizations, not personal repositories.
+  # To re-enable: add security job with codeql-action and trivy-action steps.
 
   # Test and coverage
   test:
@@ -174,7 +141,7 @@ jobs:
   # Multi-platform build matrix
   build:
     name: Build
-    needs: [security, test]
+    needs: [test]
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -254,7 +221,7 @@ jobs:
   # Docker build (multi-arch)
   docker:
     name: Docker Build
-    needs: [security, test]
+    needs: [test]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
