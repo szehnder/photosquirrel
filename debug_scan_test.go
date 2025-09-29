@@ -89,13 +89,12 @@ func TestResetScenariosDebug(t *testing.T) {
 
 	// Run the scan
 	fmt.Printf("\n=== STARTING SCAN ===\n")
-	err = ctx.App.StartScan(scanPath, nil, nil)
+	err = ctx.App.StartScanSync(scanPath, nil, nil)
 	if err != nil {
 		t.Fatalf("Failed to start scan: %v", err)
 	}
 
-	// Wait a bit for scan to process
-	fmt.Printf("Waiting for scan to complete...\n")
+	fmt.Printf("Scan completed.\n")
 
 	// Check database results
 	var scanPassID uint

@@ -56,7 +56,11 @@ func (suite *SyncDiagnosisTestSuite) TestBasicScanWorkflow() {
 	suite.T().Logf("Final image count: %d", imageCount)
 
 	var matchCount int64
-	suite.ctx.DB.Model(&struct{ ID uint }{}).Table("potential_matches").Where("scan_pass_id = ?", finalScanPassID).Count(&matchCount)
+	// Join potential_matches with image_files to filter by scan_pass_id
+	suite.ctx.DB.Table("potential_matches pm").
+		Joins("JOIN image_files if1 ON pm.target = if1.id").
+		Where("if1.scan_pass_id = ?", finalScanPassID).
+		Count(&matchCount)
 	suite.T().Logf("Final match count: %d", matchCount)
 
 	// Clean up

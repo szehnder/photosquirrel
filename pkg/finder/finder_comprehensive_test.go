@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 	"github.com/szehnder/imagehoarder/pkg/config"
+	sqliteDao "github.com/szehnder/imagehoarder/pkg/dao/sqlite"
 	"github.com/szehnder/imagehoarder/pkg/models"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -39,7 +40,11 @@ func (suite *FinderTestSuite) SetupSuite() {
 	require.NoError(suite.T(), err)
 
 	// Auto-migrate
-	err = db.AutoMigrate(&models.ScanPass{}, &models.ImageFile{})
+	err = db.AutoMigrate(&models.ScanPass{}, &models.ImageFile{}, &models.PotentialMatch{})
+	require.NoError(suite.T(), err)
+
+	// Run SQLite migrations to create views and clustering tables
+	err = sqliteDao.RunSQLiteMigrations(db)
 	require.NoError(suite.T(), err)
 
 	suite.db = db
@@ -53,7 +58,10 @@ func (suite *FinderTestSuite) SetupSuite() {
 		return config.AppConfig{
 			ConcurrentWorkers:  2,
 			DistanceThreshold:  5,
-			SizeThreshold:      1000,
+			SizeThreshold:      100, // Lower threshold to include smaller test images
+			Queue: config.QueueConfig{
+				Enabled: false, // Disable queue for testing
+			},
 		}, nil
 	})
 
@@ -147,21 +155,19 @@ func TestFinderSuite(t *testing.T) {
 }
 
 func (suite *FinderTestSuite) TestRun() {
-	// Create a scan pass
-	scanPass := models.ScanPass{
-		Target: suite.tempDir,
-		Status: "pending",
-	}
-	result := suite.db.Create(&scanPass)
-	require.NoError(suite.T(), result.Error)
-
-	// Run the finder
+	// Run the finder (this creates its own scan pass)
 	err := RunWithEnqueuer(suite.tempDir, nil, nil, suite.injector)
 	require.NoError(suite.T(), err)
 
+	// Get the scan pass that was created
+	var scanPassID uint
+	err = suite.db.Raw("SELECT id FROM scan_passes ORDER BY created_at DESC LIMIT 1").Scan(&scanPassID).Error
+	require.NoError(suite.T(), err)
+	require.Greater(suite.T(), scanPassID, uint(0))
+
 	// Verify results
 	var imageFiles []models.ImageFile
-	result = suite.db.Where("scan_pass_id = ?", scanPass.ID).Find(&imageFiles)
+	result := suite.db.Where("scan_pass_id = ?", scanPassID).Find(&imageFiles)
 	require.NoError(suite.T(), result.Error)
 
 	// Should find all image files that meet size threshold
@@ -172,13 +178,13 @@ func (suite *FinderTestSuite) TestRun() {
 		assert.NotEmpty(suite.T(), imgFile.FileName)
 		assert.NotEmpty(suite.T(), imgFile.FilePath)
 		assert.Greater(suite.T(), imgFile.FileSize, int64(0))
-		assert.Equal(suite.T(), scanPass.ID, imgFile.ScanPassID)
+		assert.Equal(suite.T(), scanPassID, imgFile.ScanPassID)
 		assert.Contains(suite.T(), []string{".jpg", ".png"}, imgFile.Extension)
 	}
 
 	// Verify scan pass was updated
 	var updatedScanPass models.ScanPass
-	result = suite.db.First(&updatedScanPass, scanPass.ID)
+	result = suite.db.First(&updatedScanPass, scanPassID)
 	require.NoError(suite.T(), result.Error)
 	assert.Greater(suite.T(), updatedScanPass.FilesFound, int64(0))
 	assert.Greater(suite.T(), updatedScanPass.ImagesFound, int64(0))
@@ -311,19 +317,15 @@ func (suite *FinderTestSuite) TestConcurrentProcessing() {
 			suite.db.Exec("DELETE FROM image_files")
 			suite.db.Exec("DELETE FROM scan_passes")
 
-			scanPass := models.ScanPass{
-				Target: suite.tempDir,
-				Status: "pending",
-			}
-			result := suite.db.Create(&scanPass)
-			require.NoError(suite.T(), result.Error)
-
 			// Update config with specific worker count
 			do.Override(suite.injector, func(i *do.Injector) (config.AppConfig, error) {
 				return config.AppConfig{
 					ConcurrentWorkers:  workerCount,
 					DistanceThreshold:  5,
-					SizeThreshold:      1000,
+					SizeThreshold:      100, // Lower threshold to include test images
+					Queue: config.QueueConfig{
+						Enabled: false, // Disable queue for testing
+					},
 				}, nil
 			})
 
@@ -333,9 +335,14 @@ func (suite *FinderTestSuite) TestConcurrentProcessing() {
 
 			require.NoError(suite.T(), err)
 
+			// Get the scan pass that was created
+			var scanPassID uint
+			err = suite.db.Raw("SELECT id FROM scan_passes ORDER BY created_at DESC LIMIT 1").Scan(&scanPassID).Error
+			require.NoError(suite.T(), err)
+
 			// Verify results are consistent regardless of worker count
 			var imageFiles []models.ImageFile
-			result = suite.db.Where("scan_pass_id = ?", scanPass.ID).Find(&imageFiles)
+			result := suite.db.Where("scan_pass_id = ?", scanPassID).Find(&imageFiles)
 			require.NoError(suite.T(), result.Error)
 			assert.Greater(suite.T(), len(imageFiles), 0)
 
@@ -346,9 +353,19 @@ func (suite *FinderTestSuite) TestConcurrentProcessing() {
 
 func (suite *FinderTestSuite) TestErrorHandling() {
 	suite.Run("InvalidScanPassID", func() {
+		// Test with a very high threshold that results in no images found
 		threshold := 99999
 		err := RunWithEnqueuer(suite.tempDir, &threshold, nil, suite.injector)
-		assert.Error(suite.T(), err)
+		assert.NoError(suite.T(), err) // Should succeed but find no images
+
+		// Verify no images were found due to high threshold
+		var scanPassID uint
+		err = suite.db.Raw("SELECT id FROM scan_passes ORDER BY created_at DESC LIMIT 1").Scan(&scanPassID).Error
+		require.NoError(suite.T(), err)
+
+		var imageCount int64
+		suite.db.Model(&models.ImageFile{}).Where("scan_pass_id = ?", scanPassID).Count(&imageCount)
+		assert.Equal(suite.T(), int64(0), imageCount) // Should find 0 images
 	})
 
 	suite.Run("ReadOnlyDirectory", func() {

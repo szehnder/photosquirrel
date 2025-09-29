@@ -82,6 +82,20 @@ type AppConfig struct {
 	}
 	HashAlgorithm string
 	Queue         QueueConfig
+	Clustering    ClusteringConfig
+}
+
+type ClusteringConfig struct {
+	Enabled             bool    `json:"enabled"`
+	SimilarityThreshold float64 `json:"similarity_threshold"`
+	HashPrefixBits      int     `json:"hash_prefix_bits"`
+	NumHashFunctions    int     `json:"num_hash_functions"`
+	MinClusterSize      int     `json:"min_cluster_size"`
+	MaxClusterSize      int     `json:"max_cluster_size"`
+	BatchSize           int     `json:"batch_size"`
+	BackgroundEnabled   bool    `json:"background_enabled"`
+	NotificationThreshold float64 `json:"notification_threshold"`
+	ProcessingMode      string  `json:"processing_mode"` // "fast", "balanced", "thorough"
 }
 
 func (c AppConfig) RedisAddr() string {
@@ -169,6 +183,18 @@ func LoadConfig() (AppConfig, error) {
 			HashProcessingWorkers:  getEnvOrDefaultInt("QUEUE_HASH_PROCESSING_WORKERS", 4),
 			ExifProcessingWorkers:  getEnvOrDefaultInt("QUEUE_EXIF_PROCESSING_WORKERS", 2),
 		},
+		Clustering: ClusteringConfig{
+			Enabled:               getEnvOrDefaultBool("CLUSTERING_ENABLED", false), // Disabled by default for backward compatibility
+			SimilarityThreshold:   getEnvOrDefaultFloat("CLUSTERING_SIMILARITY_THRESHOLD", 0.85),
+			HashPrefixBits:        getEnvOrDefaultInt("CLUSTERING_HASH_PREFIX_BITS", 16),
+			NumHashFunctions:      getEnvOrDefaultInt("CLUSTERING_NUM_HASH_FUNCTIONS", 5),
+			MinClusterSize:        getEnvOrDefaultInt("CLUSTERING_MIN_CLUSTER_SIZE", 2),
+			MaxClusterSize:        getEnvOrDefaultInt("CLUSTERING_MAX_CLUSTER_SIZE", 50),
+			BatchSize:             getEnvOrDefaultInt("CLUSTERING_BATCH_SIZE", 100),
+			BackgroundEnabled:     getEnvOrDefaultBool("CLUSTERING_BACKGROUND_ENABLED", true),
+			NotificationThreshold: getEnvOrDefaultFloat("CLUSTERING_NOTIFICATION_THRESHOLD", 0.9),
+			ProcessingMode:        getEnvOrDefault("CLUSTERING_PROCESSING_MODE", "balanced"), // "fast", "balanced", "thorough"
+		},
 	}
 
 	// Set Goose DB string
@@ -197,6 +223,15 @@ func getEnvOrDefaultBool(key string, defaultValue bool) bool {
 	if value, exists := os.LookupEnv(key); exists {
 		if boolValue, err := strconv.ParseBool(value); err == nil {
 			return boolValue
+		}
+	}
+	return defaultValue
+}
+
+func getEnvOrDefaultFloat(key string, defaultValue float64) float64 {
+	if value, exists := os.LookupEnv(key); exists {
+		if floatValue, err := strconv.ParseFloat(value, 64); err == nil {
+			return floatValue
 		}
 	}
 	return defaultValue

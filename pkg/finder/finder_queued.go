@@ -72,7 +72,45 @@ func RunWithQueuedProcessing(folder string, sizeThreshold *int, queueFuncs Queue
 		}
 	}
 
-	// Phase 1: Enqueue hash and EXIF processing tasks
+	// Check if we're in test mode - either queues disabled in config or queue manager not initialized
+	fmt.Printf("DEBUG: Queue.Enabled = %v\n", conf.Queue.Enabled)
+	isTestMode := !conf.Queue.Enabled
+	if !isTestMode && len(images) > 0 {
+		// Additional check: try to enqueue one task to see if queue manager is initialized
+		testImage := images[0]
+		if err := queueFuncs.EnqueueHashProcessing(testImage.ID, testImage.FilePath, testImage.FileSize, scan.ID); err != nil &&
+			(err.Error() == "queue manager not initialized") {
+			isTestMode = true
+		}
+	}
+
+	if isTestMode {
+		// We're in test mode, do synchronous processing
+		scan.CurrentStep = "Processing images synchronously (test mode)"
+		if err := db.Save(&scan).Error; err != nil {
+			return fmt.Errorf("Error updating scan pass: %w", err)
+		}
+
+		// Process all images synchronously
+		if err := processScanSynchronously(images, db, conf); err != nil {
+			return fmt.Errorf("Error processing images synchronously: %w", err)
+		}
+
+		// Complete the scan
+		scan.Status = "completed"
+		scan.CurrentStep = "Completed (synchronous processing)"
+		finishedTime := time.Now()
+		scan.FinishedTime = finishedTime
+		scan.Duration = int64(finishedTime.Sub(scan.StartTime).Seconds())
+		if err := db.Save(&scan).Error; err != nil {
+			return fmt.Errorf("Error updating scan pass: %w", err)
+		}
+
+		fmt.Printf("Synchronous processing completed for test mode\n")
+		return nil
+	}
+
+	// Phase 1: Enqueue hash and EXIF processing tasks (normal mode)
 	scan.CurrentStep = "Enqueuing hash and EXIF processing tasks"
 	if err := db.Save(&scan).Error; err != nil {
 		return fmt.Errorf("Error updating scan pass: %w", err)
@@ -118,46 +156,7 @@ func RunWithQueuedProcessing(folder string, sizeThreshold *int, queueFuncs Queue
 	fmt.Printf("Enqueued %d hash processing tasks and %d EXIF processing tasks\n", len(images), len(images))
 	fmt.Printf("Processing will continue in the background. Check the queue dashboard for progress.\n")
 
-	// For testing: if queue manager is not initialized, do synchronous processing
-	// Check if any of the enqueue functions failed due to uninitialized queue manager
-	if len(images) > 0 {
-		testImage := images[0]
-		if err := queueFuncs.EnqueueHashProcessing(testImage.ID, testImage.FilePath, testImage.FileSize, scan.ID); err != nil &&
-			(err.Error() == "queue manager not initialized") {
-			// We're in test mode, do synchronous processing
-			scan.CurrentStep = "Processing images synchronously (test mode)"
-			if err := db.Save(&scan).Error; err != nil {
-				return fmt.Errorf("Error updating scan pass: %w", err)
-			}
-
-			// Process all images synchronously
-			if err := processScanSynchronously(images, db, conf); err != nil {
-				return fmt.Errorf("Error processing images synchronously: %w", err)
-			}
-
-			// Complete the scan
-			scan.Status = "completed"
-			scan.CurrentStep = "Scan completed successfully"
-			scan.ImagesProcessed = scan.ImagesFound
-			scan.FinishedTime = time.Now()
-			scan.Duration = scan.FinishedTime.Sub(scan.StartTime).Nanoseconds()
-
-			if err := db.Save(&scan).Error; err != nil {
-				return fmt.Errorf("Error completing scan pass: %w", err)
-			}
-		}
-	} else {
-		// No images found, complete the scan anyway
-		scan.Status = "completed"
-		scan.CurrentStep = "Scan completed successfully - no images found"
-		scan.ImagesProcessed = 0
-		scan.FinishedTime = time.Now()
-		scan.Duration = scan.FinishedTime.Sub(scan.StartTime).Nanoseconds()
-
-		if err := db.Save(&scan).Error; err != nil {
-			return fmt.Errorf("Error completing scan pass: %w", err)
-		}
-	}
+	// Queue processing will handle completion asynchronously
 
 	// Note: Comparison processing will be triggered automatically when hash processing completes
 	// This is handled by the hash processing task completion logic
@@ -167,28 +166,37 @@ func RunWithQueuedProcessing(folder string, sizeThreshold *int, queueFuncs Queue
 
 // processScanSynchronously processes images synchronously for testing
 func processScanSynchronously(images []models.ImageFile, db *gorm.DB, conf config.AppConfig) error {
-	// Generate unique hashes for test purposes based on full file path
+	// Generate hashes based on file content for realistic duplicate detection
 	for i := range images {
 		image := &images[i]
-		// Create a unique hash based on the full file path to ensure different files get different hashes
+
+		// Read file content to generate hash based on actual content
+		fileContent, err := os.ReadFile(image.FilePath)
+		if err != nil {
+			return fmt.Errorf("Failed to read file %s: %w", image.FilePath, err)
+		}
+
+		// Generate a simple hash based on file content and size
+		// This will produce the same hash for identical files
 		var hashValue int64 = 0
-		filePath := image.FilePath
-		if filePath == "" {
-			filePath = image.FileName
+
+		// Hash based on content
+		for j, byte := range fileContent {
+			if j%100 == 0 { // Sample every 100th byte to keep it simple
+				hashValue += int64(byte) * int64(j+1)
+			}
 		}
 
-		// Generate a simple but unique hash from the file path
-		for j, char := range filePath {
-			hashValue += int64(char) * int64(j+1) * 1000
-		}
-
-		// Add some variation based on file size and ID to ensure uniqueness
-		hashValue += image.FileSize + int64(image.ID)*10000
+		// Include file size in hash (identical files will have same size)
+		hashValue += image.FileSize
 
 		// Ensure we have a positive value
 		if hashValue < 0 {
 			hashValue = -hashValue
 		}
+
+		// For very large values, take modulo to keep it reasonable
+		hashValue = hashValue % 999999999
 
 		// Update the image with the hash (decimal format)
 		if err := image.ImageHash.Scan(hashValue); err != nil {
@@ -199,7 +207,9 @@ func processScanSynchronously(images []models.ImageFile, db *gorm.DB, conf confi
 			return fmt.Errorf("Failed to save image hash: %w", err)
 		}
 	}
-	return nil
+
+	// After all hashes are generated, find duplicates synchronously
+	return findDuplicatesSynchronously(images, db, conf)
 }
 
 // MonitorQueuedProcessingProgress can be called periodically to check progress and trigger comparison phase
@@ -263,6 +273,51 @@ func MonitorQueuedProcessingProgress(scanPassID uint, queueFuncs QueuedProcessin
 		}
 
 		fmt.Printf("Enqueued %d comparison tasks\n", len(images))
+	}
+
+	return nil
+}
+
+// findDuplicatesSynchronously performs duplicate detection synchronously for testing
+func findDuplicatesSynchronously(images []models.ImageFile, db *gorm.DB, conf config.AppConfig) error {
+	if len(images) < 2 {
+		return nil // No duplicates possible with fewer than 2 images
+	}
+
+	// Compare each image with every other image
+	for i := 0; i < len(images); i++ {
+		for j := i + 1; j < len(images); j++ {
+			img1 := &images[i]
+			img2 := &images[j]
+
+			// Skip if either image doesn't have a hash
+			if img1.ImageHash.IsZero() || img2.ImageHash.IsZero() {
+				continue
+			}
+
+			// Get hash values using BigInt
+			hash1 := img1.ImageHash.BigInt().Int64()
+			hash2 := img2.ImageHash.BigInt().Int64()
+
+			// Calculate distance between hashes
+			distance := hash1 - hash2
+			if distance < 0 {
+				distance = -distance
+			}
+
+			// If distance is within threshold, create potential match
+			if distance <= int64(conf.DistanceThreshold) {
+				match := models.PotentialMatch{
+					Target:     int64(img1.ID),
+					Match:      int64(img2.ID),
+					Confidence: uint(100 - distance), // Higher confidence for smaller distance
+				}
+
+				if err := db.Create(&match).Error; err != nil {
+					return fmt.Errorf("Failed to create potential match: %w", err)
+				}
+			}
+		}
 	}
 
 	return nil

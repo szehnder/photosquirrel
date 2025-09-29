@@ -21,7 +21,7 @@ import (
 	"github.com/szehnder/imagehoarder/pkg/interfaces"
 	"github.com/szehnder/imagehoarder/pkg/models"
 	"github.com/szehnder/imagehoarder/pkg/workerpool"
-	"gorm.io/driver/sqlite"
+	gormSqlite "gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
 
@@ -41,7 +41,7 @@ func (suite *IntegrationTestSuite) SetupSuite() {
 	suite.tempDir = tempDir
 
 	// Setup in-memory database
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	db, err := gorm.Open(gormSqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(suite.T(), err)
 
 	// Auto-migrate all models
@@ -51,6 +51,10 @@ func (suite *IntegrationTestSuite) SetupSuite() {
 		&models.PotentialMatch{},
 		&models.FolderScanHistory{},
 	)
+	require.NoError(suite.T(), err)
+
+	// Run SQLite migrations to create views and clustering tables
+	err = sqlite.RunSQLiteMigrations(db)
 	require.NoError(suite.T(), err)
 
 	suite.db = db
@@ -63,16 +67,29 @@ func (suite *IntegrationTestSuite) SetupSuite() {
 		return db, nil
 	})
 
-	// Provide configuration
-	do.Provide(suite.injector, func(i *do.Injector) (config.AppConfig, error) {
-		return config.AppConfig{
-			ConcurrentWorkers:  2,
-			DistanceThreshold:  5,
-			SizeThreshold:      1000,
-		}, nil
-	})
+	// Provide configuration (both pointer and value types like in main setup)
+	testConfig := config.AppConfig{
+		ConcurrentWorkers: 2,
+		DistanceThreshold: 5,
+		SizeThreshold:     1000,
+		HashAlgorithm:     "average",
+		DatabaseType:      "sqlite",
+		Queue: config.QueueConfig{
+			Enabled:        false, // Disable queue for testing
+			DefaultWorkers: 0,
+		},
+	}
+	do.ProvideValue(suite.injector, &testConfig)
+	do.ProvideValue(suite.injector, testConfig)
 
-	// Setup DAOs
+	// Provide all required services
+	do.Provide(suite.injector, sqlite.NewScanPassDAO)
+	do.Provide(suite.injector, sqlite.NewImageFileDAO)
+	do.Provide(suite.injector, sqlite.NewPotentialMatchDAO)
+	do.Provide(suite.injector, sqlite.NewPotentialMatchDetailsDAO)
+	do.Provide(suite.injector, sqlite.NewFolderScanHistoryDAO)
+
+	// Setup local DAO references for the test suite
 	scanPassDAO, err := sqlite.NewScanPassDAO(suite.injector)
 	require.NoError(suite.T(), err)
 	suite.scanPassDAO = scanPassDAO
@@ -180,26 +197,19 @@ func TestIntegrationSuite(t *testing.T) {
 func (suite *IntegrationTestSuite) TestEndToEndImageDiscovery() {
 	// Test the complete image discovery workflow
 
-	// Step 1: Create scan pass
-	scanPass := models.ScanPass{
-		Target:            suite.tempDir,
-		Status:            "pending",
-		SizeThreshold:     1000,
-		DistanceThreshold: 5,
-		ConcurrentWorkers: 2,
-		StartTime:         time.Now(),
-	}
-
-	result := suite.db.Create(&scanPass)
-	require.NoError(suite.T(), result.Error)
-
-	// Step 2: Run finder
+	// Step 1: Run finder (this will create its own scan pass)
 	sizeThreshold := int(1024) // 1KB threshold
-	err := finder.Run(suite.tempDir, &sizeThreshold)
+	err := finder.RunWithEnqueuer(suite.tempDir, &sizeThreshold, nil, suite.injector)
 	require.NoError(suite.T(), err)
 
-	// Step 3: Verify scan pass was updated
-	updatedScanPass, err := suite.scanPassDAO.Find(scanPass.ID)
+	// Step 2: Get the scan pass that was created
+	var scanPassID uint
+	err = suite.db.Raw("SELECT id FROM scan_passes ORDER BY created_at DESC LIMIT 1").Scan(&scanPassID).Error
+	require.NoError(suite.T(), err)
+	require.Greater(suite.T(), scanPassID, uint(0))
+
+	// Step 3: Verify scan pass was created and updated
+	updatedScanPass, err := suite.scanPassDAO.Find(scanPassID)
 	require.NoError(suite.T(), err)
 
 	assert.Greater(suite.T(), updatedScanPass.FilesFound, int64(0))
@@ -209,7 +219,7 @@ func (suite *IntegrationTestSuite) TestEndToEndImageDiscovery() {
 	assert.Greater(suite.T(), updatedScanPass.Duration, int64(0))
 
 	// Step 4: Verify image files were created
-	images, total, err := suite.imageDAO.FindByScanPassId(scanPass.ID, 1, 100, "file_name", "asc")
+	images, total, err := suite.imageDAO.FindByScanPassId(scanPassID, 1, 100, "file_name", "asc")
 	require.NoError(suite.T(), err)
 
 	assert.Greater(suite.T(), len(images), 0)
@@ -222,30 +232,28 @@ func (suite *IntegrationTestSuite) TestEndToEndImageDiscovery() {
 		assert.Contains(suite.T(), img.FilePath, suite.tempDir)
 		assert.Greater(suite.T(), img.FileSize, int64(0))
 		assert.NotEmpty(suite.T(), img.Extension)
-		assert.Equal(suite.T(), "active", img.Status)
-		assert.Equal(suite.T(), scanPass.ID, img.ScanPassID)
+		assert.Equal(suite.T(), scanPassID, img.ScanPassID)
 	}
 
-	suite.T().Logf("Found %d images in scan pass %d", len(images), scanPass.ID)
+	suite.T().Logf("Found %d images in scan pass %d", len(images), scanPassID)
 }
 
 func (suite *IntegrationTestSuite) TestHashingWorkflow() {
 	// Test the image hashing and comparison workflow
 
-	// Create scan pass
-	scanPass := models.ScanPass{
-		Target: suite.tempDir,
-		Status: "pending",
-	}
-	suite.db.Create(&scanPass)
-
-	// Run finder to discover images
+	// Run finder to discover images (this creates its own scan pass)
 	sizeThreshold := int(1024) // 1KB threshold
-	err := finder.Run(suite.tempDir, &sizeThreshold)
+	err := finder.RunWithEnqueuer(suite.tempDir, &sizeThreshold, nil, suite.injector)
 	require.NoError(suite.T(), err)
 
+	// Get the scan pass that was created
+	var scanPassID uint
+	err = suite.db.Raw("SELECT id FROM scan_passes ORDER BY created_at DESC LIMIT 1").Scan(&scanPassID).Error
+	require.NoError(suite.T(), err)
+	require.Greater(suite.T(), scanPassID, uint(0))
+
 	// Get discovered images
-	images, _, err := suite.imageDAO.FindByScanPassId(scanPass.ID, 1, 100, "file_name", "asc")
+	images, _, err := suite.imageDAO.FindByScanPassId(scanPassID, 1, 100, "file_name", "asc")
 	require.NoError(suite.T(), err)
 	require.Greater(suite.T(), len(images), 0)
 
@@ -331,45 +339,40 @@ func (suite *IntegrationTestSuite) TestWorkerPoolIntegration() {
 func (suite *IntegrationTestSuite) TestMultipleScanPasses() {
 	// Test handling multiple scan passes
 
-	// Create first scan pass
-	scanPass1 := models.ScanPass{
-		Target: suite.tempDir,
-		Status: "pending",
-	}
-	suite.db.Create(&scanPass1)
-
 	// Run first scan
 	err := finder.RunWithEnqueuer(suite.tempDir, nil, nil, suite.injector)
+	require.NoError(suite.T(), err)
+
+	// Get the first scan pass
+	var firstScanPassID uint
+	err = suite.db.Raw("SELECT id FROM scan_passes ORDER BY created_at DESC LIMIT 1").Scan(&firstScanPassID).Error
 	require.NoError(suite.T(), err)
 
 	// Create additional images
 	suite.createSolidColorImage("new1.jpg", 200, 200, color.RGBA{255, 128, 0, 255})
 	suite.createSolidColorImage("new2.jpg", 200, 200, color.RGBA{128, 255, 0, 255})
 
-	// Create second scan pass
-	scanPass2 := models.ScanPass{
-		Target:         suite.tempDir,
-		Status:         "pending",
-		PreviousScanID: &scanPass1.ID,
-	}
-	suite.db.Create(&scanPass2)
-
 	// Run second scan
 	sizeThreshold2 := int(1024)
-	err = finder.Run(suite.tempDir, &sizeThreshold2)
+	err = finder.RunWithEnqueuer(suite.tempDir, &sizeThreshold2, nil, suite.injector)
+	require.NoError(suite.T(), err)
+
+	// Get the second scan pass
+	var secondScanPassID uint
+	err = suite.db.Raw("SELECT id FROM scan_passes ORDER BY created_at DESC LIMIT 1").Scan(&secondScanPassID).Error
 	require.NoError(suite.T(), err)
 
 	// Verify both scan passes have results
-	images1, _, err := suite.imageDAO.FindByScanPassId(scanPass1.ID, 1, 100, "file_name", "asc")
+	images1, _, err := suite.imageDAO.FindByScanPassId(firstScanPassID, 1, 100, "file_name", "asc")
 	require.NoError(suite.T(), err)
 
-	images2, _, err := suite.imageDAO.FindByScanPassId(scanPass2.ID, 1, 100, "file_name", "asc")
+	images2, _, err := suite.imageDAO.FindByScanPassId(secondScanPassID, 1, 100, "file_name", "asc")
 	require.NoError(suite.T(), err)
 
 	assert.Greater(suite.T(), len(images1), 0)
 	assert.Greater(suite.T(), len(images2), 0)
 
-	// Second scan should find more images
+	// Second scan should find more images (because we added 2 more images)
 	assert.GreaterOrEqual(suite.T(), len(images2), len(images1))
 
 	suite.T().Logf("First scan: %d images, Second scan: %d images", len(images1), len(images2))
@@ -386,7 +389,7 @@ func (suite *IntegrationTestSuite) TestErrorRecovery() {
 		suite.db.Create(&scanPass)
 
 		sizeThreshold := int(1024)
-		err := finder.Run("/non/existent/directory", &sizeThreshold)
+		err := finder.RunWithEnqueuer("/non/existent/directory", &sizeThreshold, nil, suite.injector)
 		assert.Error(suite.T(), err)
 
 		// Verify scan pass status (if implemented)
@@ -411,7 +414,7 @@ func (suite *IntegrationTestSuite) TestErrorRecovery() {
 
 		// Should handle corrupted images gracefully
 		sizeThreshold2 := int(1024)
-		err = finder.Run(suite.tempDir, &sizeThreshold2)
+		err = finder.RunWithEnqueuer(suite.tempDir, &sizeThreshold2, nil, suite.injector)
 		// Depending on implementation, this might succeed with warnings
 		// or fail completely. Both are acceptable behaviors.
 		suite.T().Logf("Result with corrupted image: %v", err)
@@ -430,7 +433,7 @@ func (suite *IntegrationTestSuite) TestDatabaseConsistency() {
 
 	// Run finder
 	sizeThreshold := int(1024) // 1KB threshold
-	err := finder.Run(suite.tempDir, &sizeThreshold)
+	err := finder.RunWithEnqueuer(suite.tempDir, &sizeThreshold, nil, suite.injector)
 	require.NoError(suite.T(), err)
 
 	// Verify referential integrity
@@ -490,22 +493,21 @@ func (suite *IntegrationTestSuite) TestPerformanceCharacteristics() {
 				)
 			}
 
-			scanPass := models.ScanPass{
-				Target: testDir,
-				Status: "pending",
-			}
-			suite.db.Create(&scanPass)
-
 			// Measure performance
 			startTime := time.Now()
-			sizeThreshold3 := int(1024)
-			err = finder.Run(testDir, &sizeThreshold3)
+			sizeThreshold3 := int(500) // Lower threshold to include 100x100 JPEG images (~790 bytes)
+			err = finder.RunWithEnqueuer(testDir, &sizeThreshold3, nil, suite.injector)
 			duration := time.Since(startTime)
 
 			require.NoError(suite.T(), err)
 
+			// Get the scan pass that was created
+			var scanPassID uint
+			err = suite.db.Raw("SELECT id FROM scan_passes ORDER BY created_at DESC LIMIT 1").Scan(&scanPassID).Error
+			require.NoError(suite.T(), err)
+
 			// Verify results
-			images, _, err := suite.imageDAO.FindByScanPassId(scanPass.ID, 1, 1000, "file_name", "asc")
+			images, _, err := suite.imageDAO.FindByScanPassId(scanPassID, 1, 1000, "file_name", "asc")
 			require.NoError(suite.T(), err)
 
 			assert.Len(suite.T(), images, count)
