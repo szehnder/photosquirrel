@@ -606,8 +606,11 @@
         .nav-link {
             padding: 0.5rem;
         }
+    }
 
-        .primary-action-btn span {
+    /* Hide scan button text only on very small screens */
+    @media (max-width: 640px) {
+        .scan-button-text {
             display: none;
         }
 

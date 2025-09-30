@@ -39,6 +39,7 @@
     let toastType: 'success' | 'error' | 'info' = 'success';
     let showToast = false;
     let showResolvedDuplicates = false;
+    let totalDuplicateCount = 0; // Total count including resolved
     let showImageDetails = false;
     let selectedImage: models.ImageFile | null = null;
     let showWelcome = false;
@@ -152,6 +153,14 @@
             const clusterData = await GetDuplicateClustersWithFilter(scanId, showResolvedDuplicates);
             console.log('Got clusters:', clusterData);
             clusters = clusterData;
+
+            // Also fetch total count (including resolved) if not showing resolved
+            if (!showResolvedDuplicates) {
+                const allClusters = await GetDuplicateClustersWithFilter(scanId, true);
+                totalDuplicateCount = allClusters.length;
+            } else {
+                totalDuplicateCount = clusterData.length;
+            }
         } catch (e: unknown) {
             console.error('Error loading clusters:', e);
             error = 'Failed to load duplicate clusters: ' + (e instanceof Error ? e.message : String(e));
@@ -914,7 +923,7 @@
                 </div>
             {:else}
                 {#if selectedScan}
-                    {#if (useClustering && (clusters.length > 0 || loadingMatches)) || (!useClustering && (matches.length > 0 || showResolvedDuplicates))}
+                    {#if useClustering ? totalDuplicateCount > 0 : (matches.length > 0 || showResolvedDuplicates)}
                     <div class="section-header">
                         <h2>{useClustering ? 'Duplicate Groups' : 'Potential Matches'}</h2>
                         <button
@@ -950,8 +959,20 @@
                             loading={loadingMatches}
                         />
                     {:else}
-                        <div class="card p-4">
-                            <p>No {showResolvedDuplicates ? 'resolved' : 'pending'} matches found.</p>
+                        <div class="card p-4 bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-700">
+                            {#if !showResolvedDuplicates && totalDuplicateCount > 0}
+                                <div class="flex items-start gap-3">
+                                    <svg class="w-6 h-6 text-green-600 dark:text-green-400 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                                    </svg>
+                                    <div>
+                                        <p class="font-semibold text-green-800 dark:text-green-200">All {totalDuplicateCount} duplicate {totalDuplicateCount === 1 ? 'group has' : 'groups have'} been resolved!</p>
+                                        <p class="text-sm text-green-700 dark:text-green-300 mt-1">Check the "Show resolved {useClustering ? 'clusters' : 'duplicates'}" box above to review your decisions.</p>
+                                    </div>
+                                </div>
+                            {:else}
+                                <p>No {showResolvedDuplicates ? 'resolved' : 'pending'} {useClustering ? 'clusters' : 'matches'} found.</p>
+                            {/if}
                         </div>
                     {/if}
                     {/if}
