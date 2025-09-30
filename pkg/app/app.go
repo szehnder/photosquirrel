@@ -17,6 +17,8 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/samber/do"
 	"github.com/shopspring/decimal"
+	"github.com/szehnder/imagehoarder/pkg/archive"
+	"github.com/szehnder/imagehoarder/pkg/clustering"
 	"github.com/szehnder/imagehoarder/pkg/config"
 	"github.com/szehnder/imagehoarder/pkg/core"
 	"github.com/szehnder/imagehoarder/pkg/database"
@@ -459,14 +461,20 @@ type ClusterSummary struct {
 
 // ClusterDetails represents full details of a cluster including all members
 type ClusterDetails struct {
-	ClusterID     uint                  `json:"cluster_id"`
-	Members       []models.ImageFile    `json:"members"`
-	Confidence    float64               `json:"confidence"`
-	Status        string                `json:"status"`
+	ClusterID        uint               `json:"cluster_id"`
+	Members          []models.ImageFile `json:"members"`
+	RecommendedID    uint               `json:"recommended_id"`
+	Confidence       float64            `json:"confidence"`
+	Status           string             `json:"status"`
 }
 
-// GetDuplicateClusters returns cluster summaries for a scan pass
+// GetDuplicateClusters returns cluster summaries for a scan pass (excluding resolved clusters by default)
 func (a *App) GetDuplicateClusters(scanPassID uint) ([]ClusterSummary, error) {
+	return a.GetDuplicateClustersWithFilter(scanPassID, false)
+}
+
+// GetDuplicateClustersWithFilter returns cluster summaries with optional filter for resolved clusters
+func (a *App) GetDuplicateClustersWithFilter(scanPassID uint, includeResolved bool) ([]ClusterSummary, error) {
 	db := do.MustInvoke[*gorm.DB](a.injector)
 
 	var clusters []struct {
@@ -475,20 +483,28 @@ func (a *App) GetDuplicateClusters(scanPassID uint) ([]ClusterSummary, error) {
 		SizeCount            int
 		ConfidenceScore      float64
 		ScanPassID           uint
+		Status               string
 	}
 
 	// Query clusters for this scan pass
-	err := db.Raw(`
+	query := `
 		SELECT
 			id,
 			representative_image_id,
 			size_count,
 			confidence_score,
-			scan_pass_id
+			scan_pass_id,
+			COALESCE(status, 'pending') as status
 		FROM duplicate_clusters
-		WHERE scan_pass_id = ?
-		ORDER BY size_count DESC, confidence_score DESC
-	`, scanPassID).Scan(&clusters).Error
+		WHERE scan_pass_id = ?`
+
+	if !includeResolved {
+		query += ` AND (status IS NULL OR status != 'resolved')`
+	}
+
+	query += ` ORDER BY size_count DESC, confidence_score DESC`
+
+	err := db.Raw(query, scanPassID).Scan(&clusters).Error
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch clusters: %w", err)
@@ -514,7 +530,7 @@ func (a *App) GetDuplicateClusters(scanPassID uint) ([]ClusterSummary, error) {
 			RepresentativeFilepath:  repImage.FilePath,
 			Size:                    cluster.SizeCount,
 			Confidence:              cluster.ConfidenceScore,
-			Status:                  "pending", // TODO: Track resolved status
+			Status:                  cluster.Status,
 			ScanPassID:              cluster.ScanPassID,
 		})
 	}
@@ -560,16 +576,30 @@ func (a *App) GetClusterDetails(clusterID uint) (*ClusterDetails, error) {
 		// Load thumbnails for each member
 		for i := range members {
 			if thumbnail, err := core.LoadImageThumbnail(members[i].FilePath); err == nil {
-				members[i].Thumbnail = []byte(thumbnail)
+				members[i].ThumbnailBase64 = thumbnail
+			}
+		}
+	}
+
+	// Find highest quality image (recommended to keep)
+	recommendedID := uint(0)
+	if len(members) > 0 {
+		bestImage := members[0]
+		recommendedID = bestImage.ID
+		for i := 1; i < len(members); i++ {
+			if members[i].IsHigherQualityThan(bestImage) {
+				bestImage = members[i]
+				recommendedID = members[i].ID
 			}
 		}
 	}
 
 	return &ClusterDetails{
-		ClusterID:  cluster.ID,
-		Members:    members,
-		Confidence: cluster.ConfidenceScore,
-		Status:     "pending",
+		ClusterID:     cluster.ID,
+		Members:       members,
+		RecommendedID: recommendedID,
+		Confidence:    cluster.ConfidenceScore,
+		Status:        "pending",
 	}, nil
 }
 
@@ -583,6 +613,88 @@ func (a *App) IgnorePotentialMatch(matchID uint) error {
 func (a *App) ArchivePotentialMatch(matchID uint) error {
 	dao := a.potentialMatchDAO
 	return dao.Archive(int64(matchID))
+}
+
+// HandleClusterDecision processes user's decision about which images to keep/archive in a cluster
+func (a *App) HandleClusterDecision(clusterID uint, keepImageID uint, action string) error {
+	db := do.MustInvoke[*gorm.DB](a.injector)
+
+	// Get cluster details
+	clusterDetails, err := a.GetClusterDetails(clusterID)
+	if err != nil {
+		return fmt.Errorf("failed to get cluster details: %w", err)
+	}
+
+	if len(clusterDetails.Members) == 0 {
+		return fmt.Errorf("cluster has no members")
+	}
+
+	// Find the scan directory from first image
+	scanDirectory := filepath.Dir(clusterDetails.Members[0].FilePath)
+
+	// Create archive manager
+	archiveManager, err := archive.NewArchiveManager(scanDirectory)
+	if err != nil {
+		return fmt.Errorf("failed to create archive manager: %w", err)
+	}
+
+	// Create archive session
+	session := archiveManager.CreateSession(clusterDetails.Members[0].ScanPassID)
+
+	// Separate images into keep vs archive
+	var keptImages, archiveImages []models.ImageFile
+
+	for _, img := range clusterDetails.Members {
+		if img.ID == keepImageID {
+			keptImages = append(keptImages, img)
+		} else {
+			archiveImages = append(archiveImages, img)
+		}
+	}
+
+	if len(keptImages) == 0 {
+		return fmt.Errorf("no image specified to keep")
+	}
+
+	if action == "archive" && len(archiveImages) > 0 {
+		// Archive the duplicates
+		if err := archiveManager.ArchiveCluster(session, clusterID, keptImages, archiveImages); err != nil {
+			return fmt.Errorf("failed to archive cluster: %w", err)
+		}
+
+		// Complete session and save manifest
+		if err := archiveManager.CompleteSession(session); err != nil {
+			return fmt.Errorf("failed to complete archive session: %w", err)
+		}
+
+		// Update database: mark archived images
+		archivedIDs := make([]uint, 0, len(archiveImages))
+		for _, img := range archiveImages {
+			archivedIDs = append(archivedIDs, img.ID)
+		}
+
+		if len(archivedIDs) > 0 {
+			err = db.Model(&models.ImageFile{}).
+				Where("id IN ?", archivedIDs).
+				Updates(map[string]interface{}{
+					"status": "archived",
+				}).Error
+
+			if err != nil {
+				log.Printf("Warning: failed to update image status: %v", err)
+			}
+		}
+
+		// Mark cluster as resolved
+		err = db.Exec("UPDATE duplicate_clusters SET status = ? WHERE id = ?", "resolved", clusterID).Error
+		if err != nil {
+			log.Printf("Warning: failed to update cluster status: %v", err)
+		}
+
+		log.Printf("Archived cluster %d: kept image %d, archived %d duplicates", clusterID, keepImageID, len(archiveImages))
+	}
+
+	return nil
 }
 
 // GetConfig returns the current application configuration
@@ -677,6 +789,32 @@ func (a *App) markScanAsComplete(scan *models.ScanPass) error {
 
 // StartScan initiates a new scan of the specified folder
 func (a *App) StartScan(folderPath string, sizeThreshold *int, enableClassification *bool) error {
+	// Create the scan record immediately so the UI can detect it
+	conf := do.MustInvoke[config.AppConfig](a.injector)
+	db := do.MustInvoke[*gorm.DB](a.injector)
+
+	if sizeThreshold == nil {
+		threshold := conf.SizeThreshold
+		sizeThreshold = &threshold
+	}
+
+	scan := models.ScanPass{
+		Target:            folderPath,
+		StartTime:         time.Now(),
+		Status:            "active",
+		CurrentStep:       "Initializing scan...",
+		SizeThreshold:     uint(*sizeThreshold),
+		DistanceThreshold: uint(conf.DistanceThreshold),
+		ConcurrentWorkers: uint(conf.ConcurrentWorkers),
+	}
+
+	if err := db.Create(&scan).Error; err != nil {
+		return fmt.Errorf("failed to create scan pass: %w", err)
+	}
+
+	scanID := scan.ID
+	log.Printf("Created scan pass %d, starting processing in background", scanID)
+
 	go func() {
 		// Use the new queued processing approach
 		queueFuncs := finder.QueuedProcessingFunctions{
@@ -685,23 +823,20 @@ func (a *App) StartScan(folderPath string, sizeThreshold *int, enableClassificat
 			EnqueueComparisonProcessing: a.EnqueueImageComparison,
 		}
 
-		if err := finder.RunWithQueuedProcessing(folderPath, sizeThreshold, queueFuncs, a.injector); err != nil {
+		if err := finder.RunWithQueuedProcessingForScan(scanID, folderPath, sizeThreshold, queueFuncs, a.injector); err != nil {
 			log.Printf("Error running scan: %v", err)
+			// Mark scan as failed
+			scan.Status = "failed"
+			scan.ErrorMsg = err.Error()
+			scan.FinishedTime = time.Now()
+			db.Save(&scan)
 		}
 
 		// If classification is enabled, start classification after scan completes
 		if enableClassification != nil && *enableClassification {
-			// Get the most recent scan pass (the one we just created)
-			scanPassDAO := a.scanPassDAO
-			mostRecentScanPass, err := scanPassDAO.FindMostRecent()
-			if err != nil {
-				log.Printf("Failed to find most recent scan pass for classification: %v", err)
-				return
-			}
-
-			log.Printf("Starting classification for scan pass %d", mostRecentScanPass.ID)
-			if err := a.ClassifyScanImages(mostRecentScanPass.ID); err != nil {
-				log.Printf("Error starting classification: %v", err)
+			log.Printf("Starting classification for scan pass %d", scanID)
+			if err := a.ClassifyScanImages(scanID); err != nil {
+				log.Printf("Error starting classification: %w", err)
 			}
 		}
 	}()
@@ -1461,14 +1596,15 @@ func (a *App) initializeQueueManager(ctx context.Context) error {
 		return task
 	})
 
+	// Initialize scan completion orchestrator (uses channels, no mutexes!)
+	tasks.InitScanOrchestrator(db, func(scanPassID uint) {
+		a.triggerComparisonForScan(scanPassID)
+	})
+
 	// Register hash processing tasks
 	a.queueManager.RegisterTaskFactory("hash_processing", func() queue.Task {
 		task := &tasks.HashProcessingTask{}
 		task.SetDependencies(db, *a.config)
-		// Set callback to trigger comparison tasks when hash processing is complete
-		task.SetTriggerComparisonCallback(func(scanPassID uint) {
-			a.triggerComparisonForScan(scanPassID)
-		})
 		return task
 	})
 
@@ -1680,19 +1816,89 @@ func (a *App) triggerComparisonForScan(scanPassID uint) {
 
 	log.Printf("Starting comparison phase for scan %d with %d processed images", scanPassID, len(images))
 
-	// Enqueue comparison task for each image
-	for _, img := range images {
-		if err := a.EnqueueImageComparison(img.ID, img.ScanPassID, img.ImageHash.String(), uint(img.HashKind)); err != nil {
-			log.Printf("Failed to enqueue comparison for image %d: %v", img.ID, err)
+	// Check if clustering is enabled
+	if a.config.Clustering.Enabled {
+		log.Printf("Using clustering-based duplicate detection for scan %d", scanPassID)
+
+		// Update scan status
+		db.Model(&models.ScanPass{}).
+			Where("id = ?", scanPassID).
+			Update("current_step", "Building duplicate clusters...")
+
+		// Use clustering system
+		a.triggerClusteringForScan(scanPassID, images, db)
+	} else {
+		log.Printf("Using legacy pairwise comparison for scan %d", scanPassID)
+
+		// Update scan status
+		db.Model(&models.ScanPass{}).
+			Where("id = ?", scanPassID).
+			Update("current_step", "Duplicate comparison in progress")
+
+		// Enqueue comparison task for each image (legacy system)
+		for _, img := range images {
+			if err := a.EnqueueImageComparison(img.ID, img.ScanPassID, img.ImageHash.String(), uint(img.HashKind)); err != nil {
+				log.Printf("Failed to enqueue comparison for image %d: %v", img.ID, err)
+			}
+		}
+
+		log.Printf("Enqueued %d comparison tasks for scan %d", len(images), scanPassID)
+	}
+}
+
+// triggerClusteringForScan uses clustering to find duplicate groups
+func (a *App) triggerClusteringForScan(scanPassID uint, images []models.ImageFile, db *gorm.DB) {
+	// Import clustering package inline
+	clusteringConfig := clustering.ClusteringConfig{
+		SimilarityThreshold: a.config.Clustering.SimilarityThreshold,
+		HashPrefixBits:      a.config.Clustering.HashPrefixBits,
+		NumHashFunctions:    a.config.Clustering.NumHashFunctions,
+		MinClusterSize:      a.config.Clustering.MinClusterSize,
+		MaxClusterSize:      a.config.Clustering.MaxClusterSize,
+		IsActive:            true,
+	}
+
+	clusterBuilder := clustering.NewClusterBuilder(db, clusteringConfig)
+
+	// Process images in batches
+	batchSize := 100
+	totalBatches := (len(images) + batchSize - 1) / batchSize
+
+	for i := 0; i < len(images); i += batchSize {
+		end := i + batchSize
+		if end > len(images) {
+			end = len(images)
+		}
+
+		batch := images[i:end]
+		batchNum := (i / batchSize) + 1
+
+		log.Printf("Processing batch %d/%d (%d-%d) for scan %d", batchNum, totalBatches, i, end, scanPassID)
+
+		// Update progress
+		db.Model(&models.ScanPass{}).
+			Where("id = ?", scanPassID).
+			Update("current_step", fmt.Sprintf("Building clusters (batch %d/%d)", batchNum, totalBatches))
+
+		_, err := clusterBuilder.ProcessBatch(batch)
+		if err != nil {
+			log.Printf("Error processing batch %d-%d for scan %d: %v", i, end, scanPassID, err)
+			continue
 		}
 	}
 
-	// Update scan status
+	// Count created clusters
+	var clusterCount int64
+	db.Table("duplicate_clusters").Where("scan_pass_id = ?", scanPassID).Count(&clusterCount)
+	log.Printf("Created %d duplicate clusters for scan %d", clusterCount, scanPassID)
+
+	// Update scan pass with cluster count
 	db.Model(&models.ScanPass{}).
 		Where("id = ?", scanPassID).
-		Update("current_step", "Duplicate comparison in progress")
-
-	log.Printf("Enqueued %d comparison tasks for scan %d", len(images), scanPassID)
+		Updates(map[string]interface{}{
+			"current_step":      fmt.Sprintf("Clustering complete (%d groups found)", clusterCount),
+			"potential_matches": clusterCount,
+		})
 }
 
 // EnqueueImageClassification adds an image classification task to the queue

@@ -2,25 +2,107 @@
     import { createColumnHelper } from '@tanstack/table-core';
     import { openMatchComparison } from '../lib/modalStore';
     import { models } from '../../wailsjs/go/models';
+    import { app } from '../../wailsjs/go/models';
     import TanStackTable from './TanStackTable.svelte';
     import type { ColumnDef } from '@tanstack/table-core';
 
     export let matches: models.PotentialMatchDetails[] = [];
+    export let clusters: app.ClusterSummary[] = [];
+    export let useClustering: boolean = false;
     export let onMatchClick: (match: models.PotentialMatchDetails) => void;
+    export let onClusterClick: ((cluster: app.ClusterSummary) => void) | undefined = undefined;
     export let loading: boolean = false;
 
     const columnHelper = createColumnHelper<models.PotentialMatchDetails>();
 
-    const columns = [
+    // Transform clusters into a format the table can display
+    type DisplayRow = models.PotentialMatchDetails | {
+        cluster_id: number;
+        representative_thumbnail: string;
+        representative_filename: string;
+        size: number;
+        confidence: number;
+        status: string;
+        isCluster: true;
+    };
+
+    $: displayData = useClustering ? transformClustersToRows(clusters) : matches;
+
+    function transformClustersToRows(clusters: app.ClusterSummary[]): DisplayRow[] {
+        return clusters.map(cluster => ({
+            cluster_id: cluster.cluster_id,
+            representative_thumbnail: cluster.representative_thumbnail,
+            representative_filename: cluster.representative_filename,
+            size: cluster.size,
+            confidence: cluster.confidence,
+            status: cluster.status,
+            isCluster: true
+        }));
+    }
+
+    // Dynamic columns based on clustering mode
+    $: columns = useClustering ? clusterColumns : matchColumns;
+
+    const clusterColumns = [
+        {
+            id: 'representativeImage',
+            header: 'Representative Image',
+            accessorKey: 'representative_thumbnail',
+            cell: info => {
+                const row = info.row.original;
+                const thumbnail = (row as any).representative_thumbnail || '';
+
+                return `
+                    <div class="relative flex items-center justify-center p-1">
+                        <div class="thumbnail-wrapper">
+                            <img src="data:image/jpeg;base64,${thumbnail}" alt="Representative" class="thumbnail-img" />
+                        </div>
+                    </div>
+                `;
+            }
+        },
+        {
+            id: 'clusterSize',
+            header: 'Group Size',
+            accessorKey: 'size',
+            cell: info => {
+                const size = info.getValue() as number;
+                return `<span class="font-medium text-blue-600">${size} images</span>`;
+            }
+        },
+        {
+            id: 'confidence',
+            header: 'Similarity',
+            accessorKey: 'confidence',
+            cell: info => {
+                const confidence = info.getValue() as number;
+                return `${(confidence * 100).toFixed(0)}%`;
+            }
+        },
+        {
+            id: 'status',
+            header: 'Status',
+            accessorKey: 'status',
+            cell: info => {
+                const status = info.getValue() as string;
+                if (status === 'resolved') {
+                    return `<span class="text-green-600 font-medium">✓ Resolved</span>`;
+                }
+                return 'Pending';
+            }
+        }
+    ] as ColumnDef<DisplayRow>[];
+
+    const matchColumns = [
         {
             id: 'sourceImage',
             header: 'Source Image',
             accessorKey: 'target_base64',
             cell: info => {
-                const match = info.row.original;
+                const match = info.row.original as models.PotentialMatchDetails;
                 const isSelected = match.selected_image_id === match.target_id;
                 const isMoved = match.moved_image_id === match.target_id;
-                
+
                 return `
                     <div class="relative flex items-center justify-center p-1">
                         <div class="thumbnail-wrapper">
@@ -37,10 +119,10 @@
             header: 'Target Image',
             accessorKey: 'match_base64',
             cell: info => {
-                const match = info.row.original;
+                const match = info.row.original as models.PotentialMatchDetails;
                 const isSelected = match.selected_image_id === match.match_id;
                 const isMoved = match.moved_image_id === match.match_id;
-                
+
                 return `
                     <div class="relative flex items-center justify-center p-1">
                         <div class="thumbnail-wrapper">
@@ -85,9 +167,9 @@
             header: 'Status',
             accessorKey: 'decision_type',
             cell: info => {
-                const match = info.row.original;
+                const match = info.row.original as models.PotentialMatchDetails;
                 if (!match.decision_type) return 'Pending';
-                
+
                 switch (match.decision_type) {
                     case 'keep-original':
                         return `<span class="text-green-600 font-medium">✓ Original Kept</span>`;
@@ -100,10 +182,23 @@
                 }
             }
         }
-    ] as ColumnDef<models.PotentialMatchDetails>[];
+    ] as ColumnDef<DisplayRow>[];
 
-    function handleRowClick(row: models.PotentialMatchDetails) {
-        onMatchClick(row);
+    function handleRowClick(row: DisplayRow) {
+        // If it's a cluster row, we'll need to handle it differently
+        if ((row as any).isCluster) {
+            console.log('Cluster clicked:', row);
+            if (onClusterClick) {
+                // Find the original cluster object from the transformed row
+                const clusterRow = row as any;
+                const originalCluster = clusters.find(c => c.cluster_id === clusterRow.cluster_id);
+                if (originalCluster) {
+                    onClusterClick(originalCluster);
+                }
+            }
+        } else {
+            onMatchClick(row as models.PotentialMatchDetails);
+        }
     }
 </script>
 
@@ -119,7 +214,7 @@
         </div>
     {:else}
         <TanStackTable
-            data={matches}
+            data={displayData}
             columns={columns}
             pageSize={20}
             currentPage={1}
@@ -142,10 +237,12 @@
         overflow: hidden;
         margin-top: 0;
         margin-bottom: 2rem;
+        /* Subtle background tint for duplicates/clusters */
+        background: linear-gradient(to bottom, #fef3c7 0%, white 15%);
     }
 
     :global(.dark-theme) .match-grid-container {
-        background: #1a1a1a;
+        background: linear-gradient(to bottom, #1e3a28 0%, #1a1a1a 15%);
         border-color: #404040;
     }
 

@@ -1,8 +1,7 @@
 <script lang="ts">
     import { onMount, onDestroy } from 'svelte';
-    import { models } from '../../wailsjs/go/models';
-    import { GetScanPasses, GetPotentialMatches, GetPotentialMatchesWithFilter, GetDuplicateClusters, GetClusterDetails, DeleteScanPass, GetScanImages, HandleDuplicateDecision, ClassifyScanImages, ClassifySelectedImages, GetActiveScan } from '../../wailsjs/go/app/App';
-    import type { app } from '../../wailsjs/go/app/ClusterTypes';
+    import { models, app } from '../../wailsjs/go/models';
+    import { GetScanPasses, GetPotentialMatches, GetPotentialMatchesWithFilter, GetDuplicateClusters, GetDuplicateClustersWithFilter, GetClusterDetails, HandleClusterDecision, DeleteScanPass, GetScanImages, HandleDuplicateDecision, ClassifyScanImages, ClassifySelectedImages, GetActiveScan } from '../../wailsjs/go/app/App';
     import SmallButton from '../components/SmallIconButton.svelte';
     import ImagesGridAG from '../components/ImagesGridAG.svelte';
     import ImageComparisonModal from '../components/ImageComparisonModal.svelte';
@@ -51,6 +50,10 @@
     let scanStartedHandler: (() => Promise<void>) | null = null;
     let showDuplicateGuide = false;
     let showAIGuide = false;
+    let showClusterDetails = false;
+    let selectedCluster: app.ClusterSummary | null = null;
+    let clusterDetails: app.ClusterDetails | null = null;
+    let selectedImageToKeep: number | null = null;
 
     function formatDate(dateInt: number): string {
         try {
@@ -113,6 +116,8 @@
                 // Listen for scan started events from the layout
                 scanStartedHandler = async () => {
                     console.log('Received scanStarted event, checking for active scan...');
+                    // Give the backend a moment to create the scan record
+                    await new Promise(resolve => setTimeout(resolve, 100));
                     await checkForActiveScan();
                     if (activeScan && !progressPollingInterval) {
                         startProgressPolling();
@@ -141,10 +146,10 @@
     let loadingMatches = false;
 
     async function loadScanClusters(scanId: number): Promise<void> {
-        console.log('Loading clusters for scan:', scanId);
+        console.log('Loading clusters for scan:', scanId, 'showResolved:', showResolvedDuplicates);
         loadingMatches = true; // Show loading indicator
         try {
-            const clusterData = await GetDuplicateClusters(scanId);
+            const clusterData = await GetDuplicateClustersWithFilter(scanId, showResolvedDuplicates);
             console.log('Got clusters:', clusterData);
             clusters = clusterData;
         } catch (e: unknown) {
@@ -326,6 +331,61 @@
     function closeMatchComparison() {
         showMatchComparison = false;
         selectedMatch = null;
+    }
+
+    async function handleClusterClick(cluster: app.ClusterSummary) {
+        console.log('Loading cluster details for cluster:', cluster.cluster_id);
+        selectedCluster = cluster;
+        try {
+            clusterDetails = await GetClusterDetails(cluster.cluster_id);
+            console.log('Loaded cluster details:', clusterDetails);
+            selectedImageToKeep = clusterDetails.recommended_id; // Default to recommendation
+            showClusterDetails = true;
+        } catch (e) {
+            console.error('Error loading cluster details:', e);
+            toastMessage = 'Failed to load cluster details: ' + (e instanceof Error ? e.message : String(e));
+            toastType = 'error';
+            showToast = true;
+        }
+    }
+
+    function closeClusterDetails() {
+        showClusterDetails = false;
+        selectedCluster = null;
+        clusterDetails = null;
+        selectedImageToKeep = null;
+    }
+
+    async function handleArchiveCluster() {
+        if (!clusterDetails || !selectedCluster || !selectedImageToKeep) return;
+
+        const keepImageID = selectedImageToKeep;
+        const clusterID = clusterDetails.cluster_id;
+        const duplicateCount = clusterDetails.members.length - 1;
+        const keptImage = clusterDetails.members.find(img => img.ID === keepImageID);
+        const isRecommended = keepImageID === clusterDetails.recommended_id;
+
+        if (!confirm(`Archive ${duplicateCount} duplicate image${duplicateCount === 1 ? '' : 's'} and keep "${keptImage?.filename}"?\n\n${isRecommended ? '✓ This is the recommended (highest quality) image.\n\n' : '⚠ WARNING: You are keeping a non-recommended image.\n\n'}Archived files will be moved to a .duplicates folder and can be restored later.`)) {
+            return;
+        }
+
+        try {
+            await HandleClusterDecision(clusterID, keepImageID, 'archive');
+            toastMessage = `Successfully archived ${duplicateCount} duplicate image${duplicateCount === 1 ? '' : 's'}!`;
+            toastType = 'success';
+            showToast = true;
+
+            // Close modal and refresh clusters
+            closeClusterDetails();
+            if (selectedScan) {
+                await loadScanClusters(selectedScan.id);
+            }
+        } catch (e) {
+            console.error('Error archiving cluster:', e);
+            toastMessage = 'Failed to archive duplicates: ' + (e instanceof Error ? e.message : String(e));
+            toastType = 'error';
+            showToast = true;
+        }
     }
 
     function toggleResolvedDuplicates() {
@@ -626,9 +686,9 @@
         title="Home"
         subtitle="Select a scan to review potential duplicates"
     >
-        <div slot="controls" class="controls-wrapper">
+        <div slot="controls" class="flex items-center gap-2 flex-nowrap">
             <select
-                class="select w-full max-w-xs text-black"
+                class="select min-w-[300px] text-black"
                 on:change={(e) => {
                     const target = e.target as HTMLSelectElement;
                     const selectedOption = target.selectedOptions[0];
@@ -650,8 +710,7 @@
                     <option value={String(scan.id)} selected={selectedScan?.id === scan.id}>{scan.target} - {formatDate(scan.start_time)}</option>
                 {/each}
             </select>
-            <div class="flex items-center gap-2">
-                <SmallButton
+            <SmallButton
                     onClick={() => {
                         GetScanPasses().then((scans) => {
                             recentScans = scans;
@@ -661,19 +720,18 @@
                     icon="mdi:refresh"
                     title="Refresh scan list"
                 />
-                {#if selectedScan}
-                    <SmallButton
-                        onClick={() => {
-                            if (selectedScan) {
-                                handleDeleteScan(selectedScan, new MouseEvent('click'));
-                            }
-                        }}
-                        color="text-white"
-                        icon="mdi:delete"
-                        title="Delete scan"
-                    />
-                {/if}
-            </div>
+            {#if selectedScan}
+                <SmallButton
+                    onClick={() => {
+                        if (selectedScan) {
+                            handleDeleteScan(selectedScan, new MouseEvent('click'));
+                        }
+                    }}
+                    color="text-white"
+                    icon="mdi:delete"
+                    title="Delete scan"
+                />
+            {/if}
         </div>
     </PageSubHeader>
     {#if showMatchComparison && selectedMatch}
@@ -683,6 +741,141 @@
             onClose={closeMatchComparison}
             onDecision={handleMatchDecision}
         />
+    </div>
+    {/if}
+
+    <!-- Cluster Details Modal -->
+    {#if showClusterDetails && clusterDetails}
+    <div class="fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-6xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+            <!-- Header -->
+            <div class="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
+                        Cluster {clusterDetails.cluster_id} - {clusterDetails.members.length} Images
+                    </h2>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                        Click an image to select which one to keep
+                    </p>
+                </div>
+                <button
+                    class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                    on:click={closeClusterDetails}
+                >
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Body -->
+            <div class="flex-1 overflow-y-auto p-6">
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                    {#each clusterDetails.members.sort((a, b) => b.ID === clusterDetails.recommended_id ? 1 : a.ID === clusterDetails.recommended_id ? -1 : 0) as image}
+                        {@const isRecommended = image.ID === clusterDetails.recommended_id}
+                        {@const isSelected = image.ID === selectedImageToKeep}
+                        {@const resolution = image.width && image.height ? `${image.width}×${image.height}` : 'Unknown'}
+                        {@const megapixels = image.width && image.height ? ((image.width * image.height) / 1000000).toFixed(1) + 'MP' : ''}
+                        {@const hasExif = image.exif_data && image.exif_data.length > 0}
+
+                        <button
+                            class="border rounded-lg p-3 transition-all text-left w-full {isSelected ? 'border-blue-500 dark:border-blue-400 border-2 bg-blue-50 dark:bg-blue-900/20 shadow-lg' : isRecommended ? 'border-green-500 dark:border-green-400 border-2 bg-green-50 dark:bg-green-900/20 hover:shadow-lg' : 'border-gray-200 dark:border-gray-700 hover:shadow-lg hover:border-gray-300 dark:hover:border-gray-600'}"
+                            on:click={() => selectedImageToKeep = image.ID}
+                        >
+                            <!-- Selected Badge -->
+                            {#if isSelected}
+                                <div class="mb-2 flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400">
+                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                                    </svg>
+                                    SELECTED TO KEEP
+                                </div>
+                            {:else if isRecommended}
+                                <div class="mb-2 flex items-center gap-1 text-xs font-semibold text-green-600 dark:text-green-400">
+                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                                    </svg>
+                                    RECOMMENDED
+                                </div>
+                            {/if}
+
+                            <!-- Image Thumbnail -->
+                            <div class="aspect-square bg-gray-100 dark:bg-gray-700 rounded mb-2 flex items-center justify-center overflow-hidden {isSelected ? 'ring-2 ring-blue-500 dark:ring-blue-400' : isRecommended ? 'ring-2 ring-green-500 dark:ring-green-400' : ''}">
+                                {#if image.thumbnail_base64}
+                                    <img
+                                        src="data:image/jpeg;base64,{image.thumbnail_base64}"
+                                        alt={image.filename}
+                                        class="w-full h-full object-cover"
+                                    />
+                                {:else}
+                                    <span class="text-gray-400">No thumbnail</span>
+                                {/if}
+                            </div>
+
+                            <!-- Filename -->
+                            <div class="text-xs font-medium text-gray-700 dark:text-gray-300 truncate mb-1" title={image.filename}>
+                                {image.filename}
+                            </div>
+
+                            <!-- Quality Metrics -->
+                            <div class="space-y-1">
+                                <div class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-400">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                                    </svg>
+                                    <span>{resolution}</span>
+                                    {#if megapixels}
+                                        <span class="text-gray-500">•</span>
+                                        <span>{megapixels}</span>
+                                    {/if}
+                                </div>
+
+                                <div class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-400">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                                    </svg>
+                                    <span>{formatFileSize(image.file_size)}</span>
+                                </div>
+
+                                {#if hasExif}
+                                    <div class="flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
+                                        <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                                            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+                                        </svg>
+                                        <span>Has EXIF</span>
+                                    </div>
+                                {/if}
+                            </div>
+                        </button>
+                    {/each}
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="p-6 border-t border-gray-200 dark:border-gray-700">
+                <div class="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                    <span class="inline-block mr-4">🟢 Green = Recommended (highest quality)</span>
+                    <span class="inline-block">🔵 Blue = Currently selected</span>
+                </div>
+                <div class="flex justify-between items-center gap-3">
+                    <button
+                        class="px-6 py-2.5 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-lg font-semibold hover:from-green-700 hover:to-green-800 transition-all shadow-md hover:shadow-lg flex items-center gap-2"
+                        on:click={handleArchiveCluster}
+                    >
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
+                        </svg>
+                        Keep Selected & Archive Others
+                    </button>
+                    <button
+                        class="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
+                        on:click={closeClusterDetails}
+                    >
+                        Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
     {/if}
 
@@ -734,7 +927,6 @@
                         </button>
                     </div>
                     <div class="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-                        {#if !useClustering}
                         <label class="flex items-center gap-2 cursor-pointer">
                             <input
                                 type="checkbox"
@@ -742,9 +934,8 @@
                                 on:change={toggleResolvedDuplicates}
                                 class="checkbox"
                             />
-                            <span class="whitespace-nowrap">Show resolved duplicates</span>
+                            <span class="whitespace-nowrap">Show resolved {useClustering ? 'clusters' : 'duplicates'}</span>
                         </label>
-                        {/if}
                         <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
                             {useClustering ? clusters.length : matches.length} {useClustering ? (clusters.length === 1 ? 'group' : 'groups') : (matches.length === 1 ? 'match' : 'matches')} found
                         </span>
@@ -755,6 +946,7 @@
                             clusters={useClustering ? clusters : []}
                             useClustering={useClustering}
                             onMatchClick={handleMatchClick}
+                            onClusterClick={handleClusterClick}
                             loading={loadingMatches}
                         />
                     {:else}

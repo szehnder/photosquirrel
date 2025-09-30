@@ -86,6 +86,10 @@ export function GetDuplicateClusters(arg1) {
   return window['go']['app']['App']['GetDuplicateClusters'](arg1);
 }
 
+export function GetDuplicateClustersWithFilter(arg1, arg2) {
+  return window['go']['app']['App']['GetDuplicateClustersWithFilter'](arg1, arg2);
+}
+
 export function GetImageClassification(arg1) {
   return window['go']['app']['App']['GetImageClassification'](arg1);
 }
@@ -140,6 +144,10 @@ export function GetScanPreview(arg1) {
 
 export function GetSettings() {
   return window['go']['app']['App']['GetSettings']();
+}
+
+export function HandleClusterDecision(arg1, arg2, arg3) {
+  return window['go']['app']['App']['HandleClusterDecision'](arg1, arg2, arg3);
 }
 
 export function HandleDuplicateDecision(arg1, arg2) {

@@ -48,6 +48,8 @@ export function GetDefaultModelsForProvider(arg1:string):Promise<Array<string>>;
 
 export function GetDuplicateClusters(arg1:number):Promise<Array<app.ClusterSummary>>;
 
+export function GetDuplicateClustersWithFilter(arg1:number,arg2:boolean):Promise<Array<app.ClusterSummary>>;
+
 export function GetImageClassification(arg1:number):Promise<string>;
 
 export function GetImageThumbnail(arg1:number):Promise<string>;
@@ -75,6 +77,8 @@ export function GetScanPasses():Promise<Array<models.ScanPass>>;
 export function GetScanPreview(arg1:string):Promise<models.ScanPreview>;
 
 export function GetSettings():Promise<models.AppSettings>;
+
+export function HandleClusterDecision(arg1:number,arg2:number,arg3:string):Promise<void>;
 
 export function HandleDuplicateDecision(arg1:number,arg2:string):Promise<void>;
 
