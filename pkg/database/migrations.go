@@ -581,5 +581,107 @@ WHERE NOT EXISTS (SELECT 1 FROM app_settings);
 DROP TABLE app_settings_backup;
 			`,
 		},
+		{
+			Version:     5,
+			Name:        "clustering_schema",
+			Description: "Add clustering tables for efficient duplicate detection",
+			SQL: `
+-- Duplicate Clusters table
+CREATE TABLE IF NOT EXISTS duplicate_clusters (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    representative_image_id INTEGER NOT NULL,
+    size_count INTEGER DEFAULT 1,
+    confidence_score REAL DEFAULT 1.0,
+    scan_pass_id INTEGER,
+    FOREIGN KEY (representative_image_id) REFERENCES image_files(id),
+    FOREIGN KEY (scan_pass_id) REFERENCES scan_passes(id)
+);
+
+-- Cluster Members table for many-to-many relationship
+CREATE TABLE IF NOT EXISTS cluster_members (
+    cluster_id INTEGER NOT NULL,
+    image_id INTEGER NOT NULL,
+    confidence REAL DEFAULT 1.0,
+    is_representative BOOLEAN DEFAULT FALSE,
+    added_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (cluster_id, image_id),
+    FOREIGN KEY (cluster_id) REFERENCES duplicate_clusters(id) ON DELETE CASCADE,
+    FOREIGN KEY (image_id) REFERENCES image_files(id) ON DELETE CASCADE
+);
+
+-- LSH Buckets table for fast similarity lookups
+CREATE TABLE IF NOT EXISTS lsh_buckets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bucket_hash TEXT NOT NULL,
+    image_id INTEGER NOT NULL,
+    hash_function_id INTEGER NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (image_id) REFERENCES image_files(id) ON DELETE CASCADE
+);
+
+-- Clustering configuration table
+CREATE TABLE IF NOT EXISTS clustering_config (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    similarity_threshold REAL DEFAULT 0.85,
+    hash_prefix_bits INTEGER DEFAULT 16,
+    num_hash_functions INTEGER DEFAULT 5,
+    min_cluster_size INTEGER DEFAULT 2,
+    max_cluster_size INTEGER DEFAULT 50,
+    is_active BOOLEAN DEFAULT TRUE
+);
+
+-- Indexes for clustering performance
+CREATE INDEX IF NOT EXISTS idx_duplicate_clusters_representative ON duplicate_clusters(representative_image_id);
+CREATE INDEX IF NOT EXISTS idx_duplicate_clusters_scan_pass ON duplicate_clusters(scan_pass_id);
+CREATE INDEX IF NOT EXISTS idx_cluster_members_cluster ON cluster_members(cluster_id);
+CREATE INDEX IF NOT EXISTS idx_cluster_members_image ON cluster_members(image_id);
+CREATE INDEX IF NOT EXISTS idx_cluster_members_representative ON cluster_members(is_representative);
+CREATE INDEX IF NOT EXISTS idx_lsh_buckets_hash ON lsh_buckets(bucket_hash);
+CREATE INDEX IF NOT EXISTS idx_lsh_buckets_image ON lsh_buckets(image_id);
+CREATE INDEX IF NOT EXISTS idx_lsh_buckets_function ON lsh_buckets(hash_function_id);
+
+-- Optimized cluster comparison view
+CREATE VIEW IF NOT EXISTS cluster_comparisons AS
+SELECT
+    c1.id as cluster1_id,
+    c2.id as cluster2_id,
+    c1.representative_image_id as target,
+    c2.representative_image_id as comparison,
+    ABS(CAST(i1.image_hash AS INTEGER) - CAST(i2.image_hash AS INTEGER)) as distance,
+    c1.confidence_score as cluster1_confidence,
+    c2.confidence_score as cluster2_confidence,
+    c1.size_count as cluster1_size,
+    c2.size_count as cluster2_size
+FROM duplicate_clusters c1
+CROSS JOIN duplicate_clusters c2
+INNER JOIN image_files i1 ON c1.representative_image_id = i1.id
+INNER JOIN image_files i2 ON c2.representative_image_id = i2.id
+WHERE c1.id < c2.id
+    AND i1.image_hash IS NOT NULL
+    AND i2.image_hash IS NOT NULL
+    AND i1.image_hash != '0'
+    AND i2.image_hash != '0'
+ORDER BY distance;
+
+-- Insert default clustering configuration
+INSERT OR IGNORE INTO clustering_config (id) VALUES (1);
+			`,
+		},
+		{
+			Version:     6,
+			Name:        "cluster_status",
+			Description: "Add status column to duplicate_clusters for tracking resolved clusters",
+			SQL: `
+-- Add status column to duplicate_clusters table
+ALTER TABLE duplicate_clusters ADD COLUMN status TEXT DEFAULT 'pending';
+
+-- Create index for faster filtering by status
+CREATE INDEX IF NOT EXISTS idx_duplicate_clusters_status ON duplicate_clusters(status);
+			`,
+		},
 	}
 }
