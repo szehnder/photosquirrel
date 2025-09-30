@@ -19,11 +19,11 @@
     }
 </script>
 
-<div class="fixed-subheader">
-    <PageSubHeader
-        title="Background Tasks"
-        subtitle={currentView === 'overview' ? "System performance and queue metrics" : "Monitor queue status and task progress"}
-    >
+<!-- Page Sub-Header -->
+<PageSubHeader
+    title="Background Tasks"
+    subtitle={currentView === 'overview' ? "System performance and queue metrics" : "Monitor queue status and task progress"}
+>
         <div slot="controls" class="view-controls">
             <div class="view-toggle">
                 <button
@@ -49,9 +49,8 @@
             </button>
         </div>
     </PageSubHeader>
-</div>
 
-<div class="queue-page" class:overview-mode={currentView === 'overview'} class:queue-mode={currentView === 'queues'}>
+<div class="queue-content" class:overview-mode={currentView === 'overview'} class:queue-mode={currentView === 'queues'}>
     {#if currentView === 'overview'}
         <div class="overview-container">
             <!-- Use a separate QueueDashboard instance just for the overview -->
@@ -127,13 +126,6 @@
 {/if}
 
 <style>
-    .fixed-subheader {
-        position: sticky;
-        top: 75px; /* Height of main header */
-        z-index: 100;
-        background: inherit;
-    }
-
     .view-controls {
         display: flex;
         align-items: center;
@@ -182,21 +174,23 @@
         border-color: rgba(255, 255, 255, 0.5);
     }
 
-    .queue-page {
-        min-height: calc(100vh - 190px); /* Account for fixed sub-header */
+    .queue-content {
+        min-height: calc(100vh - 200px);
         overflow-y: auto;
+        padding-top: 1rem;
     }
 
     /* Overview mode: keep margins for nice spacing */
-    .queue-page.overview-mode {
-        padding: 1rem 0;
-        margin: 0;
+    .queue-content.overview-mode {
+        padding-top: 1.5rem;
     }
 
     /* Queue mode: full width with no margins */
-    .queue-page.queue-mode {
-        padding: 0;
-        margin: 0 -1rem; /* Negative margin to counteract container padding */
+    .queue-content.queue-mode {
+        padding-top: 0;
+        padding-left: 0;
+        padding-right: 0;
+        margin: 0 -1rem;
     }
 
     .overview-container {

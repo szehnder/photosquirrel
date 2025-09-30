@@ -21,6 +21,12 @@ func (suite *DuplicateDetectionTestSuite) SetupTest() {
 	suite.ctx = testutil.NewTestContext(suite.T())
 }
 
+func (suite *DuplicateDetectionTestSuite) TearDownTest() {
+	if suite.ctx != nil {
+		suite.ctx.Cleanup()
+	}
+}
+
 func (suite *DuplicateDetectionTestSuite) TestBasicDuplicateDetection() {
 	// Generate test data with known duplicates
 	scenario, err := suite.ctx.TestData.GenerateBasicDuplicates()

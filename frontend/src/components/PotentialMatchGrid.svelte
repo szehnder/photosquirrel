@@ -7,6 +7,7 @@
 
     export let matches: models.PotentialMatchDetails[] = [];
     export let onMatchClick: (match: models.PotentialMatchDetails) => void;
+    export let loading: boolean = false;
 
     const columnHelper = createColumnHelper<models.PotentialMatchDetails>();
 
@@ -21,10 +22,12 @@
                 const isMoved = match.moved_image_id === match.target_id;
                 
                 return `
-                    <div class="relative">
-                        <img src="data:image/jpeg;base64,${info.getValue()}" alt="Source Image" class="w-8 h-8 object-cover rounded" />
-                        ${isSelected ? '<div class="absolute -top-1 -right-1 bg-green-500 text-white rounded-full p-0.5"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg></div>' : ''}
-                        ${isMoved ? '<div class="absolute -top-1 -left-1 bg-orange-500 text-white rounded-full p-0.5"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd"></path></svg></div>' : ''}
+                    <div class="relative flex items-center justify-center p-1">
+                        <div class="thumbnail-wrapper">
+                            <img src="data:image/jpeg;base64,${info.getValue()}" alt="Source Image" class="thumbnail-img" />
+                        </div>
+                        ${isSelected ? '<div class="absolute top-0 right-0 bg-green-500 text-white rounded-full p-1"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg></div>' : ''}
+                        ${isMoved ? '<div class="absolute top-0 left-0 bg-orange-500 text-white rounded-full p-1"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd"></path></svg></div>' : ''}
                     </div>
                 `;
             }
@@ -39,10 +42,12 @@
                 const isMoved = match.moved_image_id === match.match_id;
                 
                 return `
-                    <div class="relative">
-                        <img src="data:image/jpeg;base64,${info.getValue()}" alt="Target Image" class="w-8 h-8 object-cover rounded" />
-                        ${isSelected ? '<div class="absolute -top-1 -right-1 bg-green-500 text-white rounded-full p-0.5"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg></div>' : ''}
-                        ${isMoved ? '<div class="absolute -top-1 -left-1 bg-orange-500 text-white rounded-full p-0.5"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd"></path></svg></div>' : ''}
+                    <div class="relative flex items-center justify-center p-1">
+                        <div class="thumbnail-wrapper">
+                            <img src="data:image/jpeg;base64,${info.getValue()}" alt="Target Image" class="thumbnail-img" />
+                        </div>
+                        ${isSelected ? '<div class="absolute top-0 right-0 bg-green-500 text-white rounded-full p-1"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg></div>' : ''}
+                        ${isMoved ? '<div class="absolute top-0 left-0 bg-orange-500 text-white rounded-full p-1"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd"></path></svg></div>' : ''}
                     </div>
                 `;
             }
@@ -102,29 +107,153 @@
     }
 </script>
 
-<div class="mt-8">
-    <TanStackTable
-        data={matches}
-        columns={columns}
-        pageSize={20}
-        currentPage={1}
-        sortBy="confidence"
-        sortOrder="desc"
-        onPageChange={() => {}}
-        onSort={() => {}}
-        onRowClick={handleRowClick}
-    />
+<div class="match-grid-container">
+    {#if loading}
+        <div class="loading-overlay">
+            <div class="loading-spinner">
+                <svg class="spinner-icon" viewBox="0 0 50 50">
+                    <circle class="spinner-path" cx="25" cy="25" r="20" fill="none" stroke-width="4"></circle>
+                </svg>
+            </div>
+            <p class="loading-text">Loading duplicate matches...</p>
+        </div>
+    {:else}
+        <TanStackTable
+            data={matches}
+            columns={columns}
+            pageSize={20}
+            currentPage={1}
+            sortBy="confidence"
+            sortOrder="desc"
+            onPageChange={() => {}}
+            onSort={() => {}}
+            onRowClick={handleRowClick}
+        />
+    {/if}
 </div>
 
 <style>
+    /* Make the entire grid container more polished */
+    .match-grid-container {
+        background: white;
+        border-radius: 0.5rem;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        border: 1px solid #e5e7eb;
+        overflow: hidden;
+        margin-top: 0;
+        margin-bottom: 2rem;
+    }
+
+    :global(.dark-theme) .match-grid-container {
+        background: #1a1a1a;
+        border-color: #404040;
+    }
+
+    /* Thumbnail styling - ensure consistent size */
+    :global(.thumbnail-wrapper) {
+        width: 64px;
+        height: 64px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f3f4f6;
+        border-radius: 0.375rem;
+        border: 1px solid #e5e7eb;
+        overflow: hidden;
+        flex-shrink: 0;
+    }
+
+    :global(.dark-theme .thumbnail-wrapper) {
+        background: #2d2d2d;
+        border-color: #404040;
+    }
+
+    :global(.thumbnail-img) {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    /* Loading overlay */
+    .loading-overlay {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 4rem 2rem;
+        background: white;
+        border-radius: 0.5rem;
+        min-height: 300px;
+    }
+
+    :global(.dark-theme) .loading-overlay {
+        background: #1a1a1a;
+    }
+
+    .loading-spinner {
+        width: 64px;
+        height: 64px;
+        margin-bottom: 1.5rem;
+    }
+
+    .spinner-icon {
+        animation: rotate 2s linear infinite;
+        width: 100%;
+        height: 100%;
+    }
+
+    .spinner-path {
+        stroke: #7c3aed;
+        stroke-linecap: round;
+        animation: dash 1.5s ease-in-out infinite;
+    }
+
+    :global(.dark-theme) .spinner-path {
+        stroke: #8b5cf6;
+    }
+
+    @keyframes rotate {
+        100% {
+            transform: rotate(360deg);
+        }
+    }
+
+    @keyframes dash {
+        0% {
+            stroke-dasharray: 1, 150;
+            stroke-dashoffset: 0;
+        }
+        50% {
+            stroke-dasharray: 90, 150;
+            stroke-dashoffset: -35;
+        }
+        100% {
+            stroke-dasharray: 90, 150;
+            stroke-dashoffset: -124;
+        }
+    }
+
+    .loading-text {
+        color: #6b7280;
+        font-size: 0.875rem;
+        font-weight: 500;
+        margin: 0;
+    }
+
+    :global(.dark-theme) .loading-text {
+        color: #9ca3af;
+    }
+
+    /* Row styling */
     :global(.cursor-pointer) {
         cursor: pointer;
     }
-    
+
     :global(.hover\:opacity-80:hover) {
         opacity: 0.8;
     }
-    
+
     :global(.transition-opacity) {
         transition: opacity 0.2s ease-in-out;
     }

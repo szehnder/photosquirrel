@@ -43,7 +43,7 @@ func Run(args ...interface{}) error {
 
 func getScanPassId(injector *do.Injector, conf config.AppConfig, args ...interface{}) (uint, error) {
 	if len(args) == 0 {
-		fmt.Println("No scan_pass_id provided, so looking for most recent...")
+		// No scan_pass_id provided, looking for most recent - progress shown in UI
 
 		// Get database from injector
 		db := do.MustInvoke[*gorm.DB](injector)
@@ -86,7 +86,7 @@ func enqueueTasks(injector *do.Injector, scanPassId uint) error {
 
 // enqueueClusteringTasks uses the new clustering-based approach
 func enqueueClusteringTasks(injector *do.Injector, db *gorm.DB, conf config.AppConfig, scanPassId uint) error {
-	log.Printf("Using clustering-based comparison for scan pass %d", scanPassId)
+	// Using clustering-based comparison - progress tracked in UI
 
 	// Load clustering configuration from database
 	var clusteringConfig clustering.ClusteringConfig
@@ -101,7 +101,7 @@ func enqueueClusteringTasks(injector *do.Injector, db *gorm.DB, conf config.AppC
 			MaxClusterSize:      50,
 			IsActive:            true,
 		}
-		log.Printf("Using default clustering configuration")
+		// Using default clustering configuration
 	}
 
 	// Create continuous processor
@@ -127,7 +127,7 @@ func enqueueClusteringTasks(injector *do.Injector, db *gorm.DB, conf config.AppC
 	}
 
 	if len(imageResults) == 0 {
-		log.Printf("No images found for scan pass %d", scanPassId)
+		// No images found for scan pass - early return, status tracked in UI
 		return nil
 	}
 
@@ -137,7 +137,7 @@ func enqueueClusteringTasks(injector *do.Injector, db *gorm.DB, conf config.AppC
 
 	if existingClusters == 0 {
 		// Initial clustering - process all images in batches
-		log.Printf("Starting initial clustering for %d images", len(imageResults))
+		// Progress tracked via UI and database status
 		clusterBuilder := clustering.NewClusterBuilder(db, clusteringConfig)
 
 		batchSize := 100
@@ -154,11 +154,11 @@ func enqueueClusteringTasks(injector *do.Injector, db *gorm.DB, conf config.AppC
 				continue
 			}
 
-			log.Printf("Processed batch %d-%d of %d images", i, end, len(imageResults))
+			// Progress tracked in UI via clustering status
 		}
 	} else {
 		// Incremental clustering - add new images to existing clusters
-		log.Printf("Starting incremental clustering for %d images", len(imageResults))
+		// Progress tracked in UI
 		imageIDs := make([]uint, len(imageResults))
 		for i, img := range imageResults {
 			imageIDs[i] = img.ID
@@ -184,13 +184,13 @@ func enqueueClusteringTasks(injector *do.Injector, db *gorm.DB, conf config.AppC
 		log.Printf("Failed to enqueue refinement: %v", err)
 	}
 
-	log.Printf("Clustering tasks enqueued for scan pass %d", scanPassId)
+	// Clustering tasks enqueued - status tracked in UI
 	return nil
 }
 
 // enqueueLegacyTasks uses the original comparison approach
 func enqueueLegacyTasks(injector *do.Injector, db *gorm.DB, conf config.AppConfig, scanPassId uint) error {
-	log.Printf("Using legacy comparison for scan pass %d", scanPassId)
+	// Using legacy comparison - progress tracked in UI
 
 	client := asynq.NewClient(asynq.RedisClientOpt{
 		Addr:     conf.RedisAddr(),
@@ -214,7 +214,7 @@ func enqueueLegacyTasks(injector *do.Injector, db *gorm.DB, conf config.AppConfi
 		if err != nil {
 			return err
 		}
-		log.Printf("enqueued task: id=%s queue=%s", info.ID, info.Queue)
+		// Task enqueued - progress tracked in UI via queue monitoring
 	}
 
 	return nil

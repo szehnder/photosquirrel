@@ -186,6 +186,10 @@ export function StartScan(arg1, arg2, arg3) {
   return window['go']['app']['App']['StartScan'](arg1, arg2, arg3);
 }
 
+export function StartScanSync(arg1, arg2, arg3) {
+  return window['go']['app']['App']['StartScanSync'](arg1, arg2, arg3);
+}
+
 export function StopFixedTerminalSession(arg1) {
   return window['go']['app']['App']['StopFixedTerminalSession'](arg1);
 }

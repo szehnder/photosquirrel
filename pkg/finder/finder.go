@@ -47,7 +47,7 @@ func RunWithEnqueuer(folder string, sizeThreshold *int, enqueueComparisonFunc fu
 
 	// Check if queues are disabled in config - if so, use synchronous processing
 	if !conf.Queue.Enabled {
-		fmt.Println("DEBUG: Queues disabled, switching to synchronous processing")
+		// Synchronous processing for testing - progress shown in UI
 		return runSynchronousProcessing(folder, sizeThreshold, conf, db)
 	}
 
@@ -69,12 +69,8 @@ func RunWithEnqueuer(folder string, sizeThreshold *int, enqueueComparisonFunc fu
 		CurrentStep:       "Looking for images in folder...",
 		ImagesProcessed:   0,
 	}
-	fmt.Println("----------------[Configuration]--------------------")
-	fmt.Println("Size threshold: ", scanSizeThreshold)
-	fmt.Println("Distance threshold: ", conf.DistanceThreshold)
-	fmt.Println("Concurrent workers: ", conf.ConcurrentWorkers)
-	fmt.Println("---------------------------------------------------")
-	fmt.Println("Looking for images in folder: ", folder)
+	// Configuration and progress now handled through UI - only log warnings/errors
+	// Progress tracking via scan.CurrentStep field and database updates
 
 	query := db.Model(&scan).Create(&scan)
 	if query.Error != nil {
@@ -85,18 +81,22 @@ func RunWithEnqueuer(folder string, sizeThreshold *int, enqueueComparisonFunc fu
 	images, fileCounter, err := findImageFiles(folder, scan.ID, conf, scanSizeThreshold)
 	if err != nil {
 		scan.ErrorMsg = err.Error()
+		// Log error for debugging, UI will show via scan status
+		fmt.Printf("Warning: Error during file discovery: %v\n", err)
 	}
-	fmt.Println("Files found: ", fileCounter)
+
 	if len(images) == 0 {
-		fmt.Println("No images found.")
+		scan.CurrentStep = "No images found in directory"
+		db.Save(&scan)
 		return nil
 	}
-	fmt.Println("Images found: ", len(images))
-	fmt.Println("Enqueuing images to process...")
+
+	scan.CurrentStep = "Processing images..."
+	db.Save(&scan)
+
 	if err := db.CreateInBatches(&images, 100).Error; err != nil {
-		return err
+		return fmt.Errorf("failed to save image batch to database: %w", err)
 	}
-	fmt.Println("Done enqueuing images to process.")
 	scan.FilesFound = int64(fileCounter)
 	scan.ImagesFound = int64(len(images))
 	scan.Status = "processing"
@@ -175,7 +175,7 @@ func RunWithEnqueuer(folder string, sizeThreshold *int, enqueueComparisonFunc fu
 	if err := db.Save(&scan).Error; err != nil {
 		return fmt.Errorf("Error saving scan pass: %w", err)
 	}
-	fmt.Println("Done.  Found ", cnt, " potential duplicates.")
+	// Completion message now shown in UI via scan status
 	return nil
 }
 
@@ -422,7 +422,7 @@ func FindPotentialMatches(images []models.ImageFile, resultC chan<- ProcessImage
 
 // runSynchronousProcessing processes images synchronously for testing when queues are disabled
 func runSynchronousProcessing(folder string, sizeThreshold *int, conf config.AppConfig, db *gorm.DB) error {
-	fmt.Printf("Starting synchronous processing for test mode on folder: %s\n", folder)
+	// Synchronous processing for test mode - progress tracked in database for UI
 
 	// Use custom size threshold if provided, otherwise use default from config
 	scanSizeThreshold := conf.SizeThreshold
@@ -590,6 +590,6 @@ func runSynchronousProcessing(folder string, sizeThreshold *int, conf config.App
 		return err
 	}
 
-	fmt.Printf("Synchronous processing completed: found %d images\n", len(images))
+	// Completion status updated in database for UI tracking
 	return nil
 }

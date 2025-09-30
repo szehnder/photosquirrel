@@ -298,7 +298,7 @@
         top: 0;
         left: 0;
         right: 0;
-        z-index: 1000;
+        z-index: 1000 !important; /* Force high z-index */
         height: 75px;
         width: 100%;
     }
@@ -354,13 +354,15 @@
         background-color: var(--color-bg-1);
         color: var(--color-text);
         height: calc(100vh - 75px); /* Viewport height minus header height */
-        margin-top: 75px;
+        margin-top: 75px; /* Space for fixed header */
         margin-left: auto;
         margin-right: auto;
         max-width: 1200px; /* Maximum width for content */
         width: 100%;
         box-sizing: border-box;
         padding: 0 1rem; /* Add some padding on the sides */
+        position: relative; /* Create stacking context */
+        z-index: 1; /* Below header */
     }
 
     /* Modern Navigation Styles */

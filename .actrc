@@ -1,0 +1,8 @@
+# Act configuration for testing GitHub Actions locally
+# This ensures Docker-in-Docker works properly
+
+# Use a container with Docker support
+-P ubuntu-latest=catthehacker/ubuntu:act-latest
+
+# Enable Docker socket binding (required for Docker builds)
+--container-daemon-socket /var/run/docker.sock

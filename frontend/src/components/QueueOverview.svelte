@@ -13,6 +13,8 @@
   $: totalTasks = totalCounts.pending + totalCounts.processing + totalCounts.completed + totalCounts.failed;
   $: processingRate = calculateProcessingRate();
   $: healthScore = calculateHealthScore();
+  $: totalConcurrency = queues.reduce((sum, queue) => sum + (queue.concurrency || 1), 0);
+  $: activeQueues = queues.filter(q => q.running).length;
 
   function calculateProcessingRate(): number {
     // Calculate tasks processed in the last update interval
@@ -83,7 +85,11 @@
       <div class="health-metrics">
         <div class="metric">
           <span class="metric-label">Active Queues</span>
-          <span class="metric-value">{queues.filter(q => q.running).length}/{queues.length}</span>
+          <span class="metric-value">{activeQueues}/{queues.length}</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Total Workers</span>
+          <span class="metric-value">{totalConcurrency}</span>
         </div>
         <div class="metric">
           <span class="metric-label">Processing Rate</span>
@@ -249,6 +255,10 @@
                 <span class="metric-label">Active</span>
               </div>
               <div class="metric-small">
+                <span class="metric-value">{queue.concurrency || 1}</span>
+                <span class="metric-label">Workers</span>
+              </div>
+              <div class="metric-small">
                 <span class="metric-value">{formatDuration(queue.metrics.average_latency)}</span>
                 <span class="metric-label">Avg Time</span>
               </div>
@@ -265,6 +275,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 1rem;
+    margin-bottom: 1rem;
   }
 
   .queue-overview .overview-card:last-child {
@@ -276,15 +287,26 @@
     border: 1px solid #e2e8f0;
     border-radius: 0.5rem;
     overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+
+  :global(.dark-theme) .overview-card {
+    background: #1a1a1a;
+    border-color: #404040;
   }
 
   .card-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 0.75rem 1rem;
+    padding: 1rem 1.25rem;
     border-bottom: 1px solid #f1f5f9;
     background: #f8fafc;
+  }
+
+  :global(.dark-theme) .card-header {
+    background: #2d2d2d;
+    border-bottom-color: #404040;
   }
 
   .card-header h3 {
@@ -294,8 +316,12 @@
     color: #1a202c;
   }
 
+  :global(.dark-theme) .card-header h3 {
+    color: #e5e7eb;
+  }
+
   .card-content {
-    padding: 0.75rem;
+    padding: 1rem 1.25rem;
   }
 
   .health-card {
@@ -321,8 +347,8 @@
 
   .health-metrics {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
   }
 
   .metric {
@@ -466,7 +492,7 @@
     }
 
     .health-metrics {
-      grid-template-columns: 1fr;
+      grid-template-columns: repeat(2, 1fr);
     }
 
     .performance-list {
@@ -475,6 +501,33 @@
 
     .performance-item {
       min-width: auto;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .health-metrics {
+      grid-template-columns: 1fr;
+      gap: 0.5rem;
+    }
+
+    .queue-metrics {
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .metric-small {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-align: left;
+    }
+
+    .metric-small .metric-value {
+      order: 2;
+    }
+
+    .metric-small .metric-label {
+      order: 1;
     }
   }
 </style>

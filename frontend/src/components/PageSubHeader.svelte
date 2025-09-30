@@ -28,17 +28,17 @@
         position: relative;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
         margin: 0 -1rem; /* Full width - counteract container padding */
+        z-index: auto; /* Let it flow naturally */
     }
 
     .sub-header-content {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 0;
+        padding: 0 1rem;
         gap: 1rem;
         width: 100%;
-        padding-left: 1rem;
-        padding-right: 1rem;
+        box-sizing: border-box;
     }
 
     .title-section {

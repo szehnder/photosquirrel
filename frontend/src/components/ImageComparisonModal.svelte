@@ -10,12 +10,21 @@
     let decision: 'keep-original' | 'keep-match' | 'keep-both' | null = null;
     let showAdvancedDetails = false;
     let decisionApplied = false;
+    let isProcessing = false;
 
-    function handleApply() {
-        if (decision) {
+    async function handleApply() {
+        if (decision && !isProcessing && !decisionApplied) {
+            isProcessing = true;
             decisionApplied = true;
-            onDecision(decision);
-            onClose();
+            try {
+                await onDecision(decision);
+                onClose();
+            } catch (error) {
+                // Reset state if there was an error
+                isProcessing = false;
+                decisionApplied = false;
+                throw error;
+            }
         }
     }
 
@@ -44,12 +53,12 @@
         tabindex="-1"
     >
         <!-- Close button -->
-        <button 
-            class="absolute top-2 right-2 w-11 h-11 rounded-full bg-surface-900 text-surface-50 hover:bg-surface-800 transition-colors flex items-center justify-center shadow-lg z-[10001]"
+        <button
+            class="absolute top-4 right-4 w-10 h-10 rounded-full bg-gray-800 text-white hover:bg-gray-700 transition-colors flex items-center justify-center shadow-lg z-50"
             on:click={onClose}
             aria-label="Close modal"
         >
-            <span class="text-2xl font-bold">×</span>
+            <span class="text-xl font-bold">×</span>
         </button>
 
         <div class="flex justify-between items-center mb-6">
@@ -74,16 +83,16 @@
             <div class="space-y-3">
                 <div class="relative">
                     <h4 class="text-lg font-medium mb-2">Original Image</h4>
-                    <div class="aspect-square bg-surface-200 rounded-lg overflow-hidden flex items-center justify-center relative" style="max-height: 300px;">
+                    <div class="aspect-square bg-gray-200 rounded-lg overflow-hidden flex items-center justify-center relative" style="max-height: 300px;">
                         {#if match.target_base64}
-                            <img 
+                            <img
                                 src={`data:image/jpeg;base64,${match.target_base64}`}
-                                alt={match.target_filename} 
+                                alt={match.target_filename}
                                 class="max-h-full max-w-full object-contain"
                                 style="max-height: 280px;"
                             />
                         {:else}
-                            <span class="text-surface-500">No preview</span>
+                            <span class="text-gray-500">No preview</span>
                         {/if}
                         
                         <!-- Selection indicator -->
@@ -110,14 +119,14 @@
                             </div>
                         {/if}
                     </div>
-                    <button 
-                        class="btn mt-3 w-full py-2 rounded-md shadow-sm font-medium transition-colors {decision === 'keep-original' ? 'bg-emerald-500 text-white' : 'bg-blue-100 text-blue-800 hover:bg-blue-200'}"
+                    <button
+                        class="mt-3 w-full py-2 px-4 rounded-md shadow-sm font-medium transition-colors {decision === 'keep-original' ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-blue-100 text-blue-800 hover:bg-blue-200'}"
                         on:click={() => decision = 'keep-original'}
                     >
                         Keep Original
                     </button>
                 </div>
-                <div class="text-sm space-y-1 bg-surface-200 p-3 rounded">
+                <div class="text-sm space-y-1 bg-gray-100 p-3 rounded-md">
                     <div><strong>Filename:</strong> {match.target_filename}</div>
                     <div class="truncate"><strong>Path:</strong> {match.target_filepath}</div>
                     <div><strong>Size:</strong> {formatFileSize(match.target_filesize)}</div>
@@ -134,16 +143,16 @@
             <div class="space-y-3">
                 <div class="relative">
                     <h4 class="text-lg font-medium mb-2">Matched Image</h4>
-                    <div class="aspect-square bg-surface-200 rounded-lg overflow-hidden flex items-center justify-center relative" style="max-height: 300px;">
+                    <div class="aspect-square bg-gray-200 rounded-lg overflow-hidden flex items-center justify-center relative" style="max-height: 300px;">
                         {#if match.match_base64}
-                            <img 
+                            <img
                                 src={`data:image/jpeg;base64,${match.match_base64}`}
-                                alt={match.match_filename} 
+                                alt={match.match_filename}
                                 class="max-h-full max-w-full object-contain"
                                 style="max-height: 280px;"
                             />
                         {:else}
-                            <span class="text-surface-500">No preview</span>
+                            <span class="text-gray-500">No preview</span>
                         {/if}
                         
                         <!-- Selection indicator -->
@@ -170,14 +179,14 @@
                             </div>
                         {/if}
                     </div>
-                    <button 
-                        class="btn mt-3 w-full py-2 rounded-md shadow-sm font-medium transition-colors {decision === 'keep-match' ? 'bg-emerald-500 text-white' : 'bg-blue-100 text-blue-800 hover:bg-blue-200'}"
+                    <button
+                        class="mt-3 w-full py-2 px-4 rounded-md shadow-sm font-medium transition-colors {decision === 'keep-match' ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-blue-100 text-blue-800 hover:bg-blue-200'}"
                         on:click={() => decision = 'keep-match'}
                     >
                         Keep Match
                     </button>
                 </div>
-                <div class="text-sm space-y-1 bg-surface-200 p-3 rounded">
+                <div class="text-sm space-y-1 bg-gray-100 p-3 rounded-md">
                     <div><strong>Filename:</strong> {match.match_filename}</div>
                     <div class="truncate"><strong>Path:</strong> {match.match_filepath}</div>
                     <div><strong>Size:</strong> {formatFileSize(match.match_filesize)}</div>
@@ -192,19 +201,23 @@
         </div>
 
         <!-- Action Buttons -->
-        <div class="mt-4 flex justify-center gap-3">
-            <button 
-                class="btn py-2 px-4 rounded-md shadow-sm font-medium transition-colors {decision === 'keep-both' ? 'bg-emerald-500 text-white' : 'bg-purple-100 text-purple-800 hover:bg-purple-200'}"
+        <div class="mt-6 flex justify-center gap-4">
+            <button
+                class="py-3 px-6 rounded-md shadow-sm font-medium transition-colors {decision === 'keep-both' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-purple-100 text-purple-800 hover:bg-purple-200'}"
                 on:click={() => decision = 'keep-both'}
             >
                 Keep Both Images
             </button>
-            <button 
-                class="btn py-2 px-4 rounded-md shadow-sm font-medium transition-colors {!decision ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-indigo-500 text-white hover:bg-indigo-600'}"
+            <button
+                class="py-3 px-6 rounded-md shadow-sm font-medium transition-colors {!decision || isProcessing ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-indigo-600 text-white hover:bg-indigo-700'}"
                 on:click={handleApply}
-                disabled={!decision}
+                disabled={!decision || isProcessing}
             >
-                Apply Decision
+                {#if isProcessing}
+                    Processing...
+                {:else}
+                    Apply Decision
+                {/if}
             </button>
         </div>
     </div>
@@ -217,28 +230,59 @@
         left: 0;
         right: 0;
         bottom: 0;
-        background-color: rgba(0, 0, 0, 0.5);
+        background-color: rgba(0, 0, 0, 0.6);
         display: flex;
         justify-content: center;
         align-items: center;
-        z-index: 9999; /* Much higher z-index to appear above header */
+        z-index: 9999;
+        padding: 1rem;
     }
 
     .modal-content {
-        background-color: var(--color-bg-1, #ffffff);
-        padding: 1.5rem;
-        border-radius: 0.5rem;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        background-color: white;
+        padding: 2rem;
+        border-radius: 1rem;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
         width: 100%;
         position: relative;
-        z-index: 10000; /* Even higher z-index than the overlay to ensure it's on top */
+        z-index: 10000;
+        border: 1px solid #e5e7eb;
     }
-    
+
     .comparison-modal {
-        max-width: 80%;
-        max-height: 85vh;
+        max-width: 90%;
+        max-height: 90vh;
         overflow-y: auto;
-        margin: 20px;
         position: relative;
+    }
+
+    /* Ensure proper spacing and readability */
+    .comparison-modal h3 {
+        color: #1f2937;
+        margin-bottom: 1rem;
+    }
+
+    .comparison-modal h4 {
+        color: #374151;
+        margin-bottom: 0.75rem;
+    }
+
+    /* Scrollbar styling for better UX */
+    .comparison-modal::-webkit-scrollbar {
+        width: 8px;
+    }
+
+    .comparison-modal::-webkit-scrollbar-track {
+        background: #f1f5f9;
+        border-radius: 4px;
+    }
+
+    .comparison-modal::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 4px;
+    }
+
+    .comparison-modal::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
     }
 </style>

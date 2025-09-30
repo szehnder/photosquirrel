@@ -287,15 +287,16 @@ func (suite *IntegrationTestSuite) TestHashingWorkflow() {
 func (suite *IntegrationTestSuite) TestWorkerPoolIntegration() {
 	// Test worker pool functionality in the context of image processing
 
-	var processedImages []models.ImageFile
-	var processedCount int
+	// Channel to collect processed images
+	processedC := make(chan models.ImageFile, 10)
 
 	// Create a processor function
 	processor := func(img models.ImageFile) {
 		// Simulate image processing work
 		time.Sleep(10 * time.Millisecond)
-		processedImages = append(processedImages, img)
-		processedCount++
+
+		// Send processed image to channel
+		processedC <- img
 	}
 
 	// Create worker pool
@@ -321,8 +322,16 @@ func (suite *IntegrationTestSuite) TestWorkerPoolIntegration() {
 	// Stop worker pool and wait for completion
 	wp.Stop()
 
+	// Close the channel to signal no more data
+	close(processedC)
+
+	// Collect all processed images from channel
+	var processedImages []models.ImageFile
+	for img := range processedC {
+		processedImages = append(processedImages, img)
+	}
+
 	// Verify all images were processed
-	assert.Equal(suite.T(), len(testImages), processedCount)
 	assert.Equal(suite.T(), len(testImages), len(processedImages))
 
 	// Verify processed images

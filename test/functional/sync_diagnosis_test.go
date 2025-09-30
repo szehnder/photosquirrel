@@ -20,6 +20,12 @@ func (suite *SyncDiagnosisTestSuite) SetupTest() {
 	suite.ctx = testutil.NewTestContext(suite.T())
 }
 
+func (suite *SyncDiagnosisTestSuite) TearDownTest() {
+	if suite.ctx != nil {
+		suite.ctx.Cleanup()
+	}
+}
+
 func (suite *SyncDiagnosisTestSuite) TestBasicScanWorkflow() {
 	// This test will help us understand what's happening in the scan workflow
 
@@ -127,8 +133,8 @@ func (suite *SyncDiagnosisTestSuite) TestWorkerPoolBehavior() {
 
 	testDir := suite.ctx.TestData.GetScenarioPath(scenario)
 
-	// Try to start a scan
-	err = suite.ctx.App.StartScan(testDir, nil, nil)
+	// Try to start a scan (use sync version for testing)
+	err = suite.ctx.App.StartScanSync(testDir, nil, nil)
 	if err != nil {
 		suite.T().Errorf("Failed to start scan: %v", err)
 	} else {

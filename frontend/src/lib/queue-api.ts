@@ -46,6 +46,8 @@ export interface QueueInfo {
   name: string;
   metrics: QueueMetrics;
   running: boolean;
+  concurrency?: number; // Number of concurrent workers for this queue
+  max_concurrency?: number; // Maximum allowed concurrent workers
 }
 
 export interface QueuesResponse {

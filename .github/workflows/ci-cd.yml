@@ -62,7 +62,12 @@ jobs:
 
       - name: Run Go tests with coverage
         run: |
-          go test -v -race -coverprofile=coverage.out -covermode=atomic ./...
+          # Run tests with coverage excluding scripts and functional tests
+          go list ./... | grep -v '/scripts' | grep -v '/test/functional' | xargs go test -v -race -coverprofile=coverage.out -covermode=atomic
+
+      - name: Run functional tests (without coverage)
+        run: |
+          go test -v -race ./test/functional
         env:
           # Use embedded databases (SQLite + BoltDB) - no external services needed
           DATABASE_TYPE: sqlite
@@ -93,12 +98,14 @@ jobs:
 
       - name: Upload coverage artifacts
         uses: actions/upload-artifact@v4
+        if: success()
         with:
           name: coverage-reports
           path: |
             coverage.out
             coverage.html
             coverage.txt
+          if-no-files-found: warn
 
   # Multi-platform build matrix
   build:
@@ -112,82 +119,111 @@ jobs:
             goos: linux
             goarch: amd64
             artifact_name: imagehoarder-linux-amd64
+            use_docker: true
           - os: ubuntu-latest
             goos: linux
             goarch: arm64
             artifact_name: imagehoarder-linux-arm64
+            use_docker: true
           - os: windows-latest
             goos: windows
             goarch: amd64
             artifact_name: imagehoarder-windows-amd64.exe
+            use_docker: false
           - os: macos-latest
             goos: darwin
             goarch: amd64
             artifact_name: imagehoarder-darwin-amd64
+            use_docker: false
           - os: macos-latest
             goos: darwin
             goarch: arm64
             artifact_name: imagehoarder-darwin-arm64
+            use_docker: false
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Go
+      # Docker-based build for Linux
+      - name: Build Docker image (Linux only)
+        if: matrix.use_docker == true
+        run: |
+          docker build -t wails-builder -f .github/docker/wails-builder.Dockerfile .github/docker/
+
+      - name: Build application (Docker)
+        if: matrix.use_docker == true
+        run: |
+          docker run --rm \
+            -v ${{ github.workspace }}:/workspace \
+            -w /workspace \
+            -e GOOS=${{ matrix.goos }} \
+            -e GOARCH=${{ matrix.goarch }} \
+            -e CGO_ENABLED=1 \
+            wails-builder \
+            /bin/bash -c "
+              cd frontend && npm ci && cd .. &&
+              wails build -platform ${{ matrix.goos }}/${{ matrix.goarch }} -ldflags '-s -w'
+            "
+
+      # Native build for non-Linux platforms
+      - name: Set up Go (Non-Docker)
+        if: matrix.use_docker == false
         uses: actions/setup-go@v6
         with:
           go-version: ${{ env.GO_VERSION }}
 
-      - name: Set up Node.js
+      - name: Set up Node.js (Non-Docker)
+        if: matrix.use_docker == false
         uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      - name: Install Wails CLI
+      - name: Install Wails CLI (Non-Docker)
+        if: matrix.use_docker == false
         run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
 
-      - name: Install frontend dependencies
+      - name: Install frontend dependencies (Non-Docker)
+        if: matrix.use_docker == false
         run: |
           cd frontend
           npm ci
-
-      - name: Install platform dependencies (Linux)
-        if: matrix.goos == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y pkg-config libgtk-3-dev
-          # Install webkit - try 4.1 first (newer Ubuntu), fallback to 4.0 (older Ubuntu)
-          if sudo apt-get install -y libwebkit2gtk-4.1-dev; then
-            echo "webkit 4.1 installed, creating compatibility symlink for wails..."
-            # Find the webkit2gtk-4.1.pc file and create symlink for 4.0
-            WEBKIT_PC=$(find /usr/lib /usr/share -name "webkit2gtk-4.1.pc" 2>/dev/null | head -1)
-            if [ -n "$WEBKIT_PC" ]; then
-              WEBKIT_DIR=$(dirname "$WEBKIT_PC")
-              sudo ln -sf "$WEBKIT_PC" "$WEBKIT_DIR/webkit2gtk-4.0.pc"
-              echo "Created symlink: $WEBKIT_DIR/webkit2gtk-4.0.pc -> webkit2gtk-4.1.pc"
-            fi
-          else
-            echo "webkit 4.1 not found, trying 4.0..."
-            sudo apt-get install -y libwebkit2gtk-4.0-dev
-          fi
 
       - name: Install platform dependencies (macOS)
         if: matrix.goos == 'darwin'
         run: |
           # macOS dependencies are typically pre-installed
 
-      - name: Build application
+      - name: Build application (Non-Docker)
+        if: matrix.use_docker == false
         run: |
           wails build -platform ${{ matrix.goos }}/${{ matrix.goarch }} -ldflags "-s -w"
         env:
           CGO_ENABLED: 1
 
+      - name: Verify build artifacts
+        run: |
+          echo "Checking build directory structure:"
+          ls -la build/ || echo "build directory does not exist"
+          ls -la build/bin/ || echo "build/bin directory does not exist or is empty"
+          if [ -d "build/bin" ] && [ "$(ls -A build/bin)" ]; then
+            echo "Build artifacts found:"
+            ls -la build/bin/
+            echo "File details:"
+            file build/bin/* || true
+          else
+            echo "No build artifacts found"
+            exit 1
+          fi
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
+        if: success()
         with:
           name: ${{ matrix.artifact_name }}
-          path: |
-            build/bin/*
+          path: build/bin/*
+          if-no-files-found: error
+          retention-days: 30
 
   # Docker build (multi-arch)
   docker:

@@ -135,8 +135,11 @@
         }
     });
 
+    let loadingMatches = false;
+
     function loadScanMatches(scanId: number): Promise<void> {
         console.log('Loading matches for scan:', scanId, 'showResolved:', showResolvedDuplicates);
+        loadingMatches = true;
         return GetPotentialMatchesWithFilter(scanId, showResolvedDuplicates)
             .then((newMatches: models.PotentialMatchDetails[]) => {
                 console.log('Got matches:', newMatches);
@@ -156,6 +159,9 @@
                 console.error('Error loading matches:', e);
                 error = 'Failed to load scan matches: ' + (e instanceof Error ? e.message : String(e));
                 throw e; // Re-throw to propagate the error
+            })
+            .finally(() => {
+                loadingMatches = false;
             });
     }
 
@@ -315,13 +321,23 @@
 
     async function handleMatchDecision(decision: 'keep-original' | 'keep-match' | 'keep-both') {
         if (!selectedMatch) return;
-        
+
+        // Validate that we have a valid target_id
+        if (!selectedMatch.target_id || selectedMatch.target_id <= 0) {
+            console.error('Invalid target_id for match decision:', selectedMatch.target_id);
+            toastMessage = 'Error: Invalid match data. Please refresh and try again.';
+            toastType = 'error';
+            showToast = true;
+            return;
+        }
+
         // Capture match information before clearing it
         const matchInfo = {
             target_filename: selectedMatch.target_filename,
-            match_filename: selectedMatch.match_filename
+            match_filename: selectedMatch.match_filename,
+            target_id: selectedMatch.target_id
         };
-        
+
         try {
             // Call the backend function to handle the decision
             await HandleDuplicateDecision(selectedMatch.target_id, decision);
@@ -357,12 +373,26 @@
             console.log('Decision handled successfully:', decision);
         } catch (error) {
             console.error('Error handling decision:', error);
-            const errorMessage = 'Failed to handle decision: ' + (error instanceof Error ? error.message : String(error));
-            error = errorMessage;
-            
-            // Show error toast
-            toastMessage = errorMessage;
-            toastType = 'error';
+
+            const errorMessage = error instanceof Error ? error.message : String(error);
+
+            // Handle specific error cases
+            if (errorMessage.includes('record not found') || errorMessage.includes('not found')) {
+                // This match may have already been processed or deleted
+                toastMessage = 'This duplicate has already been processed. Refreshing the list...';
+                toastType = 'info';
+
+                // Refresh the matches list and close the modal
+                if (selectedScan) {
+                    await loadScanMatches(selectedScan.id);
+                }
+                closeMatchComparison();
+            } else {
+                // Other errors
+                toastMessage = 'Failed to handle decision: ' + errorMessage;
+                toastType = 'error';
+            }
+
             showToast = true;
         }
     }
@@ -570,13 +600,13 @@
     }
 </script>
 
-<div class="flex flex-col">
+<div class="page-wrapper">
     <!-- Page Sub-Header -->
     <PageSubHeader
         title="Home"
         subtitle="Select a scan to review potential duplicates"
     >
-        <div slot="controls" class="flex gap-4 items-center">
+        <div slot="controls" class="controls-wrapper">
             <select
                 class="select w-full max-w-xs text-black"
                 on:change={(e) => {
@@ -628,8 +658,8 @@
     </PageSubHeader>
     {#if showMatchComparison && selectedMatch}
     <div class="fixed inset-0 z-50 border-2 border-gray-200 dark:border-gray-700">
-        <ImageComparisonModal 
-            match={selectedMatch} 
+        <ImageComparisonModal
+            match={selectedMatch}
             onClose={closeMatchComparison}
             onDecision={handleMatchDecision}
         />
@@ -683,24 +713,25 @@
                             ?
                         </button>
                     </div>
-                    <div class="mb-4 flex items-center gap-4">
+                    <div class="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input 
-                                type="checkbox" 
+                            <input
+                                type="checkbox"
                                 bind:checked={showResolvedDuplicates}
                                 on:change={toggleResolvedDuplicates}
                                 class="checkbox"
                             />
-                            <span>Show resolved duplicates</span>
+                            <span class="whitespace-nowrap">Show resolved duplicates</span>
                         </label>
-                        <span class="text-sm text-gray-600">
+                        <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
                             {matches.length} {matches.length === 1 ? 'match' : 'matches'} found
                         </span>
                     </div>
-                    {#if matches.length > 0}
-                        <PotentialMatchGrid 
+                    {#if matches.length > 0 || loadingMatches}
+                        <PotentialMatchGrid
                             matches={transformedMatches}
                             onMatchClick={handleMatchClick}
+                            loading={loadingMatches}
                         />
                     {:else}
                         <div class="card p-4">
@@ -712,7 +743,7 @@
                     <div class="section-header">
                         <h2>All Images</h2>
                     </div>
-                    <div class="mb-4 flex justify-between items-center">
+                    <div class="mb-4">
                         <div class="flex items-center gap-2">
                             <button
                                 class="btn btn-sm variant-filled-primary"
@@ -1059,5 +1090,24 @@
 
     :global(.dark-theme) .section-header h2 {
         color: #e5e7eb;
+    }
+
+    /* Page layout */
+    .page-wrapper {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+    }
+
+    .controls-wrapper {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .controls-wrapper select {
+        min-width: 200px;
+        max-width: 400px;
     }
 </style> 

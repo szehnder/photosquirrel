@@ -98,6 +98,8 @@ export function StartIncrementalScan(arg1:string,arg2:models.ScanOptions):Promis
 
 export function StartScan(arg1:string,arg2:any,arg3:any):Promise<void>;
 
+export function StartScanSync(arg1:string,arg2:any,arg3:any):Promise<void>;
+
 export function StopFixedTerminalSession(arg1:string):Promise<void>;
 
 export function TestClassificationConnection():Promise<void>;

@@ -18,7 +18,9 @@ type BasicWorkerPool struct {
 	queuedTaskC chan models.ImageFile
 	processor   func(img models.ImageFile)
 	wg          sync.WaitGroup
-	closed      int32 // atomic flag to track if channel is closed
+	readyC      chan struct{} // signals when workers are ready
+	closed      int32         // atomic flag to track if channel is closed
+	started     int32         // atomic flag to track if workers are started
 }
 
 func (wp *BasicWorkerPool) SetProcessorFunc(processor func(file models.ImageFile)) {
@@ -26,6 +28,12 @@ func (wp *BasicWorkerPool) SetProcessorFunc(processor func(file models.ImageFile
 }
 
 func (wp *BasicWorkerPool) Run() {
+	// Ensure Run can only be called once
+	if !atomic.CompareAndSwapInt32(&wp.started, 0, 1) {
+		close(wp.readyC) // Signal ready even if already started
+		return          // Already started
+	}
+
 	wp.wg.Add(wp.maxWorker)
 	for i := 0; i < wp.maxWorker; i++ {
 		go func(workerID int) {
@@ -44,6 +52,9 @@ func (wp *BasicWorkerPool) Run() {
 			}
 		}(i + 1)
 	}
+
+	// Signal that all workers are started and WaitGroup is properly set up
+	close(wp.readyC)
 }
 
 func (wp *BasicWorkerPool) AddTask(task models.ImageFile) {
@@ -57,6 +68,14 @@ func (wp *BasicWorkerPool) AddTask(task models.ImageFile) {
 }
 
 func (wp *BasicWorkerPool) Stop() {
+	// Wait for workers to be ready before stopping
+	<-wp.readyC
+
+	// Check if already started before stopping
+	if atomic.LoadInt32(&wp.started) == 0 {
+		return // Not started, nothing to stop
+	}
+
 	// Atomically mark as closed
 	atomic.StoreInt32(&wp.closed, 1)
 	close(wp.queuedTaskC)
@@ -68,5 +87,6 @@ func NewBasicWorkerPool(maxWorker int, proc func(file models.ImageFile)) WorkerP
 		maxWorker:   maxWorker,
 		queuedTaskC: make(chan models.ImageFile, maxWorker), // Buffered channel
 		processor:   proc,
+		readyC:      make(chan struct{}),                   // Unbuffered channel for synchronization
 	}
 }
