@@ -398,7 +398,7 @@
     }
 
     function toggleResolvedDuplicates() {
-        showResolvedDuplicates = !showResolvedDuplicates;
+        // Note: showResolvedDuplicates is already updated by bind:checked
         if (selectedScan) {
             const loadPromise = useClustering ? loadScanClusters(selectedScan.id) : loadScanMatches(selectedScan.id);
             loadPromise.catch((e) => {
