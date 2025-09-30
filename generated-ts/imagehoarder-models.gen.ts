@@ -75,7 +75,7 @@ export class PotentialMatch {
     match: number;
     confidence: number;
     match_details: number[];
-    ignored_at: number;
+    ignored_at?: number;
     archived_at?: number;
     selected_image_id?: number;
     moved_image_id?: number;

@@ -62,6 +62,10 @@ export function GetClassificationProviders() {
   return window['go']['app']['App']['GetClassificationProviders']();
 }
 
+export function GetClusterDetails(arg1) {
+  return window['go']['app']['App']['GetClusterDetails'](arg1);
+}
+
 export function GetConfig() {
   return window['go']['app']['App']['GetConfig']();
 }
@@ -76,6 +80,10 @@ export function GetDataResetInfo() {
 
 export function GetDefaultModelsForProvider(arg1) {
   return window['go']['app']['App']['GetDefaultModelsForProvider'](arg1);
+}
+
+export function GetDuplicateClusters(arg1) {
+  return window['go']['app']['App']['GetDuplicateClusters'](arg1);
 }
 
 export function GetImageClassification(arg1) {

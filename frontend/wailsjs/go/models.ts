@@ -1,5 +1,69 @@
 export namespace app {
 	
+	export class ClusterDetails {
+	    cluster_id: number;
+	    members: models.ImageFile[];
+	    confidence: number;
+	    status: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ClusterDetails(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.cluster_id = source["cluster_id"];
+	        this.members = this.convertValues(source["members"], models.ImageFile);
+	        this.confidence = source["confidence"];
+	        this.status = source["status"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class ClusterSummary {
+	    cluster_id: number;
+	    representative_image_id: number;
+	    representative_thumbnail: string;
+	    representative_filename: string;
+	    representative_filepath: string;
+	    size: number;
+	    confidence: number;
+	    status: string;
+	    scan_pass_id: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ClusterSummary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.cluster_id = source["cluster_id"];
+	        this.representative_image_id = source["representative_image_id"];
+	        this.representative_thumbnail = source["representative_thumbnail"];
+	        this.representative_filename = source["representative_filename"];
+	        this.representative_filepath = source["representative_filepath"];
+	        this.size = source["size"];
+	        this.confidence = source["confidence"];
+	        this.status = source["status"];
+	        this.scan_pass_id = source["scan_pass_id"];
+	    }
+	}
 	export class RedisConfig {
 	    host: string;
 	    port: string;

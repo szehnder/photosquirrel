@@ -36,6 +36,8 @@ export function GetClassificationConfig():Promise<models.ClassificationConfig>;
 
 export function GetClassificationProviders():Promise<Array<string>>;
 
+export function GetClusterDetails(arg1:number):Promise<app.ClusterDetails>;
+
 export function GetConfig():Promise<app.ConfigResponse>;
 
 export function GetDataResetConfirmation(arg1:database.ResetOptions):Promise<string>;
@@ -43,6 +45,8 @@ export function GetDataResetConfirmation(arg1:database.ResetOptions):Promise<str
 export function GetDataResetInfo():Promise<Record<string, any>>;
 
 export function GetDefaultModelsForProvider(arg1:string):Promise<Array<string>>;
+
+export function GetDuplicateClusters(arg1:number):Promise<Array<app.ClusterSummary>>;
 
 export function GetImageClassification(arg1:number):Promise<string>;
 

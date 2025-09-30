@@ -1,7 +1,8 @@
 <script lang="ts">
     import { onMount, onDestroy } from 'svelte';
     import { models } from '../../wailsjs/go/models';
-    import { GetScanPasses, GetPotentialMatches, GetPotentialMatchesWithFilter, DeleteScanPass, GetScanImages, HandleDuplicateDecision, ClassifyScanImages, ClassifySelectedImages, GetActiveScan } from '../../wailsjs/go/app/App';
+    import { GetScanPasses, GetPotentialMatches, GetPotentialMatchesWithFilter, GetDuplicateClusters, GetClusterDetails, DeleteScanPass, GetScanImages, HandleDuplicateDecision, ClassifyScanImages, ClassifySelectedImages, GetActiveScan } from '../../wailsjs/go/app/App';
+    import type { app } from '../../wailsjs/go/app/ClusterTypes';
     import SmallButton from '../components/SmallIconButton.svelte';
     import ImagesGridAG from '../components/ImagesGridAG.svelte';
     import ImageComparisonModal from '../components/ImageComparisonModal.svelte';
@@ -21,6 +22,8 @@
     let selectedScan: models.ScanPass | null = null;
     let matches: models.PotentialMatchDetails[] = [];
     let transformedMatches: models.PotentialMatchDetails[] = [];
+    let clusters: app.ClusterSummary[] = [];
+    let useClustering = true; // Flag to switch between clustering and legacy view
     let images: models.ImageFile[] = [];
     let totalImages = 0;
     let currentPage = 1;
@@ -137,9 +140,25 @@
 
     let loadingMatches = false;
 
+    async function loadScanClusters(scanId: number): Promise<void> {
+        console.log('Loading clusters for scan:', scanId);
+        loadingMatches = true; // Show loading indicator
+        try {
+            const clusterData = await GetDuplicateClusters(scanId);
+            console.log('Got clusters:', clusterData);
+            clusters = clusterData;
+        } catch (e: unknown) {
+            console.error('Error loading clusters:', e);
+            error = 'Failed to load duplicate clusters: ' + (e instanceof Error ? e.message : String(e));
+            throw e;
+        } finally {
+            loadingMatches = false;
+        }
+    }
+
     function loadScanMatches(scanId: number): Promise<void> {
         console.log('Loading matches for scan:', scanId, 'showResolved:', showResolvedDuplicates);
-        loadingMatches = true;
+        loadingMatches = true; // Show loading indicator immediately
         return GetPotentialMatchesWithFilter(scanId, showResolvedDuplicates)
             .then((newMatches: models.PotentialMatchDetails[]) => {
                 console.log('Got matches:', newMatches);
@@ -226,7 +245,7 @@
             localStorage.setItem('selectedScanId', scan.id.toString());
             currentPage = 1; // Reset to first page
             Promise.all([
-                loadScanMatches(scan.id),
+                useClustering ? loadScanClusters(scan.id) : loadScanMatches(scan.id),
                 loadScanImages(scan.id)
             ]).catch((e) => {
                 console.error('Error loading scan data:', e);
@@ -312,7 +331,8 @@
     function toggleResolvedDuplicates() {
         showResolvedDuplicates = !showResolvedDuplicates;
         if (selectedScan) {
-            loadScanMatches(selectedScan.id).catch((e) => {
+            const loadPromise = useClustering ? loadScanClusters(selectedScan.id) : loadScanMatches(selectedScan.id);
+            loadPromise.catch((e) => {
                 console.error('Error reloading matches after filter change:', e);
                 error = 'Failed to reload matches: ' + (e instanceof Error ? e.message : String(e));
             });
@@ -346,7 +366,7 @@
             if (selectedScan) {
                 // Add a small delay to ensure the database transaction is committed
                 await new Promise(resolve => setTimeout(resolve, 100));
-                await loadScanMatches(selectedScan.id);
+                await (useClustering ? loadScanClusters(selectedScan.id) : loadScanMatches(selectedScan.id));
             }
             
             // Close the modal
@@ -384,7 +404,7 @@
 
                 // Refresh the matches list and close the modal
                 if (selectedScan) {
-                    await loadScanMatches(selectedScan.id);
+                    await (useClustering ? loadScanClusters(selectedScan.id) : loadScanMatches(selectedScan.id));
                 }
                 closeMatchComparison();
             } else {
@@ -701,9 +721,9 @@
                 </div>
             {:else}
                 {#if selectedScan}
-                    {#if matches.length > 0 || showResolvedDuplicates}
+                    {#if (useClustering && (clusters.length > 0 || loadingMatches)) || (!useClustering && (matches.length > 0 || showResolvedDuplicates))}
                     <div class="section-header">
-                        <h2>Potential Matches</h2>
+                        <h2>{useClustering ? 'Duplicate Groups' : 'Potential Matches'}</h2>
                         <button
                             class="help-button"
                             on:click={() => showDuplicateGuide = true}
@@ -714,6 +734,7 @@
                         </button>
                     </div>
                     <div class="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+                        {#if !useClustering}
                         <label class="flex items-center gap-2 cursor-pointer">
                             <input
                                 type="checkbox"
@@ -723,13 +744,16 @@
                             />
                             <span class="whitespace-nowrap">Show resolved duplicates</span>
                         </label>
+                        {/if}
                         <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
-                            {matches.length} {matches.length === 1 ? 'match' : 'matches'} found
+                            {useClustering ? clusters.length : matches.length} {useClustering ? (clusters.length === 1 ? 'group' : 'groups') : (matches.length === 1 ? 'match' : 'matches')} found
                         </span>
                     </div>
-                    {#if matches.length > 0 || loadingMatches}
+                    {#if loadingMatches || (useClustering ? clusters.length > 0 : matches.length > 0)}
                         <PotentialMatchGrid
-                            matches={transformedMatches}
+                            matches={useClustering ? [] : transformedMatches}
+                            clusters={useClustering ? clusters : []}
+                            useClustering={useClustering}
                             onMatchClick={handleMatchClick}
                             loading={loadingMatches}
                         />

@@ -444,6 +444,135 @@ func (a *App) GetPotentialMatchesWithFilter(scanPassID uint, includeResolved boo
 	return result, nil
 }
 
+// ClusterSummary represents a summary of a duplicate cluster for the UI
+type ClusterSummary struct {
+	ClusterID              uint    `json:"cluster_id"`
+	RepresentativeImageID  uint    `json:"representative_image_id"`
+	RepresentativeThumbnail string  `json:"representative_thumbnail"`
+	RepresentativeFilename  string  `json:"representative_filename"`
+	RepresentativeFilepath  string  `json:"representative_filepath"`
+	Size                    int     `json:"size"`
+	Confidence              float64 `json:"confidence"`
+	Status                  string  `json:"status"` // "pending", "resolved"
+	ScanPassID              uint    `json:"scan_pass_id"`
+}
+
+// ClusterDetails represents full details of a cluster including all members
+type ClusterDetails struct {
+	ClusterID     uint                  `json:"cluster_id"`
+	Members       []models.ImageFile    `json:"members"`
+	Confidence    float64               `json:"confidence"`
+	Status        string                `json:"status"`
+}
+
+// GetDuplicateClusters returns cluster summaries for a scan pass
+func (a *App) GetDuplicateClusters(scanPassID uint) ([]ClusterSummary, error) {
+	db := do.MustInvoke[*gorm.DB](a.injector)
+
+	var clusters []struct {
+		ID                   uint
+		RepresentativeImageID uint
+		SizeCount            int
+		ConfidenceScore      float64
+		ScanPassID           uint
+	}
+
+	// Query clusters for this scan pass
+	err := db.Raw(`
+		SELECT
+			id,
+			representative_image_id,
+			size_count,
+			confidence_score,
+			scan_pass_id
+		FROM duplicate_clusters
+		WHERE scan_pass_id = ?
+		ORDER BY size_count DESC, confidence_score DESC
+	`, scanPassID).Scan(&clusters).Error
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch clusters: %w", err)
+	}
+
+	// Build summaries with representative image info
+	summaries := make([]ClusterSummary, 0, len(clusters))
+	for _, cluster := range clusters {
+		var repImage models.ImageFile
+		if err := db.First(&repImage, cluster.RepresentativeImageID).Error; err != nil {
+			log.Printf("Warning: Failed to load representative image %d: %v", cluster.RepresentativeImageID, err)
+			continue
+		}
+
+		// Load thumbnail
+		thumbnail, _ := core.LoadImageThumbnail(repImage.FilePath)
+
+		summaries = append(summaries, ClusterSummary{
+			ClusterID:               cluster.ID,
+			RepresentativeImageID:   cluster.RepresentativeImageID,
+			RepresentativeThumbnail: thumbnail,
+			RepresentativeFilename:  repImage.FileName,
+			RepresentativeFilepath:  repImage.FilePath,
+			Size:                    cluster.SizeCount,
+			Confidence:              cluster.ConfidenceScore,
+			Status:                  "pending", // TODO: Track resolved status
+			ScanPassID:              cluster.ScanPassID,
+		})
+	}
+
+	return summaries, nil
+}
+
+// GetClusterDetails returns full details of a cluster including all member images
+func (a *App) GetClusterDetails(clusterID uint) (*ClusterDetails, error) {
+	db := do.MustInvoke[*gorm.DB](a.injector)
+
+	// Get cluster info
+	var cluster struct {
+		ID              uint
+		ConfidenceScore float64
+	}
+	err := db.Raw("SELECT id, confidence_score FROM duplicate_clusters WHERE id = ?", clusterID).Scan(&cluster).Error
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch cluster: %w", err)
+	}
+
+	// Get all member image IDs
+	var memberImageIDs []uint
+	err = db.Raw(`
+		SELECT image_id
+		FROM cluster_members
+		WHERE cluster_id = ?
+		ORDER BY is_representative DESC, confidence DESC
+	`, clusterID).Pluck("image_id", &memberImageIDs).Error
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch cluster members: %w", err)
+	}
+
+	// Load full image details
+	var members []models.ImageFile
+	if len(memberImageIDs) > 0 {
+		err = db.Where("id IN ?", memberImageIDs).Find(&members).Error
+		if err != nil {
+			return nil, fmt.Errorf("failed to load member images: %w", err)
+		}
+
+		// Load thumbnails for each member
+		for i := range members {
+			if thumbnail, err := core.LoadImageThumbnail(members[i].FilePath); err == nil {
+				members[i].Thumbnail = []byte(thumbnail)
+			}
+		}
+	}
+
+	return &ClusterDetails{
+		ClusterID:  cluster.ID,
+		Members:    members,
+		Confidence: cluster.ConfidenceScore,
+		Status:     "pending",
+	}, nil
+}
+
 // IgnorePotentialMatch marks a potential match as ignored
 func (a *App) IgnorePotentialMatch(matchID uint) error {
 	dao := a.potentialMatchDAO

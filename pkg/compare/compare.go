@@ -210,7 +210,7 @@ func enqueueLegacyTasks(injector *do.Injector, db *gorm.DB, conf config.AppConfi
 		if err != nil {
 			return err
 		}
-		info, err := client.Enqueue(task)
+		_, err = client.Enqueue(task)
 		if err != nil {
 			return err
 		}

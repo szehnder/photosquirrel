@@ -184,7 +184,7 @@ func LoadConfig() (AppConfig, error) {
 			ExifProcessingWorkers:  getEnvOrDefaultInt("QUEUE_EXIF_PROCESSING_WORKERS", 2),
 		},
 		Clustering: ClusteringConfig{
-			Enabled:               getEnvOrDefaultBool("CLUSTERING_ENABLED", false), // Disabled by default for backward compatibility
+			Enabled:               getEnvOrDefaultBool("CLUSTERING_ENABLED", true), // Enabled by default for better UX
 			SimilarityThreshold:   getEnvOrDefaultFloat("CLUSTERING_SIMILARITY_THRESHOLD", 0.85),
 			HashPrefixBits:        getEnvOrDefaultInt("CLUSTERING_HASH_PREFIX_BITS", 16),
 			NumHashFunctions:      getEnvOrDefaultInt("CLUSTERING_NUM_HASH_FUNCTIONS", 5),
