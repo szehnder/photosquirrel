@@ -48,6 +48,17 @@ act -W .github/workflows/build.yaml
 act -j build
 ```
 
+### Webkit libraries not found
+The build requires GTK3 and webkit2gtk libraries. These are installed automatically in the workflow, but caching system dependencies can cause issues in `act` (local testing).
+
+**If you see linker errors like:**
+```
+/usr/bin/ld: cannot find -lwebkit2gtk-4.1
+/usr/bin/ld: cannot find -lgtk-3
+```
+
+**Solution:** The apt cache step has been removed from the workflow to ensure dependencies are always fresh. Each run will install them, but this is necessary for reliable builds in Docker containers.
+
 ### Job Dependencies
 The CI/CD pipeline has job dependencies:
 - `build` depends on `test`
