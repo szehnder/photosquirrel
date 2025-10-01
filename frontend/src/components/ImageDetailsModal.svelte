@@ -222,7 +222,7 @@ onMount(() => {
         display: flex;
         justify-content: center;
         align-items: center;
-        z-index: 9999;
+        z-index: 10000;
     }
     .modal-content {
         background-color: var(--color-bg-1, #ffffff);

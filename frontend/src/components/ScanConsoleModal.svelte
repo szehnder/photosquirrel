@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount, onDestroy } from 'svelte';
     import { models } from '../../wailsjs/go/models';
+    import { GetActiveScan, GetScanPasses } from '../../wailsjs/go/app/App';
 
     export let scanPass: models.ScanPass | null = null;
     export let onClose: () => void;
@@ -9,6 +10,7 @@
     let consoleContainer: HTMLDivElement;
     let autoScroll = true;
     let intervalId: number | null = null;
+    let pollIntervalId: number | null = null;
 
     onMount(() => {
         if (scanPass) {
@@ -22,12 +24,37 @@
         if (intervalId) {
             clearInterval(intervalId);
         }
+        if (pollIntervalId) {
+            clearInterval(pollIntervalId);
+        }
         document.removeEventListener('keydown', handleKeydown);
     });
 
     function handleKeydown(event: KeyboardEvent) {
         if (event.key === 'Escape') {
             onClose();
+        }
+    }
+
+    async function pollScanUpdates() {
+        if (!scanPass) return;
+
+        try {
+            // Try to get active scan first
+            const activeScan = await GetActiveScan();
+            if (activeScan && activeScan.id === scanPass.id) {
+                scanPass = activeScan;
+                return;
+            }
+
+            // If not active, check completed scans
+            const scans = await GetScanPasses();
+            const updatedScan = scans.find(s => s.id === scanPass!.id);
+            if (updatedScan) {
+                scanPass = updatedScan;
+            }
+        } catch (err) {
+            console.error('Error polling scan updates:', err);
         }
     }
 
@@ -41,35 +68,55 @@
         addLogEntry(`[${formatTime(new Date())}] Concurrent workers: ${scanPass.concurrent_workers}`);
         addLogEntry(`[${formatTime(new Date())}] ─────────────────────────────────────────`);
 
-        // Simulate real-time updates (replace with actual WebSocket/polling)
+        // Poll for scan updates every 2 seconds
+        pollIntervalId = setInterval(pollScanUpdates, 2000);
+
+        // Update console display every second
         intervalId = setInterval(updateConsole, 1000);
     }
+
+    let lastStep = '';
+    let lastFilesFound = 0;
+    let lastImagesFound = 0;
+    let lastImagesProcessed = 0;
 
     function updateConsole() {
         if (!scanPass) return;
 
-        // Mock console output - replace with real data from backend
-        const mockUpdates = [
-            'Scanning directory structure...',
-            `Found ${scanPass.files_found} files total`,
-            `Identified ${scanPass.images_found} image files`,
-            'Starting hash generation...',
-            'Processing images with perceptual hashing...',
-            'Extracting EXIF metadata...',
-            'Storing results in database...',
-        ];
+        // Show real progress from backend
+        if (scanPass.current_step && scanPass.current_step !== lastStep) {
+            addLogEntry(`[${formatTime(new Date())}] ${scanPass.current_step}`);
+            lastStep = scanPass.current_step;
+        }
 
-        if (consoleOutput.length < mockUpdates.length + 4) {
-            const nextUpdate = mockUpdates[consoleOutput.length - 4];
-            if (nextUpdate) {
-                addLogEntry(`[${formatTime(new Date())}] ${nextUpdate}`);
-            }
+        // Show file discovery progress
+        if (scanPass.files_found > 0 && scanPass.files_found !== lastFilesFound) {
+            addLogEntry(`[${formatTime(new Date())}] Found ${scanPass.files_found} files`);
+            lastFilesFound = scanPass.files_found;
+        }
+
+        // Show image identification progress
+        if (scanPass.images_found > 0 && scanPass.images_found !== lastImagesFound) {
+            addLogEntry(`[${formatTime(new Date())}] Identified ${scanPass.images_found} image files`);
+            lastImagesFound = scanPass.images_found;
+        }
+
+        // Show processing progress
+        if (scanPass.images_processed && scanPass.images_processed > lastImagesProcessed) {
+            addLogEntry(`[${formatTime(new Date())}] Processed ${scanPass.images_processed}/${scanPass.images_found} images`);
+            lastImagesProcessed = scanPass.images_processed;
         }
 
         // Check if scan is completed
         if (scanPass.finished_time && scanPass.finished_time > 0) {
             if (!consoleOutput.some(line => line.includes('Scan completed'))) {
+                addLogEntry(`[${formatTime(new Date(scanPass.finished_time))}] ─────────────────────────────────────────`);
                 addLogEntry(`[${formatTime(new Date(scanPass.finished_time))}] Scan completed successfully!`);
+                addLogEntry(`[${formatTime(new Date(scanPass.finished_time))}] Total files found: ${scanPass.files_found}`);
+                addLogEntry(`[${formatTime(new Date(scanPass.finished_time))}] Images processed: ${scanPass.images_found}`);
+                if (scanPass.potential_matches) {
+                    addLogEntry(`[${formatTime(new Date(scanPass.finished_time))}] Potential duplicates found: ${scanPass.potential_matches}`);
+                }
                 addLogEntry(`[${formatTime(new Date(scanPass.finished_time))}] Total duration: ${formatDuration(scanPass.duration || 0)}`);
                 if (intervalId) {
                     clearInterval(intervalId);
@@ -251,7 +298,7 @@
         display: flex;
         justify-content: center;
         align-items: center;
-        z-index: 1000;
+        z-index: 10000;
         backdrop-filter: blur(4px);
     }
 

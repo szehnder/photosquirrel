@@ -180,6 +180,17 @@
 
                     {#if showMonitorDropdown}
                         <div class="dropdown-menu" role="menu">
+                            <a href="/queue" class="dropdown-item" class:active={$page.url.pathname === '/queue'} role="menuitem" on:click={closeMonitorDropdown}>
+                                <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="8" y1="6" x2="21" y2="6"/>
+                                    <line x1="8" y1="12" x2="21" y2="12"/>
+                                    <line x1="8" y1="18" x2="21" y2="18"/>
+                                    <line x1="3" y1="6" x2="3.01" y2="6"/>
+                                    <line x1="3" y1="12" x2="3.01" y2="12"/>
+                                    <line x1="3" y1="18" x2="3.01" y2="18"/>
+                                </svg>
+                                Background Tasks
+                            </a>
                             <a href="/cpu" class="dropdown-item" class:active={$page.url.pathname === '/cpu'} role="menuitem" on:click={closeMonitorDropdown}>
                                 <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <rect x="4" y="4" width="16" height="16" rx="2" ry="2"/>
@@ -193,7 +204,7 @@
                                     <line x1="1" y1="9" x2="4" y2="9"/>
                                     <line x1="1" y1="14" x2="4" y2="14"/>
                                 </svg>
-                                System Performance
+                                System Performance (Advanced)
                             </a>
                             <a href="/gpu" class="dropdown-item" class:active={$page.url.pathname === '/gpu'} role="menuitem" on:click={closeMonitorDropdown}>
                                 <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -202,18 +213,7 @@
                                     <line x1="12" y1="17" x2="12" y2="21"/>
                                     <path d="M7 7H17V13H7Z"/>
                                 </svg>
-                                Graphics Performance
-                            </a>
-                            <a href="/queue" class="dropdown-item" class:active={$page.url.pathname === '/queue'} role="menuitem" on:click={closeMonitorDropdown}>
-                                <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <line x1="8" y1="6" x2="21" y2="6"/>
-                                    <line x1="8" y1="12" x2="21" y2="12"/>
-                                    <line x1="8" y1="18" x2="21" y2="18"/>
-                                    <line x1="3" y1="6" x2="3.01" y2="6"/>
-                                    <line x1="3" y1="12" x2="3.01" y2="12"/>
-                                    <line x1="3" y1="18" x2="3.01" y2="18"/>
-                                </svg>
-                                Background Tasks
+                                Graphics Performance (Advanced)
                             </a>
                         </div>
                     {/if}
@@ -298,7 +298,7 @@
         top: 0;
         left: 0;
         right: 0;
-        z-index: 1000 !important; /* Force high z-index */
+        z-index: 1000;
         height: 75px;
         width: 100%;
     }
@@ -361,8 +361,6 @@
         width: 100%;
         box-sizing: border-box;
         padding: 0 1rem; /* Add some padding on the sides */
-        position: relative; /* Create stacking context */
-        z-index: 1; /* Below header */
     }
 
     /* Modern Navigation Styles */

@@ -47,8 +47,8 @@
 </script>
 
 <PageSubHeader
-    title="Graphics Performance"
-    subtitle={loading ? "Checking available GPU monitoring tools..." : error ? "⚠️ No GPU monitoring tools available" : `📊 ${gpuDescription}`}
+    title="Graphics Performance (Advanced)"
+    subtitle={loading ? "Checking available GPU monitoring tools..." : error ? "⚠️ No GPU monitoring tools available" : `📊 ${gpuDescription}` + (gpuCommand ? " — Primarily useful for monitoring local Ollama AI models" : "")}
 />
 
 <div class="terminal-page">

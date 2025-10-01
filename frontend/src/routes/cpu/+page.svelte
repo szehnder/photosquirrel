@@ -12,22 +12,15 @@
 
     onMount(async () => {
         try {
-            console.log('CPU page: Starting onMount');
-
             // Check what CPU monitoring tools are available
-            console.log('CPU page: Calling CheckCPUMonitoringAvailability');
             availableTools = await CheckCPUMonitoringAvailability();
-            console.log('CPU page: availableTools =', availableTools);
 
             // Get the recommended command
-            console.log('CPU page: Calling GetRecommendedCPUCommand');
             const result = await GetRecommendedCPUCommand();
-            console.log('CPU page: GetRecommendedCPUCommand raw result =', result, 'type =', typeof result);
 
             // In Wails, Go functions with multiple returns only send the first non-error value
             // So GetRecommendedCPUCommand() only returns the command string, not the description
             cpuCommand = result;
-            console.log('CPU page: assigned cpuCommand =', cpuCommand);
 
             // Set description based on the command
             if (cpuCommand === 'htop') {
@@ -37,14 +30,11 @@
             } else {
                 cpuDescription = "CPU monitoring tool";
             }
-
-            console.log('CPU page: Final state - cpuCommand =', cpuCommand, 'cpuDescription =', cpuDescription);
         } catch (err) {
             console.error('CPU monitoring error:', err);
             error = err instanceof Error ? err.message : 'Unknown error occurred';
         } finally {
             loading = false;
-            console.log('CPU page: onMount completed, loading =', loading);
         }
     });
 
@@ -63,7 +53,7 @@
 </script>
 
 <PageSubHeader
-    title="System Performance"
+    title="System Performance (Advanced)"
     subtitle={loading ? "Checking available CPU monitoring tools..." : error ? "⚠️ No CPU monitoring tools available" : `📊 ${cpuDescription}`}
 />
 
@@ -109,10 +99,7 @@
     {:else}
         <div class="terminal-wrapper">
             {#if cpuCommand}
-                <p>Debug: About to create Terminal with command: "{cpuCommand}"</p>
                 <Terminal height="600px" width="100%" defaultCommand={cpuCommand} />
-            {:else}
-                <p>Debug: No cpuCommand available yet</p>
             {/if}
         </div>
 

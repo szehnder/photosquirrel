@@ -11,13 +11,13 @@ type QueueMetadata struct {
 var queueMetadataMap = map[string]QueueMetadata{
 	"hash_processing": {
 		ID:          "hash_processing",
-		DisplayName: "Image Hashing",
+		DisplayName: "Image Fingerprint",
 		Description: "Generates unique fingerprints for each image using perceptual hashing. These fingerprints allow us to identify similar images even if they've been resized, compressed, or slightly modified. Think of it like creating a DNA signature for each photo.",
 		Order:       1,
 	},
 	"comparison": {
 		ID:          "comparison",
-		DisplayName: "Image Clustering",
+		DisplayName: "Smart Comparison",
 		Description: "Groups similar images together by comparing their fingerprints. This finds potential duplicates, different quality versions of the same photo, crops, and variations. The clustering algorithm identifies which images are likely the same scene or subject.",
 		Order:       2,
 	},
