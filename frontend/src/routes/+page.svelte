@@ -48,6 +48,7 @@
     let showConsole = false;
     let consoleActiveScan: models.ScanPass | null = null;
     let progressPollingInterval: number | null = null;
+    let showScanDropdown = false;
     let scanStartedHandler: (() => Promise<void>) | null = null;
     let showDuplicateGuide = false;
     let showAIGuide = false;
@@ -75,6 +76,22 @@
         if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
         if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
         return (bytes / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
+    }
+
+    function clickOutside(node: HTMLElement) {
+        const handleClick = (event: MouseEvent) => {
+            if (node && !node.contains(event.target as Node) && !event.defaultPrevented) {
+                node.dispatchEvent(new CustomEvent('clickoutside'));
+            }
+        };
+
+        document.addEventListener('click', handleClick, true);
+
+        return {
+            destroy() {
+                document.removeEventListener('click', handleClick, true);
+            }
+        };
     }
 
     onMount( () => {
@@ -247,25 +264,22 @@
 
     function handleScanSelect(scan: models.ScanPass) {
         if (selectedScan?.id === scan.id) {
-            // Deselect if clicking the same scan
-            selectedScan = null;
-            matches = [];
-            images = [];
-            totalImages = 0;
-            localStorage.removeItem('selectedScanId');
-        } else {
-            // Select new scan
-            selectedScan = scan;
-            localStorage.setItem('selectedScanId', scan.id.toString());
-            currentPage = 1; // Reset to first page
-            Promise.all([
-                useClustering ? loadScanClusters(scan.id) : loadScanMatches(scan.id),
-                loadScanImages(scan.id)
-            ]).catch((e) => {
-                console.error('Error loading scan data:', e);
-                error = 'Failed to load scan data: ' + (e instanceof Error ? e.message : String(e));
-            });
+            // Already selected, just return (dropdown will close via the click handler)
+            return;
         }
+
+        // Select new scan
+        selectedScan = scan;
+        console.log('Selected scan:', selectedScan);
+        localStorage.setItem('selectedScanId', scan.id.toString());
+        currentPage = 1; // Reset to first page
+        Promise.all([
+            useClustering ? loadScanClusters(scan.id) : loadScanMatches(scan.id),
+            loadScanImages(scan.id)
+        ]).catch((e) => {
+            console.error('Error loading scan data:', e);
+            error = 'Failed to load scan data: ' + (e instanceof Error ? e.message : String(e));
+        });
     }
 
     function handlePageChange(newPage: number) {
@@ -696,29 +710,87 @@
         subtitle="Select a scan to review potential duplicates"
     >
         <div slot="controls" class="flex items-center gap-2 flex-nowrap">
-            <select
-                class="select min-w-[300px] text-black"
-                on:change={(e) => {
-                    const target = e.target as HTMLSelectElement;
-                    const selectedOption = target.selectedOptions[0];
-                    if (selectedOption.value === 'null') {
-                        selectedScan = null;
-                        matches = [];
-                        images = [];
-                        totalImages = 0;
-                    } else {
-                        const scan = recentScans.find(s => s.id === parseInt(String(selectedOption.value)));
-                        if (scan) {
-                            handleScanSelect(scan);
-                        }
-                    }
-                }}
+            <div
+                class="scan-selector-container"
+                use:clickOutside
+                on:clickoutside={() => showScanDropdown = false}
             >
-                <option value="null">Select a scan...</option>
-                {#each recentScans as scan}
-                    <option value={String(scan.id)} selected={selectedScan?.id === scan.id}>{scan.target} - {formatDate(scan.start_time)}</option>
-                {/each}
-            </select>
+                <button
+                    class="scan-selector-btn {showScanDropdown ? 'active' : ''}"
+                    on:click={() => showScanDropdown = !showScanDropdown}
+                >
+                    <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #111827;">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                    </svg>
+                    <span class="scan-selector-text" style="color: #111827;">
+                        {#if selectedScan}
+                            {selectedScan.target.split('/').pop() || selectedScan.target} - {formatDate(selectedScan.start_time)}
+                        {:else}
+                            Select a scan...
+                        {/if}
+                    </span>
+                    <svg class="dropdown-arrow flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #111827;">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </button>
+
+                {#if showScanDropdown}
+                    <div class="scan-dropdown-menu">
+                        {#if recentScans.length === 0}
+                            <div class="scan-dropdown-empty">
+                                <p class="text-gray-500 dark:text-gray-400 text-sm">No scans available</p>
+                            </div>
+                        {:else}
+                            <button
+                                class="scan-dropdown-item {selectedScan === null ? 'active' : ''}"
+                                on:click={() => {
+                                    selectedScan = null;
+                                    matches = [];
+                                    images = [];
+                                    totalImages = 0;
+                                    showScanDropdown = false;
+                                }}
+                            >
+                                <div class="scan-item-content">
+                                    <div class="scan-item-header">
+                                        <span class="scan-item-name">No selection</span>
+                                    </div>
+                                    <div class="scan-item-meta text-xs text-gray-500 dark:text-gray-400">
+                                        Clear current selection
+                                    </div>
+                                </div>
+                            </button>
+                            {#each recentScans as scan}
+                                <button
+                                    class="scan-dropdown-item {selectedScan?.id === scan.id ? 'active' : ''}"
+                                    on:click={() => {
+                                        handleScanSelect(scan);
+                                        showScanDropdown = false;
+                                    }}
+                                >
+                                    <div class="scan-item-content">
+                                        <div class="scan-item-header">
+                                            <span class="scan-item-name">{scan.target.split('/').pop()}</span>
+                                            <span class="scan-item-count">{scan.image_count} images</span>
+                                        </div>
+                                        <div class="scan-item-meta">
+                                            <span class="scan-item-path">{scan.target}</span>
+                                        </div>
+                                        <div class="scan-item-meta text-xs text-gray-500 dark:text-gray-400">
+                                            {formatDate(scan.start_time)}
+                                            {#if scan.end_time}
+                                                • Completed
+                                            {:else}
+                                                • In Progress
+                                            {/if}
+                                        </div>
+                                    </div>
+                                </button>
+                            {/each}
+                        {/if}
+                    </div>
+                {/if}
+            </div>
             <SmallButton
                     onClick={() => {
                         GetScanPasses().then((scans) => {
@@ -1099,6 +1171,188 @@
 </div>
 
 <style>
+    /* Scan Selector Styles */
+    .scan-selector-container {
+        position: relative;
+    }
+
+    .scan-selector-btn {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 1rem;
+        background: white;
+        border: 1px solid #e5e7eb;
+        border-radius: 0.5rem;
+        color: #111827;
+        font-size: 0.875rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        min-width: 300px;
+        max-width: 500px;
+    }
+
+    .scan-selector-btn:hover {
+        background-color: #f9fafb;
+        border-color: #d1d5db;
+    }
+
+    .scan-selector-btn.active {
+        background-color: #f9fafb;
+        border-color: #9333ea;
+    }
+
+    .scan-selector-text {
+        flex: 1;
+        text-align: left;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .dropdown-arrow {
+        width: 0.75rem;
+        height: 0.75rem;
+        transition: transform 0.2s ease;
+    }
+
+    .scan-selector-btn.active .dropdown-arrow {
+        transform: rotate(180deg);
+    }
+
+    .scan-dropdown-menu {
+        position: absolute;
+        top: calc(100% + 0.5rem);
+        left: 0;
+        right: 0;
+        background: white;
+        border-radius: 0.5rem;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+        border: 1px solid rgba(0, 0, 0, 0.1);
+        max-height: 400px;
+        overflow-y: auto;
+        z-index: 1100;
+        animation: dropdownFadeIn 0.15s ease-out;
+    }
+
+    .scan-dropdown-empty {
+        padding: 1rem;
+        text-align: center;
+    }
+
+    .scan-dropdown-item {
+        width: 100%;
+        display: block;
+        padding: 0.75rem 1rem;
+        text-align: left;
+        background: transparent;
+        border: none;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .scan-dropdown-item:last-child {
+        border-bottom: none;
+    }
+
+    .scan-dropdown-item:hover {
+        background-color: #f3f4f6;
+    }
+
+    .scan-dropdown-item.active {
+        background-color: #faf5ff;
+        border-left: 3px solid #9333ea;
+    }
+
+    .scan-item-content {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .scan-item-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    .scan-item-name {
+        font-weight: 600;
+        color: #111827;
+        font-size: 0.875rem;
+    }
+
+    .scan-item-count {
+        font-size: 0.75rem;
+        color: #6b7280;
+        background: #f3f4f6;
+        padding: 0.125rem 0.5rem;
+        border-radius: 0.25rem;
+        white-space: nowrap;
+    }
+
+    .scan-item-meta {
+        font-size: 0.75rem;
+        color: #6b7280;
+    }
+
+    .scan-item-path {
+        font-family: 'Courier New', monospace;
+        font-size: 0.75rem;
+        color: #9333ea;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        display: block;
+    }
+
+    /* Dark theme */
+    :global(.dark-theme) .scan-selector-btn {
+        background: #374151;
+        border-color: #4b5563;
+        color: #e5e7eb;
+    }
+
+    :global(.dark-theme) .scan-selector-btn:hover {
+        background-color: #4b5563;
+        border-color: #6b7280;
+    }
+
+    :global(.dark-theme) .scan-selector-btn.active {
+        background-color: #4b5563;
+        border-color: #c4b5fd;
+    }
+
+    :global(.dark-theme) .scan-dropdown-menu {
+        background: #374151;
+        border-color: #4b5563;
+    }
+
+    :global(.dark-theme) .scan-dropdown-item:hover {
+        background-color: #4b5563;
+    }
+
+    :global(.dark-theme) .scan-dropdown-item.active {
+        background-color: #312e81;
+        border-left-color: #c4b5fd;
+    }
+
+    :global(.dark-theme) .scan-item-name {
+        color: #f3f4f6;
+    }
+
+    :global(.dark-theme) .scan-item-count {
+        background: #4b5563;
+        color: #9ca3af;
+    }
+
+    :global(.dark-theme) .scan-item-path {
+        color: #c4b5fd;
+    }
+
     /* Delete Modal Styles */
     .delete-modal-overlay {
         position: fixed;
