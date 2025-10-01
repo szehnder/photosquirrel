@@ -28,6 +28,10 @@ find data* -name "*.db-*" -type f -delete 2>/dev/null || true
 # Clean up any temp processing files
 rm -rf /tmp/photosquirrel-* 2>/dev/null || true
 
+# Remove any .duplicates folders from testdata directories
+echo "🗑️  Removing .duplicates archive folders..."
+find "$PROJECT_ROOT/testdata" -name ".duplicates" -type d -exec rm -rf {} + 2>/dev/null || true
+
 echo "✅ Testdata reset complete!"
 echo ""
 echo "📊 You can now:"
