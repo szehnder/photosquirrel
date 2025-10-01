@@ -54,6 +54,8 @@ export function GetImageClassification(arg1:number):Promise<string>;
 
 export function GetImageThumbnail(arg1:number):Promise<string>;
 
+export function GetOrderedQueueInfo():Promise<Array<app.QueueInfo>>;
+
 export function GetPotentialMatches(arg1:number):Promise<Array<models.PotentialMatchDetails>>;
 
 export function GetPotentialMatchesWithFilter(arg1:number,arg2:boolean):Promise<Array<models.PotentialMatchDetails>>;
@@ -96,7 +98,11 @@ export function SaveClassificationConfig(arg1:models.ClassificationConfig):Promi
 
 export function SaveSettings(arg1:models.AppSettings):Promise<void>;
 
+export function ScaleQueueWorkers(arg1:string,arg2:number):Promise<void>;
+
 export function SendFixedTerminalInput(arg1:string,arg2:string):Promise<void>;
+
+export function SetQueueWorkerCount(arg1:string,arg2:number):Promise<void>;
 
 export function Shutdown(arg1:context.Context):Promise<void>;
 

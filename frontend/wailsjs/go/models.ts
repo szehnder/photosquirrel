@@ -3,6 +3,7 @@ export namespace app {
 	export class ClusterDetails {
 	    cluster_id: number;
 	    members: models.ImageFile[];
+	    recommended_id: number;
 	    confidence: number;
 	    status: string;
 	
@@ -14,6 +15,7 @@ export namespace app {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.cluster_id = source["cluster_id"];
 	        this.members = this.convertValues(source["members"], models.ImageFile);
+	        this.recommended_id = source["recommended_id"];
 	        this.confidence = source["confidence"];
 	        this.status = source["status"];
 	    }
@@ -137,6 +139,48 @@ export namespace app {
 		}
 	}
 	
+	export class QueueInfo {
+	    id: string;
+	    display_name: string;
+	    description: string;
+	    order: number;
+	    worker_count: number;
+	    is_running: boolean;
+	    metrics?: queue.QueueMetrics;
+	
+	    static createFrom(source: any = {}) {
+	        return new QueueInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.display_name = source["display_name"];
+	        this.description = source["description"];
+	        this.order = source["order"];
+	        this.worker_count = source["worker_count"];
+	        this.is_running = source["is_running"];
+	        this.metrics = this.convertValues(source["metrics"], queue.QueueMetrics);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	
 	export class RuntimeConfig {
 	    queue_monitoring_enabled: boolean;
@@ -203,6 +247,8 @@ export namespace models {
 	    distance_threshold: number;
 	    size_threshold: number;
 	    hash_algorithm: string;
+	    log_level: string;
+	    log_path: string;
 	    extra_config: number[];
 	
 	    static createFrom(source: any = {}) {
@@ -223,6 +269,8 @@ export namespace models {
 	        this.distance_threshold = source["distance_threshold"];
 	        this.size_threshold = source["size_threshold"];
 	        this.hash_algorithm = source["hash_algorithm"];
+	        this.log_level = source["log_level"];
+	        this.log_path = source["log_path"];
 	        this.extra_config = source["extra_config"];
 	    }
 	
@@ -294,7 +342,7 @@ export namespace models {
 	    UpdatedAt: any;
 	    filename: string;
 	    file_path: string;
-	    thumbnail: number[];
+	    thumbnail_base64: string;
 	    file_size: number;
 	    // Go type: decimal
 	    image_hash: any;
@@ -326,7 +374,7 @@ export namespace models {
 	        this.UpdatedAt = this.convertValues(source["UpdatedAt"], null);
 	        this.filename = source["filename"];
 	        this.file_path = source["file_path"];
-	        this.thumbnail = source["thumbnail"];
+	        this.thumbnail_base64 = source["thumbnail_base64"];
 	        this.file_size = source["file_size"];
 	        this.image_hash = this.convertValues(source["image_hash"], null);
 	        this.hash_kind = source["hash_kind"];
@@ -655,6 +703,95 @@ export namespace models {
 	        this.change_report = this.convertValues(source["change_report"], FileChangeReport);
 	        this.recommended_options = source["recommended_options"];
 	        this.time_estimates = source["time_estimates"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
+export namespace queue {
+	
+	export class TaskTypeMetrics {
+	    processed: number;
+	    succeeded: number;
+	    failed: number;
+	    average_latency: number;
+	    // Go type: time
+	    last_processed: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new TaskTypeMetrics(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.processed = source["processed"];
+	        this.succeeded = source["succeeded"];
+	        this.failed = source["failed"];
+	        this.average_latency = source["average_latency"];
+	        this.last_processed = this.convertValues(source["last_processed"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class QueueMetrics {
+	    pending_count: number;
+	    processing_count: number;
+	    completed_count: number;
+	    failed_count: number;
+	    total_processed: number;
+	    average_latency: number;
+	    // Go type: time
+	    last_updated: any;
+	    task_type_metrics: Record<string, TaskTypeMetrics>;
+	
+	    static createFrom(source: any = {}) {
+	        return new QueueMetrics(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.pending_count = source["pending_count"];
+	        this.processing_count = source["processing_count"];
+	        this.completed_count = source["completed_count"];
+	        this.failed_count = source["failed_count"];
+	        this.total_processed = source["total_processed"];
+	        this.average_latency = source["average_latency"];
+	        this.last_updated = this.convertValues(source["last_updated"], null);
+	        this.task_type_metrics = this.convertValues(source["task_type_metrics"], TaskTypeMetrics, true);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

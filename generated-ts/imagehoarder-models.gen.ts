@@ -23,7 +23,7 @@ export class ImageFile {
     UpdatedAt: number;
     filename: string;
     file_path: string;
-    thumbnail: number[];
+    thumbnail_base64: string;
     file_size: number;
     image_hash: string;
     hash_kind: number;
@@ -48,7 +48,7 @@ export class ImageFile {
         this.UpdatedAt = source["UpdatedAt"];
         this.filename = source["filename"];
         this.file_path = source["file_path"];
-        this.thumbnail = source["thumbnail"];
+        this.thumbnail_base64 = source["thumbnail_base64"];
         this.file_size = source["file_size"];
         this.image_hash = source["image_hash"];
         this.hash_kind = source["hash_kind"];
@@ -274,6 +274,8 @@ export class AppSettings {
     distance_threshold: number;
     size_threshold: number;
     hash_algorithm: string;
+    log_level: string;
+    log_path: string;
     extra_config: number[];
 
     constructor(source: any = {}) {
@@ -290,6 +292,8 @@ export class AppSettings {
         this.distance_threshold = source["distance_threshold"];
         this.size_threshold = source["size_threshold"];
         this.hash_algorithm = source["hash_algorithm"];
+        this.log_level = source["log_level"];
+        this.log_path = source["log_path"];
         this.extra_config = source["extra_config"];
     }
 }

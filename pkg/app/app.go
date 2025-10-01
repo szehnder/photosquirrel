@@ -1927,6 +1927,76 @@ func (a *App) GetQueueStatus() (map[string]bool, error) {
 	return status, nil
 }
 
+// QueueInfo holds display information about a queue
+type QueueInfo struct {
+	ID           string               `json:"id"`
+	DisplayName  string               `json:"display_name"`
+	Description  string               `json:"description"`
+	Order        int                  `json:"order"`
+	WorkerCount  int                  `json:"worker_count"`
+	IsRunning    bool                 `json:"is_running"`
+	Metrics      *queue.QueueMetrics  `json:"metrics"`
+}
+
+// GetOrderedQueueInfo returns queue information in display order with metadata
+func (a *App) GetOrderedQueueInfo() ([]QueueInfo, error) {
+	if a.queueManager == nil {
+		return []QueueInfo{}, nil
+	}
+
+	orderedNames := queue.GetOrderedQueueNames()
+	result := make([]QueueInfo, 0, len(orderedNames))
+
+	for _, queueName := range orderedNames {
+		q, err := a.queueManager.GetQueue(queueName)
+		if err != nil {
+			continue // Skip queues that don't exist
+		}
+
+		metadata := queue.GetQueueMetadata(queueName)
+		info := QueueInfo{
+			ID:          metadata.ID,
+			DisplayName: metadata.DisplayName,
+			Description: metadata.Description,
+			Order:       metadata.Order,
+			WorkerCount: q.GetWorkerCount(),
+			IsRunning:   q.IsRunning(),
+			Metrics:     q.GetMetrics(),
+		}
+		result = append(result, info)
+	}
+
+	return result, nil
+}
+
+// SetQueueWorkerCount sets the worker count for a specific queue
+func (a *App) SetQueueWorkerCount(queueName string, count int) error {
+	if a.queueManager == nil {
+		return fmt.Errorf("queue manager not initialized")
+	}
+
+	q, err := a.queueManager.GetQueue(queueName)
+	if err != nil {
+		return fmt.Errorf("queue not found: %w", err)
+	}
+
+	return q.SetWorkerCount(count)
+}
+
+// ScaleQueueWorkers scales queue workers by delta (positive = add, negative = remove)
+func (a *App) ScaleQueueWorkers(queueName string, delta int) error {
+	if a.queueManager == nil {
+		return fmt.Errorf("queue manager not initialized")
+	}
+
+	q, err := a.queueManager.GetQueue(queueName)
+	if err != nil {
+		return fmt.Errorf("queue not found: %w", err)
+	}
+
+	return q.ScaleWorkers(delta)
+}
+
 // GetDataResetInfo returns information about what data exists and would be deleted
 func (a *App) GetDataResetInfo() (map[string]interface{}, error) {
 	config, err := config.LoadConfig()

@@ -404,3 +404,27 @@ func (q *Queue) RecoverStuckTasks(stuckThreshold time.Duration) (int, error) {
 
 	return recovered, err
 }
+
+// SetWorkerCount sets the worker count for this queue
+func (q *Queue) SetWorkerCount(count int) error {
+	if q.workerPool == nil {
+		return fmt.Errorf("worker pool not initialized")
+	}
+	return q.workerPool.SetWorkerCount(count)
+}
+
+// ScaleWorkers scales workers by delta (positive = add, negative = remove)
+func (q *Queue) ScaleWorkers(delta int) error {
+	if q.workerPool == nil {
+		return fmt.Errorf("worker pool not initialized")
+	}
+	return q.workerPool.ScaleWorkers(delta)
+}
+
+// GetWorkerCount returns the current number of workers
+func (q *Queue) GetWorkerCount() int {
+	if q.workerPool == nil {
+		return 0
+	}
+	return q.workerPool.GetWorkerCount()
+}

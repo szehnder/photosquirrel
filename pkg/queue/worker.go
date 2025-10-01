@@ -8,6 +8,13 @@ import (
 	"time"
 )
 
+// scaleCommand represents a worker scaling operation
+type scaleCommand struct {
+	action   string // "add" or "remove"
+	count    int
+	respChan chan error
+}
+
 // Worker represents a single worker that processes tasks from a queue
 type Worker struct {
 	id        int
@@ -21,14 +28,16 @@ type Worker struct {
 
 // WorkerPool manages a collection of workers for a queue
 type WorkerPool struct {
-	queue     *Queue
-	workers   []*Worker
-	config    QueueConfig
-	ctx       context.Context
-	cancel    context.CancelFunc
-	wg        sync.WaitGroup
-	isRunning bool
-	mutex     sync.RWMutex
+	queue          *Queue
+	workers        []*Worker
+	config         QueueConfig
+	ctx            context.Context
+	cancel         context.CancelFunc
+	wg             sync.WaitGroup
+	isRunning      bool
+	mutex          sync.RWMutex
+	scaleCmdChan   chan scaleCommand
+	nextWorkerID   int
 }
 
 // QueueConfig holds configuration for a queue and its workers
@@ -51,9 +60,11 @@ func NewWorkerPool(queue *Queue, config QueueConfig) *WorkerPool {
 	}
 
 	return &WorkerPool{
-		queue:   queue,
-		config:  config,
-		workers: make([]*Worker, 0, config.WorkerCount),
+		queue:        queue,
+		config:       config,
+		workers:      make([]*Worker, 0, config.WorkerCount),
+		scaleCmdChan: make(chan scaleCommand, 10),
+		nextWorkerID: 0,
 	}
 }
 
@@ -68,24 +79,36 @@ func (wp *WorkerPool) Start(ctx context.Context) error {
 
 	wp.ctx, wp.cancel = context.WithCancel(ctx)
 	wp.isRunning = true
+	wp.nextWorkerID = 0
 
 	// Start workers
 	for i := 0; i < wp.config.WorkerCount; i++ {
-		worker := &Worker{
-			id:    i,
-			queue: wp.queue,
-			wg:    &wp.wg,
-		}
-
-		worker.ctx, worker.cancel = context.WithCancel(wp.ctx)
-		wp.workers = append(wp.workers, worker)
-
-		wp.wg.Add(1)
-		go worker.Run()
+		wp.startWorkerUnlocked()
 	}
+
+	// Start scale manager goroutine
+	go wp.scaleManager()
 
 	log.Printf("Started worker pool for queue '%s' with %d workers", wp.queue.name, wp.config.WorkerCount)
 	return nil
+}
+
+// startWorkerUnlocked starts a new worker (must be called with mutex held)
+func (wp *WorkerPool) startWorkerUnlocked() {
+	worker := &Worker{
+		id:    wp.nextWorkerID,
+		queue: wp.queue,
+		wg:    &wp.wg,
+	}
+	wp.nextWorkerID++
+
+	worker.ctx, worker.cancel = context.WithCancel(wp.ctx)
+	wp.workers = append(wp.workers, worker)
+
+	wp.wg.Add(1)
+	go worker.Run()
+
+	log.Printf("Worker %d started for queue '%s'", worker.id, wp.queue.name)
 }
 
 // Stop gracefully shuts down the worker pool
@@ -250,4 +273,119 @@ func (w *Worker) IsRunning() bool {
 // GetID returns the worker's ID
 func (w *Worker) GetID() int {
 	return w.id
+}
+
+// scaleManager handles worker scaling commands via a channel (no mutexes for scaling)
+func (wp *WorkerPool) scaleManager() {
+	for {
+		select {
+		case <-wp.ctx.Done():
+			return
+		case cmd := <-wp.scaleCmdChan:
+			switch cmd.action {
+			case "add":
+				cmd.respChan <- wp.addWorkers(cmd.count)
+			case "remove":
+				cmd.respChan <- wp.removeWorkers(cmd.count)
+			default:
+				cmd.respChan <- fmt.Errorf("unknown scale command: %s", cmd.action)
+			}
+		}
+	}
+}
+
+// addWorkers adds the specified number of workers to the pool
+func (wp *WorkerPool) addWorkers(count int) error {
+	if count <= 0 {
+		return fmt.Errorf("count must be positive, got %d", count)
+	}
+
+	wp.mutex.Lock()
+	defer wp.mutex.Unlock()
+
+	if !wp.isRunning {
+		return fmt.Errorf("worker pool is not running")
+	}
+
+	for i := 0; i < count; i++ {
+		wp.startWorkerUnlocked()
+	}
+
+	log.Printf("Added %d workers to queue '%s' (total: %d)", count, wp.queue.name, len(wp.workers))
+	return nil
+}
+
+// removeWorkers removes the specified number of workers from the pool
+func (wp *WorkerPool) removeWorkers(count int) error {
+	if count <= 0 {
+		return fmt.Errorf("count must be positive, got %d", count)
+	}
+
+	wp.mutex.Lock()
+	defer wp.mutex.Unlock()
+
+	if !wp.isRunning {
+		return fmt.Errorf("worker pool is not running")
+	}
+
+	// Limit removal to current number of workers
+	if count > len(wp.workers) {
+		count = len(wp.workers)
+	}
+
+	// Cancel the last N workers
+	workersToRemove := wp.workers[len(wp.workers)-count:]
+	wp.workers = wp.workers[:len(wp.workers)-count]
+
+	// Cancel their contexts to signal them to stop
+	for _, worker := range workersToRemove {
+		if worker.cancel != nil {
+			worker.cancel()
+		}
+	}
+
+	log.Printf("Removed %d workers from queue '%s' (total: %d)", count, wp.queue.name, len(wp.workers))
+	return nil
+}
+
+// ScaleWorkers adds or removes workers (positive = add, negative = remove)
+func (wp *WorkerPool) ScaleWorkers(delta int) error {
+	if delta == 0 {
+		return nil
+	}
+
+	action := "add"
+	count := delta
+	if delta < 0 {
+		action = "remove"
+		count = -delta
+	}
+
+	respChan := make(chan error, 1)
+	cmd := scaleCommand{
+		action:   action,
+		count:    count,
+		respChan: respChan,
+	}
+
+	// Send command (non-blocking with timeout)
+	select {
+	case wp.scaleCmdChan <- cmd:
+		// Wait for response
+		return <-respChan
+	case <-time.After(5 * time.Second):
+		return fmt.Errorf("timeout sending scale command")
+	}
+}
+
+// SetWorkerCount sets the worker count to an absolute number
+func (wp *WorkerPool) SetWorkerCount(targetCount int) error {
+	if targetCount < 0 {
+		return fmt.Errorf("target worker count cannot be negative")
+	}
+
+	currentCount := wp.GetWorkerCount()
+	delta := targetCount - currentCount
+
+	return wp.ScaleWorkers(delta)
 }

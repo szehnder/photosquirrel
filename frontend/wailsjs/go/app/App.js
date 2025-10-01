@@ -98,6 +98,10 @@ export function GetImageThumbnail(arg1) {
   return window['go']['app']['App']['GetImageThumbnail'](arg1);
 }
 
+export function GetOrderedQueueInfo() {
+  return window['go']['app']['App']['GetOrderedQueueInfo']();
+}
+
 export function GetPotentialMatches(arg1) {
   return window['go']['app']['App']['GetPotentialMatches'](arg1);
 }
@@ -182,8 +186,16 @@ export function SaveSettings(arg1) {
   return window['go']['app']['App']['SaveSettings'](arg1);
 }
 
+export function ScaleQueueWorkers(arg1, arg2) {
+  return window['go']['app']['App']['ScaleQueueWorkers'](arg1, arg2);
+}
+
 export function SendFixedTerminalInput(arg1, arg2) {
   return window['go']['app']['App']['SendFixedTerminalInput'](arg1, arg2);
+}
+
+export function SetQueueWorkerCount(arg1, arg2) {
+  return window['go']['app']['App']['SetQueueWorkerCount'](arg1, arg2);
 }
 
 export function Shutdown(arg1) {
