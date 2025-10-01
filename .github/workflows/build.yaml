@@ -1,5 +1,6 @@
 # Wails application build workflow
 # For Wails desktop applications built with Go + Svelte
+# Run locally with: act -W .github/workflows/build.yaml
 
 name: Wails Build
 
@@ -14,7 +15,7 @@ env:
   NODE_VERSION: '20'
 
 jobs:
-  build:
+  wails-build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
