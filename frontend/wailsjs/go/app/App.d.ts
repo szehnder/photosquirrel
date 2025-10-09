@@ -46,6 +46,8 @@ export function GetDataResetConfirmation(arg1:database.ResetOptions):Promise<str
 
 export function GetDataResetInfo():Promise<Record<string, any>>;
 
+export function GetDefaultExportPath():Promise<string>;
+
 export function GetDefaultModelsForProvider(arg1:string):Promise<Array<string>>;
 
 export function GetDuplicateClusters(arg1:number):Promise<Array<app.ClusterSummary>>;
@@ -109,6 +111,8 @@ export function SaveSettings(arg1:models.AppSettings):Promise<void>;
 export function ScaleQueueWorkers(arg1:string,arg2:number):Promise<void>;
 
 export function SendFixedTerminalInput(arg1:string,arg2:string):Promise<void>;
+
+export function SetDefaultExportPath(arg1:string):Promise<void>;
 
 export function SetQueueWorkerCount(arg1:string,arg2:number):Promise<void>;
 

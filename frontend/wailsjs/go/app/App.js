@@ -82,6 +82,10 @@ export function GetDataResetInfo() {
   return window['go']['app']['App']['GetDataResetInfo']();
 }
 
+export function GetDefaultExportPath() {
+  return window['go']['app']['App']['GetDefaultExportPath']();
+}
+
 export function GetDefaultModelsForProvider(arg1) {
   return window['go']['app']['App']['GetDefaultModelsForProvider'](arg1);
 }
@@ -208,6 +212,10 @@ export function ScaleQueueWorkers(arg1, arg2) {
 
 export function SendFixedTerminalInput(arg1, arg2) {
   return window['go']['app']['App']['SendFixedTerminalInput'](arg1, arg2);
+}
+
+export function SetDefaultExportPath(arg1) {
+  return window['go']['app']['App']['SetDefaultExportPath'](arg1);
 }
 
 export function SetQueueWorkerCount(arg1, arg2) {

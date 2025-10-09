@@ -249,6 +249,7 @@ export namespace models {
 	    hash_algorithm: string;
 	    log_level: string;
 	    log_path: string;
+	    default_flagged_export_path: string;
 	    extra_config: number[];
 	
 	    static createFrom(source: any = {}) {
@@ -271,6 +272,7 @@ export namespace models {
 	        this.hash_algorithm = source["hash_algorithm"];
 	        this.log_level = source["log_level"];
 	        this.log_path = source["log_path"];
+	        this.default_flagged_export_path = source["default_flagged_export_path"];
 	        this.extra_config = source["extra_config"];
 	    }
 	

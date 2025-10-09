@@ -2157,3 +2157,49 @@ func (a *App) IsFlagged(imageFileID uint) (bool, error) {
 	dao := do.MustInvoke[interfaces.FlaggedImageDAO](a.injector)
 	return dao.IsFlagged(imageFileID)
 }
+
+// Export Settings API methods
+
+// GetDefaultExportPath returns the configured default export path
+func (a *App) GetDefaultExportPath() (string, error) {
+	settingsService, err := core.NewSettingsService(a.injector)
+	if err != nil {
+		return "", fmt.Errorf("failed to create settings service: %w", err)
+	}
+	defer settingsService.Close()
+
+	settings, err := settingsService.GetSettings()
+	if err != nil {
+		return "", err
+	}
+
+	if settings.DefaultFlaggedExportPath == "" {
+		return "./flagged_exports", nil
+	}
+
+	return settings.DefaultFlaggedExportPath, nil
+}
+
+// SetDefaultExportPath updates the default export path
+func (a *App) SetDefaultExportPath(path string) error {
+	// Validate path exists or can be created
+	if err := os.MkdirAll(path, 0755); err != nil {
+		log.Printf("Cannot create export path: %v", err)
+		return fmt.Errorf("invalid export path: %w", err)
+	}
+
+	settingsService, err := core.NewSettingsService(a.injector)
+	if err != nil {
+		return fmt.Errorf("failed to create settings service: %w", err)
+	}
+	defer settingsService.Close()
+
+	settings, err := settingsService.GetSettings()
+	if err != nil {
+		return err
+	}
+
+	settings.DefaultFlaggedExportPath = path
+
+	return settingsService.SaveSettings(settings)
+}

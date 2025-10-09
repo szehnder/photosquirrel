@@ -706,5 +706,14 @@ CREATE INDEX IF NOT EXISTS idx_flagged_images_flagged_at ON flagged_images(flagg
 CREATE INDEX IF NOT EXISTS idx_flagged_images_image_file_id ON flagged_images(image_file_id);
 			`,
 		},
+		{
+			Version:     8,
+			Name:        "export_settings",
+			Description: "Add export folder settings to app_settings",
+			SQL: `
+-- Add default_flagged_export_path column for flagged image exports
+ALTER TABLE app_settings ADD COLUMN default_flagged_export_path TEXT DEFAULT './flagged_exports';
+			`,
+		},
 	}
 }

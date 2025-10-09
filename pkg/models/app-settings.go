@@ -30,6 +30,9 @@ type AppSettings struct {
 	LogLevel               string `json:"log_level" gorm:"default:info"`
 	LogPath                string `json:"log_path" gorm:"default:logs"`
 
+	// Export Configuration
+	DefaultFlaggedExportPath string `json:"default_flagged_export_path" gorm:"default:./flagged_exports"`
+
 	// Additional configuration as JSON for extensibility
 	ExtraConfig            datatypes.JSON `json:"extra_config"`
 }
