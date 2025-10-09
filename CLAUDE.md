@@ -241,5 +241,85 @@ Images are classified into: screenshot, logo, icon, people, nature, photo, diagr
 
 
 ## Preferences
-- When concurrency is called for I always prefer configurable worker pools with goroutines and channels, never mutexes or semaphores.  
+- When concurrency is called for I always prefer configurable worker pools with goroutines and channels, never mutexes or semaphores.
 - I like to be reminded and/or prompted to do meaningful commits before I change gears and do some new major change.
+
+## Development Workflow
+
+### Plan-First Approach
+
+For non-trivial features and significant changes, follow this structured workflow:
+
+#### 1. Planning Phase
+- Create step-by-step implementation plans in `plans/` folder
+- Use numbered markdown files: `001-description.md`, `002-description.md`, etc.
+- Each plan should include:
+  - Objective statement
+  - Detailed implementation steps
+  - Code examples where helpful
+  - Testing checklist
+  - Files to create/modify
+  - Completion criteria
+- Commit the plans before beginning implementation
+
+#### 2. Implementation Phase
+- Work through plans sequentially
+- Mark each plan as in-progress in your task tracker
+- Implement according to the plan specifications
+- Test thoroughly against the checklist
+- Commit meaningful changes with descriptive messages
+
+#### 3. Documentation Phase
+- When a plan is complete, delete it from `plans/`
+- Create an ADR (Architecture Decision Record) in `adr/` folder
+- ADRs should capture:
+  - Context and problem statement
+  - Decision made
+  - Consequences and trade-offs
+  - Implementation notes
+- Use format: `adr/YYYY-MM-DD-description.md`
+
+#### 4. Cleanup
+- Ensure all temporary plan files are removed
+- ADRs preserved for historical reference
+- Update relevant documentation (README, CLAUDE.md, etc.)
+
+### When to Use This Workflow
+
+**Use the plan-first approach for:**
+- New features with multiple components
+- Significant refactoring efforts
+- Database schema changes
+- API additions or modifications
+- Complex bug fixes requiring coordination
+
+**Skip the formal planning for:**
+- Trivial bug fixes
+- Documentation updates
+- Single-file changes
+- Code formatting or linting
+
+### Example Workflow
+
+```bash
+# 1. Create plans
+mkdir -p plans adr
+# Write detailed plans...
+git add plans/ && git commit -m "plan: Add implementation plans for X feature"
+
+# 2. Implement
+# Work through each plan...
+git commit -m "feat: Implement database schema for X"
+git commit -m "feat: Add API endpoints for X"
+
+# 3. Document and cleanup
+rm plans/001-database-schema.md
+# Create ADR...
+git add adr/ && git commit -m "docs: Add ADR for X feature architecture"
+```
+
+This workflow ensures:
+- Clear thinking before implementation
+- Traceable decision-making process
+- Historical record of architectural choices
+- Reduced back-and-forth during complex changes
