@@ -866,3 +866,28 @@ export namespace queue {
 
 }
 
+export namespace services {
+	
+	export class ExportResult {
+	    image_file_id: number;
+	    original_path: string;
+	    exported_path: string;
+	    success: boolean;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ExportResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.image_file_id = source["image_file_id"];
+	        this.original_path = source["original_path"];
+	        this.exported_path = source["exported_path"];
+	        this.success = source["success"];
+	        this.error = source["error"];
+	    }
+	}
+
+}
+

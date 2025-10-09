@@ -50,6 +50,14 @@ export function ExecuteTerminalCommand(arg1) {
   return window['go']['app']['App']['ExecuteTerminalCommand'](arg1);
 }
 
+export function ExportFlaggedImages(arg1, arg2, arg3) {
+  return window['go']['app']['App']['ExportFlaggedImages'](arg1, arg2, arg3);
+}
+
+export function ExportFlaggedImagesToDefault(arg1) {
+  return window['go']['app']['App']['ExportFlaggedImagesToDefault'](arg1);
+}
+
 export function FlagImage(arg1, arg2, arg3) {
   return window['go']['app']['App']['FlagImage'](arg1, arg2, arg3);
 }

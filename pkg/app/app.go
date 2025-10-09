@@ -26,6 +26,7 @@ import (
 	"github.com/szehnder/imagehoarder/pkg/interfaces"
 	"github.com/szehnder/imagehoarder/pkg/models"
 	"github.com/szehnder/imagehoarder/pkg/queue"
+	"github.com/szehnder/imagehoarder/pkg/services"
 	"github.com/szehnder/imagehoarder/pkg/queue/tasks"
 	old_tasks "github.com/szehnder/imagehoarder/pkg/tasks"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -2202,4 +2203,36 @@ func (a *App) SetDefaultExportPath(path string) error {
 	settings.DefaultFlaggedExportPath = path
 
 	return settingsService.SaveSettings(settings)
+}
+
+// ExportFlaggedImages exports all flagged images to the specified destination
+func (a *App) ExportFlaggedImages(destinationPath string, preserveStructure bool, includeMetadata bool) ([]services.ExportResult, error) {
+	exportService := do.MustInvoke[*services.ExportService](a.injector)
+
+	log.Printf("Exporting flagged images to: %s", destinationPath)
+
+	opts := services.ExportOptions{
+		DestinationPath:   destinationPath,
+		PreserveStructure: preserveStructure,
+		IncludeMetadata:   includeMetadata,
+		CopyMode:          "copy",
+	}
+
+	results, err := exportService.ExportFlaggedImages(opts)
+	if err != nil {
+		log.Printf("Export failed: %v", err)
+		return nil, err
+	}
+
+	return results, nil
+}
+
+// ExportFlaggedImagesToDefault exports to the default configured path
+func (a *App) ExportFlaggedImagesToDefault(includeMetadata bool) ([]services.ExportResult, error) {
+	defaultPath, err := a.GetDefaultExportPath()
+	if err != nil {
+		return nil, err
+	}
+
+	return a.ExportFlaggedImages(defaultPath, false, includeMetadata)
 }

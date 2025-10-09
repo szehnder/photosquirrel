@@ -13,6 +13,7 @@ import (
 	"github.com/szehnder/imagehoarder/pkg/core"
 	"github.com/szehnder/imagehoarder/pkg/database"
 	"github.com/szehnder/imagehoarder/pkg/interfaces"
+	"github.com/szehnder/imagehoarder/pkg/services"
 	mongodao "github.com/szehnder/imagehoarder/pkg/dao/mongo"
 	sqlitedao "github.com/szehnder/imagehoarder/pkg/dao/sqlite"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -482,6 +483,7 @@ func SetupDependencies(useMongoDB bool) (*do.Injector, error) {
 	do.Provide(injector, core.NewImageFileService)
 	do.Provide(injector, core.NewSettingsService)
 	do.Provide(injector, core.NewChangeDetector)
+	do.Provide(injector, services.NewExportService)
 
 	// // Ensure database connection is established
 	// if useMongoDB {
