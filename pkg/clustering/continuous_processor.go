@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strconv"
 	"time"
 
 	"github.com/hibiken/asynq"
@@ -262,9 +263,17 @@ func (cp *ContinuousProcessor) handleCrossClusterJob(ctx context.Context, t *asy
 			rep2 := representatives[j]
 
 			// Convert decimal hashes to uint64
-			hash1Value, _ := rep1.ImageHash.Float64()
-			hash2Value, _ := rep2.ImageHash.Float64()
-			distance := HammingDistance(uint64(hash1Value), uint64(hash2Value))
+			hash1Value, err := strconv.ParseUint(rep1.ImageHash.String(), 10, 64)
+			if err != nil {
+				log.Printf("Warning: failed to parse hash for rep1 image %d: %v", rep1.ID, err)
+				continue
+			}
+			hash2Value, err := strconv.ParseUint(rep2.ImageHash.String(), 10, 64)
+			if err != nil {
+				log.Printf("Warning: failed to parse hash for rep2 image %d: %v", rep2.ID, err)
+				continue
+			}
+			distance := HammingDistance(hash1Value, hash2Value)
 
 			if distance <= builder.threshold {
 				// Merge clusters

@@ -33,6 +33,7 @@ type ImageFile struct {
 	AspectRatio     *decimal.Decimal `json:"aspect_ratio"`
 	Status          string           `json:"status" gorm:"default:active"`
 	Classification  *string          `json:"classification"`
+	IsFlagged       bool             `gorm:"-" json:"is_flagged"` // Computed field, not stored in DB
 }
 
 // BeforeCreate hook to generate UUID before creating the record

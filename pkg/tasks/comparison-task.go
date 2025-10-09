@@ -78,8 +78,9 @@ func NewImageClassificationTask(imageFileID uint, scanPassID uint, filePath stri
 
 // ImageProcessor implements asynq.Handler interface.
 type ImageComparator struct {
-	Conf config.AppConfig
-	DB   *gorm.DB
+	Conf            config.AppConfig
+	DB              *gorm.DB
+	processedCount  int // Track number of tasks processed
 }
 
 func (proc *ImageComparator) ProcessTask(ctx context.Context, t *asynq.Task) error {
@@ -87,7 +88,32 @@ func (proc *ImageComparator) ProcessTask(ctx context.Context, t *asynq.Task) err
 	if err := json.Unmarshal(t.Payload(), &p); err != nil {
 		return fmt.Errorf("json.Unmarshal failed: %v: %w", err, asynq.SkipRetry)
 	}
+
+	// Update scan progress every 50 comparisons to avoid excessive DB writes
+	proc.processedCount++
+	if proc.processedCount % 50 == 0 {
+		proc.updateScanProgress(p.ScanPassId, p.ImageFileId)
+	}
+
 	return proc.ImageComparisonHandler(p)
+}
+
+// updateScanProgress updates the scan pass's current step with comparison progress
+func (proc *ImageComparator) updateScanProgress(scanPassID uint, currentImageID uint) {
+	// Get the total number of images with hashes
+	var totalImages int64
+	proc.DB.Model(&models.ImageFile{}).
+		Where("scan_pass_id = ? AND image_hash IS NOT NULL AND image_hash != ''", scanPassID).
+		Count(&totalImages)
+
+	// Use current image ID to estimate progress (images are processed sequentially)
+	if totalImages > 0 {
+		progressMsg := fmt.Sprintf("Comparing images for duplicates... (%d/%d images processed)",
+			proc.processedCount, totalImages)
+		proc.DB.Model(&models.ScanPass{}).
+			Where("id = ?", scanPassID).
+			Update("current_step", progressMsg)
+	}
 }
 
 func (proc *ImageComparator) ImageComparisonHandler(p ImageComparePayload) error {

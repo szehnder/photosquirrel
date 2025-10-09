@@ -101,8 +101,13 @@ func enqueueClusteringTasks(injector *do.Injector, db *gorm.DB, conf config.AppC
 			MaxClusterSize:      50,
 			IsActive:            true,
 		}
-		// Using default clustering configuration
+		log.Printf("Using default clustering configuration (no DB config found)")
 	}
+
+	log.Printf("Clustering config: similarity=%.2f, hash_functions=%d, threshold_bits=%d",
+		clusteringConfig.SimilarityThreshold,
+		clusteringConfig.NumHashFunctions,
+		int((1.0-clusteringConfig.SimilarityThreshold)*64))
 
 	// Create continuous processor
 	processor := clustering.NewContinuousProcessor(
@@ -131,6 +136,20 @@ func enqueueClusteringTasks(injector *do.Injector, db *gorm.DB, conf config.AppC
 		return nil
 	}
 
+	// Log hash coverage
+	imagesWithHash := 0
+	for i, img := range imageResults {
+		if !img.ImageHash.IsZero() {
+			imagesWithHash++
+		}
+		if i < 5 {
+			log.Printf("DEBUG compare: Image %d - ID=%d, filename='%s', hash_is_zero=%v, hash='%s'",
+				i, img.ID, img.FileName, img.ImageHash.IsZero(), img.ImageHash.String())
+		}
+	}
+	log.Printf("DEBUG compare: Loaded %d images for scan %d, %d with hashes (%d%%)",
+		len(imageResults), scanPassId, imagesWithHash, (imagesWithHash*100)/len(imageResults))
+
 	// Check if this is initial clustering or incremental
 	var existingClusters int64
 	db.Table("duplicate_clusters").Where("scan_pass_id = ?", scanPassId).Count(&existingClusters)
@@ -147,6 +166,8 @@ func enqueueClusteringTasks(injector *do.Injector, db *gorm.DB, conf config.AppC
 				end = len(imageResults)
 			}
 
+			log.Printf("Processing batch %d/%d (%d-%d) for scan %d",
+				(i/batchSize)+1, (len(imageResults)+batchSize-1)/batchSize, i, end, scanPassId)
 			batch := imageResults[i:end]
 			_, err := clusterBuilder.ProcessBatch(batch)
 			if err != nil {

@@ -453,6 +453,7 @@ func SetupDependencies(useMongoDB bool) (*do.Injector, error) {
 		do.Provide(injector, sqlitedao.NewPotentialMatchDetailsDAO)
 		do.Provide(injector, sqlitedao.NewPotentialMatchDAO)
 		do.Provide(injector, sqlitedao.NewFolderScanHistoryDAO)
+		do.Provide(injector, sqlitedao.NewFlaggedImageDAO)
 	case "postgres":
 		// PostgreSQL no longer supported, fall back to SQLite
 		fallthrough
@@ -463,6 +464,7 @@ func SetupDependencies(useMongoDB bool) (*do.Injector, error) {
 		do.Provide(injector, sqlitedao.NewPotentialMatchDetailsDAO)
 		do.Provide(injector, sqlitedao.NewPotentialMatchDAO)
 		do.Provide(injector, sqlitedao.NewFolderScanHistoryDAO)
+		do.Provide(injector, sqlitedao.NewFlaggedImageDAO)
 	}
 
 	// Override with useMongoDB parameter for backward compatibility

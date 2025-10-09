@@ -1,18 +1,31 @@
 package clustering
 
 import (
-	"sync"
 	"time"
 
 	"github.com/szehnder/imagehoarder/pkg/models"
 )
 
-// ClusterManager manages duplicate clusters using Union-Find data structure
+// ClusterManager manages duplicate clusters using Union-Find with channel-based concurrency
 type ClusterManager struct {
-	mu       sync.RWMutex
-	parent   map[uint]uint                 // Union-Find parent pointers
-	rank     map[uint]int                  // Union-Find rank for optimization
-	clusters map[uint]*DuplicateCluster    // cluster_id -> cluster data
+	requests chan unionFindRequest
+	done     chan struct{}
+}
+
+// unionFindRequest represents a request to the Union-Find manager
+type unionFindRequest struct {
+	operation string
+	x         uint
+	y         uint
+	image     *models.ImageFile
+	response  chan unionFindResponse
+}
+
+// unionFindResponse contains the result of a Union-Find operation
+type unionFindResponse struct {
+	root   uint
+	exists bool
+	data   interface{}
 }
 
 // DuplicateCluster represents a cluster of duplicate images
@@ -25,268 +38,234 @@ type DuplicateCluster struct {
 	Size           int
 }
 
-// NewClusterManager creates a new cluster manager
+// NewClusterManager creates a new channel-based cluster manager
 func NewClusterManager() *ClusterManager {
-	return &ClusterManager{
-		parent:   make(map[uint]uint),
-		rank:     make(map[uint]int),
-		clusters: make(map[uint]*DuplicateCluster),
+	cm := &ClusterManager{
+		requests: make(chan unionFindRequest, 100),
+		done:     make(chan struct{}),
+	}
+
+	// Start the worker goroutine that owns all state
+	go cm.worker()
+
+	return cm
+}
+
+// worker is the single goroutine that owns all Union-Find state
+// This eliminates all mutex contention and deadlocks
+func (cm *ClusterManager) worker() {
+	parent := make(map[uint]uint)
+	rank := make(map[uint]int)
+	clusters := make(map[uint]*DuplicateCluster)
+
+	// findUnsafe performs path compression without any locking
+	var findUnsafe func(uint) uint
+	findUnsafe = func(x uint) uint {
+		p, exists := parent[x]
+		if !exists {
+			parent[x] = x
+			rank[x] = 0
+			return x
+		}
+		if p != x {
+			parent[x] = findUnsafe(p) // Path compression
+			return parent[x]
+		}
+		return x
+	}
+
+	for {
+		select {
+		case <-cm.done:
+			return
+
+		case req := <-cm.requests:
+			switch req.operation {
+			case "find":
+				root := findUnsafe(req.x)
+				req.response <- unionFindResponse{root: root}
+
+			case "union":
+				rootX := findUnsafe(req.x)
+				rootY := findUnsafe(req.y)
+
+				if rootX == rootY {
+					req.response <- unionFindResponse{root: rootX}
+					continue
+				}
+
+				// Union by rank
+				var resultRoot uint
+				if rank[rootX] < rank[rootY] {
+					parent[rootX] = rootY
+					resultRoot = rootY
+				} else if rank[rootX] > rank[rootY] {
+					parent[rootY] = rootX
+					resultRoot = rootX
+				} else {
+					parent[rootY] = rootX
+					rank[rootX]++
+					resultRoot = rootX
+				}
+
+				req.response <- unionFindResponse{root: resultRoot}
+
+			case "add_image":
+				image := req.image
+				clusterID := req.x
+
+				if cluster, exists := clusters[clusterID]; exists {
+					cluster.Members = append(cluster.Members, *image)
+					cluster.Size = len(cluster.Members)
+					cluster.LastUpdate = time.Now()
+
+					if isHigherQuality(*image, cluster.Representative) {
+						cluster.Representative = *image
+					}
+				} else {
+					clusters[clusterID] = &DuplicateCluster{
+						ID:             clusterID,
+						Representative: *image,
+						Members:        []models.ImageFile{*image},
+						Confidence:     1.0,
+						LastUpdate:     time.Now(),
+						Size:           1,
+					}
+				}
+
+				parent[image.ID] = clusterID
+				req.response <- unionFindResponse{exists: true}
+
+			case "get_cluster":
+				cluster, exists := clusters[req.x]
+				req.response <- unionFindResponse{exists: exists, data: cluster}
+
+			case "get_all_clusters":
+				result := make(map[uint]*DuplicateCluster, len(clusters))
+				for id, cluster := range clusters {
+					result[id] = cluster
+				}
+				req.response <- unionFindResponse{data: result}
+
+			case "get_stats":
+				totalClusters := len(clusters)
+				totalImages := 0
+				largestCluster := 0
+
+				for _, cluster := range clusters {
+					totalImages += cluster.Size
+					if cluster.Size > largestCluster {
+						largestCluster = cluster.Size
+					}
+				}
+
+				avgClusterSize := 0.0
+				if totalClusters > 0 {
+					avgClusterSize = float64(totalImages) / float64(totalClusters)
+				}
+
+				stats := map[string]interface{}{
+					"total_clusters":   totalClusters,
+					"total_images":     totalImages,
+					"largest_cluster":  largestCluster,
+					"avg_cluster_size": avgClusterSize,
+				}
+				req.response <- unionFindResponse{data: stats}
+			}
+		}
 	}
 }
 
 // Find finds the root of the set containing x (with path compression)
 func (cm *ClusterManager) Find(x uint) uint {
-	cm.mu.RLock()
-	parent, exists := cm.parent[x]
-	cm.mu.RUnlock()
-
-	if !exists {
-		cm.mu.Lock()
-		cm.parent[x] = x
-		cm.rank[x] = 0
-		cm.mu.Unlock()
-		return x
+	response := make(chan unionFindResponse, 1)
+	cm.requests <- unionFindRequest{
+		operation: "find",
+		x:         x,
+		response:  response,
 	}
-
-	if parent != x {
-		cm.mu.Lock()
-		cm.parent[x] = cm.Find(parent) // Path compression
-		cm.mu.Unlock()
-		return cm.parent[x]
-	}
-
-	return x
+	result := <-response
+	return result.root
 }
 
 // Union merges the sets containing x and y
 func (cm *ClusterManager) Union(x, y uint) uint {
-	rootX := cm.Find(x)
-	rootY := cm.Find(y)
-
-	if rootX == rootY {
-		return rootX // Already in same cluster
+	response := make(chan unionFindResponse, 1)
+	cm.requests <- unionFindRequest{
+		operation: "union",
+		x:         x,
+		y:         y,
+		response:  response,
 	}
-
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	// Union by rank for optimization
-	if cm.rank[rootX] < cm.rank[rootY] {
-		cm.parent[rootX] = rootY
-		return rootY
-	} else if cm.rank[rootX] > cm.rank[rootY] {
-		cm.parent[rootY] = rootX
-		return rootX
-	} else {
-		cm.parent[rootY] = rootX
-		cm.rank[rootX]++
-		return rootX
-	}
+	result := <-response
+	return result.root
 }
 
 // AddImage adds an image to a cluster or creates a new cluster
 func (cm *ClusterManager) AddImage(image models.ImageFile, clusterID uint) {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if cluster, exists := cm.clusters[clusterID]; exists {
-		cluster.Members = append(cluster.Members, image)
-		cluster.Size = len(cluster.Members)
-		cluster.LastUpdate = time.Now()
-
-		// Update representative if this image is higher quality
-		if cm.isHigherQuality(image, cluster.Representative) {
-			cluster.Representative = image
-		}
-	} else {
-		// Create new cluster
-		cm.clusters[clusterID] = &DuplicateCluster{
-			ID:             clusterID,
-			Representative: image,
-			Members:        []models.ImageFile{image},
-			Confidence:     1.0,
-			LastUpdate:     time.Now(),
-			Size:           1,
-		}
+	response := make(chan unionFindResponse, 1)
+	cm.requests <- unionFindRequest{
+		operation: "add_image",
+		x:         clusterID,
+		image:     &image,
+		response:  response,
 	}
-
-	// Update Union-Find structure
-	cm.parent[image.ID] = clusterID
-}
-
-// isHigherQuality determines if image1 is higher quality than image2
-func (cm *ClusterManager) isHigherQuality(image1, image2 models.ImageFile) bool {
-	// Priority: file size (larger is better for images)
-	if image1.FileSize != image2.FileSize {
-		return image1.FileSize > image2.FileSize
-	}
-
-	// Secondary: newer modification time
-	return image1.ModifiedAt.After(image2.ModifiedAt)
+	<-response
 }
 
 // GetCluster retrieves a cluster by ID
 func (cm *ClusterManager) GetCluster(clusterID uint) (*DuplicateCluster, bool) {
-	cm.mu.RLock()
-	defer cm.mu.RUnlock()
-
-	cluster, exists := cm.clusters[clusterID]
-	return cluster, exists
+	response := make(chan unionFindResponse, 1)
+	cm.requests <- unionFindRequest{
+		operation: "get_cluster",
+		x:         clusterID,
+		response:  response,
+	}
+	result := <-response
+	if !result.exists {
+		return nil, false
+	}
+	return result.data.(*DuplicateCluster), true
 }
 
 // GetAllClusters returns all clusters
 func (cm *ClusterManager) GetAllClusters() map[uint]*DuplicateCluster {
-	cm.mu.RLock()
-	defer cm.mu.RUnlock()
-
-	// Return a copy to avoid race conditions
-	result := make(map[uint]*DuplicateCluster)
-	for id, cluster := range cm.clusters {
-		result[id] = cluster
+	response := make(chan unionFindResponse, 1)
+	cm.requests <- unionFindRequest{
+		operation: "get_all_clusters",
+		response:  response,
 	}
-	return result
+	result := <-response
+	return result.data.(map[uint]*DuplicateCluster)
 }
 
 // GetClusterForImage finds which cluster an image belongs to
 func (cm *ClusterManager) GetClusterForImage(imageID uint) (uint, bool) {
 	clusterID := cm.Find(imageID)
-
-	cm.mu.RLock()
-	_, exists := cm.clusters[clusterID]
-	cm.mu.RUnlock()
-
+	_, exists := cm.GetCluster(clusterID)
 	return clusterID, exists
-}
-
-// RemoveImage removes an image from its cluster
-func (cm *ClusterManager) RemoveImage(imageID uint) bool {
-	clusterID := cm.Find(imageID)
-
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	cluster, exists := cm.clusters[clusterID]
-	if !exists {
-		return false
-	}
-
-	// Remove from members
-	for i, member := range cluster.Members {
-		if member.ID == imageID {
-			cluster.Members = append(cluster.Members[:i], cluster.Members[i+1:]...)
-			cluster.Size = len(cluster.Members)
-			cluster.LastUpdate = time.Now()
-
-			// If this was the representative, choose a new one
-			if member.ID == cluster.Representative.ID && len(cluster.Members) > 0 {
-				cluster.Representative = cm.chooseNewRepresentative(cluster.Members)
-			}
-
-			// If cluster is now empty, remove it
-			if len(cluster.Members) == 0 {
-				delete(cm.clusters, clusterID)
-			}
-
-			// Remove from Union-Find
-			delete(cm.parent, imageID)
-			delete(cm.rank, imageID)
-
-			return true
-		}
-	}
-
-	return false
-}
-
-// chooseNewRepresentative selects the best representative from members
-func (cm *ClusterManager) chooseNewRepresentative(members []models.ImageFile) models.ImageFile {
-	if len(members) == 0 {
-		return models.ImageFile{}
-	}
-
-	best := members[0]
-	for _, member := range members[1:] {
-		if cm.isHigherQuality(member, best) {
-			best = member
-		}
-	}
-	return best
-}
-
-// MergeClusters merges two clusters
-func (cm *ClusterManager) MergeClusters(clusterID1, clusterID2 uint) uint {
-	if clusterID1 == clusterID2 {
-		return clusterID1
-	}
-
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	cluster1, exists1 := cm.clusters[clusterID1]
-	cluster2, exists2 := cm.clusters[clusterID2]
-
-	if !exists1 || !exists2 {
-		return 0 // Invalid merge
-	}
-
-	// Merge into the larger cluster
-	var targetCluster, sourceCluster *DuplicateCluster
-	var targetID, sourceID uint
-
-	if cluster1.Size >= cluster2.Size {
-		targetCluster, sourceCluster = cluster1, cluster2
-		targetID, sourceID = clusterID1, clusterID2
-	} else {
-		targetCluster, sourceCluster = cluster2, cluster1
-		targetID, sourceID = clusterID2, clusterID1
-	}
-
-	// Merge members
-	targetCluster.Members = append(targetCluster.Members, sourceCluster.Members...)
-	targetCluster.Size = len(targetCluster.Members)
-	targetCluster.LastUpdate = time.Now()
-
-	// Update representative if needed
-	if cm.isHigherQuality(sourceCluster.Representative, targetCluster.Representative) {
-		targetCluster.Representative = sourceCluster.Representative
-	}
-
-	// Update Union-Find for all members of source cluster
-	for _, member := range sourceCluster.Members {
-		cm.parent[member.ID] = targetID
-	}
-
-	// Remove source cluster
-	delete(cm.clusters, sourceID)
-
-	return targetID
 }
 
 // GetStats returns statistics about the cluster manager
 func (cm *ClusterManager) GetStats() map[string]interface{} {
-	cm.mu.RLock()
-	defer cm.mu.RUnlock()
-
-	totalClusters := len(cm.clusters)
-	totalImages := 0
-	largestCluster := 0
-
-	for _, cluster := range cm.clusters {
-		totalImages += cluster.Size
-		if cluster.Size > largestCluster {
-			largestCluster = cluster.Size
-		}
+	response := make(chan unionFindResponse, 1)
+	cm.requests <- unionFindRequest{
+		operation: "get_stats",
+		response:  response,
 	}
+	result := <-response
+	return result.data.(map[string]interface{})
+}
 
-	avgClusterSize := 0.0
-	if totalClusters > 0 {
-		avgClusterSize = float64(totalImages) / float64(totalClusters)
-	}
+// Close shuts down the worker goroutine
+func (cm *ClusterManager) Close() {
+	close(cm.done)
+}
 
-	return map[string]interface{}{
-		"total_clusters":    totalClusters,
-		"total_images":      totalImages,
-		"largest_cluster":   largestCluster,
-		"avg_cluster_size":  avgClusterSize,
+// isHigherQuality determines if image1 is higher quality than image2
+func isHigherQuality(image1, image2 models.ImageFile) bool {
+	if image1.FileSize != image2.FileSize {
+		return image1.FileSize > image2.FileSize
 	}
+	return image1.ModifiedAt.After(image2.ModifiedAt)
 }

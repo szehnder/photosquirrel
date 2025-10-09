@@ -1,0 +1,161 @@
+{
+  "version": "1.0.0",
+  "created_at": "2025-09-30T15:54:20.488525788-07:00",
+  "last_updated": "2025-09-30T15:55:13.945512019-07:00",
+  "scan_directory": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/compressed",
+  "archive_sessions": [
+    {
+      "session_id": "2025-09-30_155420",
+      "started_at": "2025-09-30T15:54:20.488537853-07:00",
+      "completed_at": "2025-09-30T15:54:20.496659952-07:00",
+      "scan_pass_id": 1,
+      "clusters_processed": 1,
+      "images_archived": 1,
+      "space_reclaimed_bytes": 3750,
+      "clusters": [
+        {
+          "cluster_id": 3,
+          "processed_at": "2025-09-30T15:54:20.488648936-07:00",
+          "decision": "keep_recommended",
+          "kept_images": [
+            {
+              "image_id": 25,
+              "file_path": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/duplicates/Canon_40D_photoshop_import (1).jpg",
+              "file_size": 9686,
+              "resolution": "100x77",
+              "reason_kept": "highest_quality"
+            }
+          ],
+          "archived_images": [
+            {
+              "image_id": 4,
+              "original_path": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/compressed/Canon_40D_photoshop_import_high_quality.jpg",
+              "archive_path": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/compressed/.duplicates/2025-09-30_155420/cluster_3/Canon_40D_photoshop_import_high_quality.jpg",
+              "file_size": 3750,
+              "resolution": "100x77",
+              "reason_archived": "duplicate_lower_quality",
+              "archived_at": "2025-09-30T15:54:20.496514662-07:00",
+              "md5_checksum": "80c509ae29a6be6af4d50af4b97ceda6",
+              "verified": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "session_id": "2025-09-30_155424",
+      "started_at": "2025-09-30T15:54:24.911959127-07:00",
+      "completed_at": "2025-09-30T15:54:24.916496929-07:00",
+      "scan_pass_id": 1,
+      "clusters_processed": 1,
+      "images_archived": 1,
+      "space_reclaimed_bytes": 4115,
+      "clusters": [
+        {
+          "cluster_id": 4,
+          "processed_at": "2025-09-30T15:54:24.91211648-07:00",
+          "decision": "keep_recommended",
+          "kept_images": [
+            {
+              "image_id": 77,
+              "file_path": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/thumbnails/Canon_DIGITAL_IXUS_400_web.jpg",
+              "file_size": 145075,
+              "resolution": "1024x768",
+              "reason_kept": "highest_quality"
+            }
+          ],
+          "archived_images": [
+            {
+              "image_id": 7,
+              "original_path": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/compressed/Canon_DIGITAL_IXUS_400_high_quality.jpg",
+              "archive_path": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/compressed/.duplicates/2025-09-30_155424/cluster_4/Canon_DIGITAL_IXUS_400_high_quality.jpg",
+              "file_size": 4115,
+              "resolution": "100x75",
+              "reason_archived": "duplicate_lower_quality",
+              "archived_at": "2025-09-30T15:54:24.916194301-07:00",
+              "md5_checksum": "c13d00c313b4bed219fd410e2ce24748",
+              "verified": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "session_id": "2025-09-30_155509",
+      "started_at": "2025-09-30T15:55:09.641680418-07:00",
+      "completed_at": "2025-09-30T15:55:09.645851506-07:00",
+      "scan_pass_id": 1,
+      "clusters_processed": 1,
+      "images_archived": 1,
+      "space_reclaimed_bytes": 1574,
+      "clusters": [
+        {
+          "cluster_id": 9,
+          "processed_at": "2025-09-30T15:55:09.641815696-07:00",
+          "decision": "keep_recommended",
+          "kept_images": [
+            {
+              "image_id": 1,
+              "file_path": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/compressed/Canon_40D_high_quality.jpg",
+              "file_size": 3250,
+              "resolution": "100x68",
+              "reason_kept": "highest_quality"
+            }
+          ],
+          "archived_images": [
+            {
+              "image_id": 2,
+              "original_path": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/compressed/Canon_40D_low_quality.jpg",
+              "archive_path": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/compressed/.duplicates/2025-09-30_155509/cluster_9/Canon_40D_low_quality.jpg",
+              "file_size": 1574,
+              "resolution": "100x68",
+              "reason_archived": "duplicate_lower_quality",
+              "archived_at": "2025-09-30T15:55:09.645738088-07:00",
+              "md5_checksum": "9c4395f41c3c6f9f05a230257eacd0ba",
+              "verified": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "session_id": "2025-09-30_155513",
+      "started_at": "2025-09-30T15:55:13.940116362-07:00",
+      "completed_at": "2025-09-30T15:55:13.945511313-07:00",
+      "scan_pass_id": 1,
+      "clusters_processed": 1,
+      "images_archived": 1,
+      "space_reclaimed_bytes": 32764,
+      "clusters": [
+        {
+          "cluster_id": 10,
+          "processed_at": "2025-09-30T15:55:13.940224561-07:00",
+          "decision": "keep_recommended",
+          "kept_images": [
+            {
+              "image_id": 10,
+              "file_path": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/compressed/Canon_PowerShot_S40_high_quality.jpg",
+              "file_size": 33384,
+              "resolution": "480x360",
+              "reason_kept": "highest_quality"
+            }
+          ],
+          "archived_images": [
+            {
+              "image_id": 37,
+              "original_path": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/duplicates/Copy of Canon_PowerShot_S40.jpg",
+              "archive_path": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/compressed/.duplicates/2025-09-30_155513/cluster_10/Copy of Canon_PowerShot_S40.jpg",
+              "file_size": 32764,
+              "resolution": "480x360",
+              "reason_archived": "duplicate_lower_quality",
+              "archived_at": "2025-09-30T15:55:13.945437871-07:00",
+              "md5_checksum": "01a4d039c7cdd6fb1fdc1ff4f13cdda4",
+              "verified": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "restore_history": []
+}

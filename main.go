@@ -6,6 +6,7 @@ import (
 
 	"github.com/szehnder/imagehoarder/pkg/app"
 	"github.com/szehnder/imagehoarder/pkg/config"
+	"github.com/szehnder/imagehoarder/pkg/logging"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
@@ -19,12 +20,19 @@ var assets embed.FS
 var icon []byte
 
 func main() {
-	// Create an instance of the app structure
+	// Initialize structured logging
+	logConfig := logging.LoadConfigFromEnv()
+	if err := logging.Initialize(logConfig); err != nil {
+		log.Fatalf("Failed to initialize logging: %v", err)
+	}
+	defer logging.Sync()
+
+	logging.Info("ImageHoarder starting")
 
 	// Setup dependencies before creating the app
 	injector, err := config.SetupDependencies(false)
 	if err != nil {
-		log.Fatalf("Failed to setup dependencies: %v", err)
+		logging.Fatalf("Failed to setup dependencies: %v", err)
 	}
 
 	// Create the app with the configured injector

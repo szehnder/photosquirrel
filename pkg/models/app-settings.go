@@ -26,6 +26,10 @@ type AppSettings struct {
 	SizeThreshold          int `json:"size_threshold" gorm:"default:100000"`
 	HashAlgorithm          string `json:"hash_algorithm" gorm:"default:average"`
 
+	// Logging Configuration
+	LogLevel               string `json:"log_level" gorm:"default:info"`
+	LogPath                string `json:"log_path" gorm:"default:logs"`
+
 	// Additional configuration as JSON for extensibility
 	ExtraConfig            datatypes.JSON `json:"extra_config"`
 }

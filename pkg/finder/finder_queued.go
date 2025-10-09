@@ -6,8 +6,10 @@ import (
 	"time"
 
 	"github.com/samber/do"
+	"github.com/szehnder/imagehoarder/pkg/clustering"
 	"github.com/szehnder/imagehoarder/pkg/config"
 	"github.com/szehnder/imagehoarder/pkg/models"
+	"github.com/szehnder/imagehoarder/pkg/queue/tasks"
 	"github.com/vbauerster/mpb/v8"
 	"github.com/vbauerster/mpb/v8/decor"
 	"gorm.io/gorm"
@@ -45,6 +47,31 @@ func RunWithQueuedProcessing(folder string, sizeThreshold *int, queueFuncs Queue
 
 	if err := db.Create(&scan).Error; err != nil {
 		return fmt.Errorf("Failed to create scan pass: %w", err)
+	}
+
+	return runQueuedProcessingForScan(scan.ID, folder, sizeThreshold, queueFuncs, injector, db, conf, p)
+}
+
+// RunWithQueuedProcessingForScan runs the image finding process for an existing scan pass
+func RunWithQueuedProcessingForScan(scanID uint, folder string, sizeThreshold *int, queueFuncs QueuedProcessingFunctions, injector *do.Injector) error {
+	conf := do.MustInvoke[config.AppConfig](injector)
+	db := do.MustInvoke[*gorm.DB](injector)
+
+	if sizeThreshold == nil {
+		threshold := conf.SizeThreshold
+		sizeThreshold = &threshold
+	}
+
+	p := mpb.New()
+	return runQueuedProcessingForScan(scanID, folder, sizeThreshold, queueFuncs, injector, db, conf, p)
+}
+
+// runQueuedProcessingForScan is the internal implementation shared by both public functions
+func runQueuedProcessingForScan(scanID uint, folder string, sizeThreshold *int, queueFuncs QueuedProcessingFunctions, injector *do.Injector, db *gorm.DB, conf config.AppConfig, p *mpb.Progress) error {
+	// Load the scan pass
+	var scan models.ScanPass
+	if err := db.First(&scan, scanID).Error; err != nil {
+		return fmt.Errorf("Failed to load scan pass: %w", err)
 	}
 
 	// Check if folder exists
@@ -126,6 +153,9 @@ func RunWithQueuedProcessing(folder string, sizeThreshold *int, queueFuncs Queue
 		),
 		mpb.AppendDecorators(decor.Percentage()),
 	)
+
+	// Register scan with orchestrator before enqueuing tasks
+	tasks.RegisterScanWithOrchestrator(scan.ID, len(images))
 
 	// Enqueue hash and EXIF processing for each image
 	for _, img := range images {
@@ -215,6 +245,7 @@ func processScanSynchronously(images []models.ImageFile, db *gorm.DB, conf confi
 // MonitorQueuedProcessingProgress can be called periodically to check progress and trigger comparison phase
 func MonitorQueuedProcessingProgress(scanPassID uint, queueFuncs QueuedProcessingFunctions, injector *do.Injector) error {
 	db := do.MustInvoke[*gorm.DB](injector)
+	conf := do.MustInvoke[config.AppConfig](injector)
 
 	// Check how many images have been processed (have hashes)
 	var processedCount int64
@@ -257,22 +288,92 @@ func MonitorQueuedProcessingProgress(scanPassID uint, queueFuncs QueuedProcessin
 			return fmt.Errorf("failed to get processed images: %w", err)
 		}
 
-		for _, img := range images {
-			if queueFuncs.EnqueueComparisonProcessing != nil {
-				if err := queueFuncs.EnqueueComparisonProcessing(img.ID, img.ScanPassID, img.ImageHash.String(), uint(img.HashKind)); err != nil {
-					fmt.Printf("Failed to enqueue comparison for image %d: %v\n", img.ID, err)
+		// Check if clustering is enabled
+		if conf.Clustering.Enabled {
+			// Use clustering-based duplicate detection
+			fmt.Printf("Starting clustering-based duplicate detection for %d images\n", len(images))
+
+			// Update scan status
+			if err := db.Model(&models.ScanPass{}).
+				Where("id = ?", scanPassID).
+				Update("current_step", "Building duplicate clusters...").Error; err != nil {
+				return fmt.Errorf("failed to update scan step: %w", err)
+			}
+
+			// Import clustering package
+			clusteringConfig := clustering.ClusteringConfig{
+				SimilarityThreshold: conf.Clustering.SimilarityThreshold,
+				HashPrefixBits:      conf.Clustering.HashPrefixBits,
+				NumHashFunctions:    conf.Clustering.NumHashFunctions,
+				MinClusterSize:      conf.Clustering.MinClusterSize,
+				MaxClusterSize:      conf.Clustering.MaxClusterSize,
+				IsActive:            true,
+			}
+
+			clusterBuilder := clustering.NewClusterBuilder(db, clusteringConfig)
+
+			// Process images in batches
+			batchSize := 100
+			totalBatches := (len(images) + batchSize - 1) / batchSize
+
+			for i := 0; i < len(images); i += batchSize {
+				end := i + batchSize
+				if end > len(images) {
+					end = len(images)
+				}
+
+				batch := images[i:end]
+				batchNum := (i / batchSize) + 1
+
+				fmt.Printf("Processing batch %d/%d (%d-%d)\n", batchNum, totalBatches, i, end)
+
+				// Update progress
+				if err := db.Model(&models.ScanPass{}).
+					Where("id = ?", scanPassID).
+					Update("current_step", fmt.Sprintf("Building clusters (batch %d/%d)", batchNum, totalBatches)).Error; err != nil {
+					fmt.Printf("Warning: failed to update scan step: %v\n", err)
+				}
+
+				_, err := clusterBuilder.ProcessBatch(batch)
+				if err != nil {
+					fmt.Printf("Error processing batch %d-%d: %v\n", i, end, err)
+					continue
 				}
 			}
-		}
 
-		// Update scan status
-		if err := db.Model(&models.ScanPass{}).
-			Where("id = ?", scanPassID).
-			Update("current_step", "Duplicate comparison in progress").Error; err != nil {
-			return fmt.Errorf("failed to update scan step: %w", err)
-		}
+			// Count created clusters
+			var clusterCount int64
+			db.Table("duplicate_clusters").Where("scan_pass_id = ?", scanPassID).Count(&clusterCount)
+			fmt.Printf("Created %d duplicate clusters\n", clusterCount)
 
-		fmt.Printf("Enqueued %d comparison tasks\n", len(images))
+			// Update scan pass with cluster count
+			if err := db.Model(&models.ScanPass{}).
+				Where("id = ?", scanPassID).
+				Updates(map[string]interface{}{
+					"current_step":       fmt.Sprintf("Clustering complete (%d groups found)", clusterCount),
+					"potential_matches": clusterCount,
+				}).Error; err != nil {
+				fmt.Printf("Warning: failed to update scan with cluster count: %v\n", err)
+			}
+		} else {
+			// Use legacy pairwise comparison
+			for _, img := range images {
+				if queueFuncs.EnqueueComparisonProcessing != nil {
+					if err := queueFuncs.EnqueueComparisonProcessing(img.ID, img.ScanPassID, img.ImageHash.String(), uint(img.HashKind)); err != nil {
+						fmt.Printf("Failed to enqueue comparison for image %d: %v\n", img.ID, err)
+					}
+				}
+			}
+
+			// Update scan status
+			if err := db.Model(&models.ScanPass{}).
+				Where("id = ?", scanPassID).
+				Update("current_step", "Duplicate comparison in progress").Error; err != nil {
+				return fmt.Errorf("failed to update scan step: %w", err)
+			}
+
+			fmt.Printf("Enqueued %d comparison tasks\n", len(images))
+		}
 	}
 
 	return nil

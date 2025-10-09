@@ -40,6 +40,7 @@ export class ImageFile {
     aspect_ratio?: string;
     status: string;
     classification?: string;
+    is_flagged: boolean;
 
     constructor(source: any = {}) {
         if ('string' === typeof source) source = JSON.parse(source);
@@ -65,6 +66,7 @@ export class ImageFile {
         this.aspect_ratio = source["aspect_ratio"];
         this.status = source["status"];
         this.classification = source["classification"];
+        this.is_flagged = source["is_flagged"];
     }
 }
 export class PotentialMatch {

@@ -20,6 +20,126 @@ import (
 	"gorm.io/gorm"
 )
 
+// ScanCompletionOrchestrator manages scan completion notifications using channels
+type ScanCompletionOrchestrator struct {
+	notifications chan uint // Channel for task completion notifications
+	db            *gorm.DB
+	callback      func(scanPassID uint)
+	done          chan struct{}
+	// Track expected and completed tasks per scan
+	scanTasks map[uint]*scanTaskTracker
+}
+
+// scanTaskTracker tracks task completion for a scan
+type scanTaskTracker struct {
+	expectedTasks  int
+	completedTasks int
+	triggered      bool
+}
+
+var globalOrchestrator *ScanCompletionOrchestrator
+
+// InitScanOrchestrator initializes the global orchestrator
+func InitScanOrchestrator(db *gorm.DB, callback func(scanPassID uint)) {
+	if globalOrchestrator != nil {
+		log.Printf("INFO: ScanOrchestrator already initialized, skipping")
+		return // Already initialized
+	}
+
+	log.Printf("INFO: Initializing ScanCompletionOrchestrator")
+	globalOrchestrator = &ScanCompletionOrchestrator{
+		notifications: make(chan uint, 100), // Buffered channel
+		db:            db,
+		callback:      callback,
+		done:          make(chan struct{}),
+		scanTasks:     make(map[uint]*scanTaskTracker),
+	}
+
+	// Start orchestrator goroutine
+	go globalOrchestrator.run()
+	log.Printf("INFO: ScanCompletionOrchestrator started successfully")
+}
+
+// run processes completion notifications sequentially
+func (o *ScanCompletionOrchestrator) run() {
+	for {
+		select {
+		case scanPassID := <-o.notifications:
+			tracker, exists := o.scanTasks[scanPassID]
+			if !exists {
+				// No tracking for this scan yet, skip
+				continue
+			}
+
+			// Skip if we've already triggered for this scan
+			if tracker.triggered {
+				continue
+			}
+
+			// Check if all tasks are complete
+			if tracker.completedTasks >= tracker.expectedTasks {
+				log.Printf("Orchestrator: Scan %d complete (%d/%d tasks), triggering comparison",
+					scanPassID, tracker.completedTasks, tracker.expectedTasks)
+				tracker.triggered = true
+				o.callback(scanPassID)
+			} else {
+				log.Printf("Orchestrator: Scan %d progress: %d/%d tasks completed",
+					scanPassID, tracker.completedTasks, tracker.expectedTasks)
+			}
+
+		case <-o.done:
+			return
+		}
+	}
+}
+
+// RegisterScan registers the expected number of hash tasks for a scan
+func (o *ScanCompletionOrchestrator) RegisterScan(scanPassID uint, expectedTasks int) {
+	if o == nil {
+		return
+	}
+	o.scanTasks[scanPassID] = &scanTaskTracker{
+		expectedTasks:  expectedTasks,
+		completedTasks: 0,
+		triggered:      false,
+	}
+	log.Printf("Orchestrator: Registered scan %d with %d expected hash tasks", scanPassID, expectedTasks)
+}
+
+// NotifyHashComplete notifies the orchestrator that a hash task completed
+func (o *ScanCompletionOrchestrator) NotifyHashComplete(scanPassID uint) {
+	if o == nil {
+		return
+	}
+
+	tracker, exists := o.scanTasks[scanPassID]
+	if !exists {
+		// No tracking for this scan, skip
+		return
+	}
+
+	tracker.completedTasks++
+
+	select {
+	case o.notifications <- scanPassID:
+		// Notification sent
+	default:
+		// Channel full, skip (we'll check again on next hash completion)
+	}
+}
+
+// Stop shuts down the orchestrator
+func (o *ScanCompletionOrchestrator) Stop() {
+	close(o.done)
+}
+
+// RegisterScanWithOrchestrator is a public wrapper to register a scan
+func RegisterScanWithOrchestrator(scanPassID uint, expectedTasks int) {
+	if globalOrchestrator != nil {
+		globalOrchestrator.RegisterScan(scanPassID, expectedTasks)
+	}
+}
+
 // HashProcessingTask represents a task for processing image hashes
 type HashProcessingTask struct {
 	TaskID      string `json:"task_id"`
@@ -32,8 +152,6 @@ type HashProcessingTask struct {
 	// Dependencies (injected at runtime)
 	db   *gorm.DB        `json:"-"`
 	conf config.AppConfig `json:"-"`
-	// Callback to trigger comparison when all hashes are complete
-	triggerComparisonCallback func(scanPassID uint) `json:"-"`
 }
 
 func NewHashProcessingTask(imageFileID uint, filePath string, fileSize int64, scanPassID uint) *HashProcessingTask {
@@ -142,9 +260,13 @@ func (t *HashProcessingTask) Execute(ctx context.Context) error {
 
 	log.Printf("SUCCESS: Hash processing completed for task %s, image %d", t.TaskID, t.ImageFileID)
 
-	// Check if this was the last image to be processed for this scan pass
-	// If so, trigger comparison tasks
-	go t.checkAndTriggerComparison()
+	// Notify orchestrator that a hash was completed
+	if globalOrchestrator != nil {
+		log.Printf("DEBUG: Notifying orchestrator for scan %d", t.ScanPassID)
+		globalOrchestrator.NotifyHashComplete(t.ScanPassID)
+	} else {
+		log.Printf("WARNING: globalOrchestrator is nil! Cannot notify completion for scan %d", t.ScanPassID)
+	}
 
 	return nil
 }
@@ -167,55 +289,8 @@ func (t *HashProcessingTask) SetDependencies(db *gorm.DB, conf config.AppConfig)
 	t.conf = conf
 }
 
-// SetTriggerComparisonCallback sets the callback function to trigger comparison tasks
-func (t *HashProcessingTask) SetTriggerComparisonCallback(callback func(scanPassID uint)) {
-	t.triggerComparisonCallback = callback
-}
-
-// checkAndTriggerComparison checks if all images in the scan pass have been hashed
-// and triggers comparison tasks if so
-func (t *HashProcessingTask) checkAndTriggerComparison() {
-	if t.db == nil || t.triggerComparisonCallback == nil {
-		return
-	}
-
-	// Count total images for this scan pass
-	var totalImages int64
-	if err := t.db.Model(&models.ImageFile{}).
-		Where("scan_pass_id = ?", t.ScanPassID).
-		Count(&totalImages).Error; err != nil {
-		fmt.Printf("Error counting total images for scan %d: %v\n", t.ScanPassID, err)
-		return
-	}
-
-	// Count images with hashes (successfully processed)
-	var processedImages int64
-	if err := t.db.Model(&models.ImageFile{}).
-		Where("scan_pass_id = ? AND image_hash IS NOT NULL AND image_hash != ''", t.ScanPassID).
-		Count(&processedImages).Error; err != nil {
-		fmt.Printf("Error counting processed images for scan %d: %v\n", t.ScanPassID, err)
-		return
-	}
-
-	// Update scan pass progress
-	t.db.Model(&models.ScanPass{}).
-		Where("id = ?", t.ScanPassID).
-		Update("images_processed", processedImages)
-
-	// If all images have been processed, trigger comparison phase
-	if processedImages >= totalImages && totalImages > 0 {
-		fmt.Printf("Hash processing complete for scan %d (%d/%d). Triggering comparison phase...\n",
-			t.ScanPassID, processedImages, totalImages)
-
-		// Update scan status
-		t.db.Model(&models.ScanPass{}).
-			Where("id = ?", t.ScanPassID).
-			Update("current_step", "Starting duplicate comparison")
-
-		// Trigger comparison tasks
-		t.triggerComparisonCallback(t.ScanPassID)
-	}
-}
+// Note: Scan completion is now handled by ScanCompletionOrchestrator using channels
+// No callback needed here - tasks just notify the orchestrator when they complete
 
 // validateFile checks if the file exists and is accessible
 func (t *HashProcessingTask) validateFile() error {

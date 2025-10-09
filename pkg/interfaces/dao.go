@@ -32,3 +32,13 @@ type FolderScanHistoryDAO interface {
 	CreateOrUpdate(history *models.FolderScanHistory) error
 	Delete(folderPath string) error
 }
+
+type FlaggedImageDAO interface {
+	FlagImage(imageFileID uint, notes string, tags []string) (*models.FlaggedImage, error)
+	UnflagImage(imageFileID uint) error
+	UpdateFlaggedImageNotes(imageFileID uint, notes string) error
+	UpdateFlaggedImageTags(imageFileID uint, tags []string) error
+	GetFlaggedImage(imageFileID uint) (*models.FlaggedImage, error)
+	GetAllFlaggedImages() ([]models.FlaggedImage, error)
+	IsFlagged(imageFileID uint) (bool, error)
+}

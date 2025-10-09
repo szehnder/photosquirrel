@@ -1,472 +1,255 @@
 package logging
 
 import (
-	"context"
-	"fmt"
 	"io"
-	"log/slog"
+	"log"
 	"os"
 	"path/filepath"
-	"time"
+	"strings"
 
-	"github.com/google/uuid"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+	"gopkg.in/natefinch/lumberjack.v2"
 )
 
-// LogLevel represents different logging levels
-type LogLevel int
-
-const (
-	LevelDebug LogLevel = iota
-	LevelInfo
-	LevelWarn
-	LevelError
-	LevelFatal
+var (
+	// Global logger instance
+	logger *zap.Logger
+	sugar  *zap.SugaredLogger
 )
 
-// Logger provides structured logging with context and tracing
-type Logger struct {
-	slogger *slog.Logger
-	config  LoggerConfig
+// LogConfig holds configuration for the logger
+type LogConfig struct {
+	Level      string // debug, info, warn, error
+	OutputPath string // Directory for log files
+	MaxSize    int    // Maximum size in megabytes before rotation
+	MaxBackups int    // Maximum number of old log files to retain
+	MaxAge     int    // Maximum number of days to retain old log files
+	Compress   bool   // Whether to compress rotated log files
 }
 
-// LoggerConfig holds configuration for the logger
-type LoggerConfig struct {
-	Level       LogLevel
-	Format      string // "json" or "text"
-	Output      io.Writer
-	AddSource   bool
-	Service     string
-	Version     string
-	Environment string
+// LoadConfigFromEnv loads log configuration from environment variables
+func LoadConfigFromEnv() LogConfig {
+	config := DefaultConfig()
+
+	// LOG_LEVEL: debug, info, warn, error
+	if level := os.Getenv("LOG_LEVEL"); level != "" {
+		config.Level = strings.ToLower(level)
+	}
+
+	// LOG_PATH: directory for log files
+	if path := os.Getenv("LOG_PATH"); path != "" {
+		config.OutputPath = path
+	}
+
+	return config
 }
 
-// DefaultLoggerConfig returns sensible defaults
-func DefaultLoggerConfig() LoggerConfig {
-	return LoggerConfig{
-		Level:       LevelInfo,
-		Format:      "json",
-		Output:      os.Stdout,
-		AddSource:   true,
-		Service:     "photo-squirrel",
-		Version:     "1.0.0",
-		Environment: "development",
+// DefaultConfig returns a default logging configuration
+func DefaultConfig() LogConfig {
+	return LogConfig{
+		Level:      "info",
+		OutputPath: "logs",
+		MaxSize:    100,    // 100 MB
+		MaxBackups: 5,      // Keep 5 old files
+		MaxAge:     30,     // 30 days
+		Compress:   true,   // Compress old logs
 	}
 }
 
-// NewLogger creates a new structured logger
-func NewLogger(config LoggerConfig) *Logger {
-	var handler slog.Handler
-
-	opts := &slog.HandlerOptions{
-		Level:     slogLevelFromLogLevel(config.Level),
-		AddSource: config.AddSource,
+// Initialize sets up the global logger with the given configuration
+func Initialize(config LogConfig) error {
+	// Create logs directory if it doesn't exist
+	if err := os.MkdirAll(config.OutputPath, 0755); err != nil {
+		return err
 	}
 
-	if config.Format == "json" {
-		handler = slog.NewJSONHandler(config.Output, opts)
-	} else {
-		handler = slog.NewTextHandler(config.Output, opts)
+	// Parse log level
+	level, err := zapcore.ParseLevel(config.Level)
+	if err != nil {
+		level = zapcore.InfoLevel
 	}
 
-	// Add default attributes
-	handler = handler.WithAttrs([]slog.Attr{
-		slog.String("service", config.Service),
-		slog.String("version", config.Version),
-		slog.String("environment", config.Environment),
-	})
-
-	logger := &Logger{
-		slogger: slog.New(handler),
-		config:  config,
+	// Setup log rotation
+	logFile := filepath.Join(config.OutputPath, "imagehoarder.log")
+	rotator := &lumberjack.Logger{
+		Filename:   logFile,
+		MaxSize:    config.MaxSize,
+		MaxBackups: config.MaxBackups,
+		MaxAge:     config.MaxAge,
+		Compress:   config.Compress,
 	}
 
+	// Create encoder config for structured logging
+	encoderConfig := zap.NewProductionEncoderConfig()
+	encoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder
+	encoderConfig.EncodeLevel = zapcore.CapitalLevelEncoder
+	encoderConfig.EncodeCaller = zapcore.ShortCallerEncoder
+
+	// Create console encoder for stdout (human-readable)
+	consoleEncoder := zapcore.NewConsoleEncoder(encoderConfig)
+
+	// Create file encoder for log file (JSON for easy parsing)
+	fileEncoder := zapcore.NewJSONEncoder(encoderConfig)
+
+	// Create multi-writer (console + file)
+	consoleWriter := zapcore.Lock(os.Stdout)
+	fileWriter := zapcore.AddSync(rotator)
+
+	// Create core that writes to both console and file
+	core := zapcore.NewTee(
+		zapcore.NewCore(consoleEncoder, consoleWriter, level),
+		zapcore.NewCore(fileEncoder, fileWriter, level),
+	)
+
+	// Create logger with caller info and stack traces on error
+	logger = zap.New(core, zap.AddCaller(), zap.AddCallerSkip(1), zap.AddStacktrace(zapcore.ErrorLevel))
+	sugar = logger.Sugar()
+
+	// Redirect standard log package output to both stdout and our log file
+	// This captures log.Printf() calls from throughout the codebase
+	multiWriter := io.MultiWriter(os.Stdout, rotator)
+	log.SetOutput(multiWriter)
+	log.SetFlags(log.LstdFlags | log.Lshortfile)
+
+	return nil
+}
+
+// GetLogger returns the underlying zap.Logger for structured logging
+func GetLogger() *zap.Logger {
+	if logger == nil {
+		// Fallback to default config if not initialized
+		_ = Initialize(LoadConfigFromEnv())
+	}
 	return logger
 }
 
-// WithContext adds context information to the logger
-func (l *Logger) WithContext(ctx context.Context) *Logger {
-	var attrs []slog.Attr
-
-	// Extract trace ID from context if available
-	if traceID := GetTraceID(ctx); traceID != "" {
-		attrs = append(attrs, slog.String("trace_id", traceID))
+// GetSugar returns the sugared logger for easier logging
+func GetSugar() *zap.SugaredLogger {
+	if sugar == nil {
+		// Fallback to default config if not initialized
+		_ = Initialize(LoadConfigFromEnv())
 	}
+	return sugar
+}
 
-	// Extract user ID from context if available
-	if userID := GetUserID(ctx); userID != "" {
-		attrs = append(attrs, slog.String("user_id", userID))
-	}
-
-	// Extract request ID from context if available
-	if requestID := GetRequestID(ctx); requestID != "" {
-		attrs = append(attrs, slog.String("request_id", requestID))
-	}
-
-	// Convert slog.Attr to any
-	anyAttrs := make([]any, len(attrs))
-	for i, attr := range attrs {
-		anyAttrs[i] = attr
-	}
-
-	return &Logger{
-		slogger: l.slogger.With(anyAttrs...),
-		config:  l.config,
+// Sync flushes any buffered log entries
+func Sync() {
+	if logger != nil {
+		_ = logger.Sync()
 	}
 }
 
-// WithFields adds structured fields to the logger
-func (l *Logger) WithFields(fields map[string]interface{}) *Logger {
-	var attrs []slog.Attr
-	for key, value := range fields {
-		attrs = append(attrs, slog.Any(key, value))
-	}
+// Helper functions for structured logging with fields
 
-	// Convert slog.Attr to any
-	anyAttrs := make([]any, len(attrs))
-	for i, attr := range attrs {
-		anyAttrs[i] = attr
-	}
-
-	return &Logger{
-		slogger: l.slogger.With(anyAttrs...),
-		config:  l.config,
-	}
+// Debug logs a debug message with structured fields
+func Debug(msg string, fields ...zap.Field) {
+	GetLogger().Debug(msg, fields...)
 }
 
-// WithField adds a single field to the logger
-func (l *Logger) WithField(key string, value interface{}) *Logger {
-	return &Logger{
-		slogger: l.slogger.With(slog.Any(key, value)),
-		config:  l.config,
-	}
+// Info logs an info message with structured fields
+func Info(msg string, fields ...zap.Field) {
+	GetLogger().Info(msg, fields...)
 }
 
-// Debug logs a debug message
-func (l *Logger) Debug(msg string, args ...interface{}) {
-	l.slogger.Debug(fmt.Sprintf(msg, args...))
+// Warn logs a warning message with structured fields
+func Warn(msg string, fields ...zap.Field) {
+	GetLogger().Warn(msg, fields...)
 }
 
-// Info logs an info message
-func (l *Logger) Info(msg string, args ...interface{}) {
-	l.slogger.Info(fmt.Sprintf(msg, args...))
-}
-
-// Warn logs a warning message
-func (l *Logger) Warn(msg string, args ...interface{}) {
-	l.slogger.Warn(fmt.Sprintf(msg, args...))
-}
-
-// Error logs an error message
-func (l *Logger) Error(msg string, args ...interface{}) {
-	l.slogger.Error(fmt.Sprintf(msg, args...))
+// Error logs an error message with structured fields
+func Error(msg string, fields ...zap.Field) {
+	GetLogger().Error(msg, fields...)
 }
 
 // Fatal logs a fatal message and exits
-func (l *Logger) Fatal(msg string, args ...interface{}) {
-	l.slogger.Error(fmt.Sprintf("FATAL: "+msg, args...))
-	os.Exit(1)
+func Fatal(msg string, fields ...zap.Field) {
+	GetLogger().Fatal(msg, fields...)
 }
 
-// DebugCtx logs a debug message with context
-func (l *Logger) DebugCtx(ctx context.Context, msg string, args ...interface{}) {
-	l.WithContext(ctx).Debug(msg, args...)
+// Helper functions for printf-style logging (convenience)
+
+// Debugf logs a debug message with formatting
+func Debugf(template string, args ...interface{}) {
+	GetSugar().Debugf(template, args...)
 }
 
-// InfoCtx logs an info message with context
-func (l *Logger) InfoCtx(ctx context.Context, msg string, args ...interface{}) {
-	l.WithContext(ctx).Info(msg, args...)
+// Infof logs an info message with formatting
+func Infof(template string, args ...interface{}) {
+	GetSugar().Infof(template, args...)
 }
 
-// WarnCtx logs a warning message with context
-func (l *Logger) WarnCtx(ctx context.Context, msg string, args ...interface{}) {
-	l.WithContext(ctx).Warn(msg, args...)
+// Warnf logs a warning message with formatting
+func Warnf(template string, args ...interface{}) {
+	GetSugar().Warnf(template, args...)
 }
 
-// ErrorCtx logs an error message with context
-func (l *Logger) ErrorCtx(ctx context.Context, msg string, args ...interface{}) {
-	l.WithContext(ctx).Error(msg, args...)
+// Errorf logs an error message with formatting
+func Errorf(template string, args ...interface{}) {
+	GetSugar().Errorf(template, args...)
 }
 
-// LogImageProcessing logs image processing operations
-func (l *Logger) LogImageProcessing(operation, imagePath string, duration time.Duration, err error) {
-	fields := map[string]interface{}{
-		"operation":    operation,
-		"image_path":   imagePath,
-		"duration_ms":  duration.Milliseconds(),
-		"success":      err == nil,
+// Fatalf logs a fatal message with formatting and exits
+func Fatalf(template string, args ...interface{}) {
+	GetSugar().Fatalf(template, args...)
+}
+
+// With creates a child logger with the given fields
+func With(fields ...zap.Field) *zap.Logger {
+	return GetLogger().With(fields...)
+}
+
+// Domain-specific logging helpers
+
+// LogTaskProcessing logs task processing operations
+func LogTaskProcessing(taskType, taskID string, duration int64, err error) {
+	fields := []zap.Field{
+		zap.String("task_type", taskType),
+		zap.String("task_id", taskID),
+		zap.Int64("duration_ms", duration),
 	}
 
 	if err != nil {
-		fields["error"] = err.Error()
-		l.WithFields(fields).Error("Image processing failed")
+		fields = append(fields, zap.Error(err))
+		Error("Task processing failed", fields...)
 	} else {
-		l.WithFields(fields).Info("Image processing completed")
+		Debug("Task processing completed", fields...)
 	}
 }
 
-// LogDatabaseOperation logs database operations
-func (l *Logger) LogDatabaseOperation(operation, table string, duration time.Duration, err error) {
-	fields := map[string]interface{}{
-		"operation":   operation,
-		"table":       table,
-		"duration_ms": duration.Milliseconds(),
-		"success":     err == nil,
+// LogImageOperation logs image processing operations
+func LogImageOperation(operation string, imageID uint, filePath string, duration int64, err error) {
+	fields := []zap.Field{
+		zap.String("operation", operation),
+		zap.Uint("image_id", imageID),
+		zap.String("file_path", filePath),
+		zap.Int64("duration_ms", duration),
 	}
 
 	if err != nil {
-		fields["error"] = err.Error()
-		l.WithFields(fields).Error("Database operation failed")
+		fields = append(fields, zap.Error(err))
+		Error("Image operation failed", fields...)
 	} else {
-		l.WithFields(fields).Debug("Database operation completed")
+		Debug("Image operation completed", fields...)
 	}
 }
 
-// LogClassification logs classification operations
-func (l *Logger) LogClassification(provider, model, imagePath string, duration time.Duration, result string, err error) {
-	fields := map[string]interface{}{
-		"provider":    provider,
-		"model":       model,
-		"image_path":  imagePath,
-		"duration_ms": duration.Milliseconds(),
-		"success":     err == nil,
-	}
-
-	if err != nil {
-		fields["error"] = err.Error()
-		l.WithFields(fields).Error("Image classification failed")
-	} else {
-		fields["result"] = result
-		l.WithFields(fields).Info("Image classification completed")
-	}
+// LogClusteringOperation logs clustering operations
+func LogClusteringOperation(scanID uint, imagesProcessed, candidatesFound, clustersFormed int) {
+	Info("Clustering operation completed",
+		zap.Uint("scan_id", scanID),
+		zap.Int("images_processed", imagesProcessed),
+		zap.Int("candidates_found", candidatesFound),
+		zap.Int("clusters_formed", clustersFormed),
+	)
 }
 
-// LogWorkerPool logs worker pool operations
-func (l *Logger) LogWorkerPool(operation string, workerCount, queueDepth int) {
-	l.WithFields(map[string]interface{}{
-		"operation":    operation,
-		"worker_count": workerCount,
-		"queue_depth":  queueDepth,
-	}).Debug("Worker pool status")
-}
-
-// slogLevelFromLogLevel converts our LogLevel to slog.Level
-func slogLevelFromLogLevel(level LogLevel) slog.Level {
-	switch level {
-	case LevelDebug:
-		return slog.LevelDebug
-	case LevelInfo:
-		return slog.LevelInfo
-	case LevelWarn:
-		return slog.LevelWarn
-	case LevelError:
-		return slog.LevelError
-	case LevelFatal:
-		return slog.LevelError // slog doesn't have fatal, use error
-	default:
-		return slog.LevelInfo
-	}
-}
-
-// Context key types for extracting values
-type contextKey string
-
-const (
-	traceIDKey   contextKey = "trace_id"
-	userIDKey    contextKey = "user_id"
-	requestIDKey contextKey = "request_id"
-)
-
-// GetTraceID extracts trace ID from context
-func GetTraceID(ctx context.Context) string {
-	if traceID, ok := ctx.Value(traceIDKey).(string); ok {
-		return traceID
-	}
-	return ""
-}
-
-// GetUserID extracts user ID from context
-func GetUserID(ctx context.Context) string {
-	if userID, ok := ctx.Value(userIDKey).(string); ok {
-		return userID
-	}
-	return ""
-}
-
-// GetRequestID extracts request ID from context
-func GetRequestID(ctx context.Context) string {
-	if requestID, ok := ctx.Value(requestIDKey).(string); ok {
-		return requestID
-	}
-	return ""
-}
-
-// WithTraceID adds a trace ID to the context
-func WithTraceID(ctx context.Context, traceID string) context.Context {
-	return context.WithValue(ctx, traceIDKey, traceID)
-}
-
-// WithUserID adds a user ID to the context
-func WithUserID(ctx context.Context, userID string) context.Context {
-	return context.WithValue(ctx, userIDKey, userID)
-}
-
-// WithRequestID adds a request ID to the context
-func WithRequestID(ctx context.Context, requestID string) context.Context {
-	return context.WithValue(ctx, requestIDKey, requestID)
-}
-
-// GenerateTraceID generates a new trace ID
-func GenerateTraceID() string {
-	return uuid.New().String()
-}
-
-// FileRotatingWriter provides log file rotation functionality
-type FileRotatingWriter struct {
-	baseFilename string
-	maxSize      int64
-	maxAge       time.Duration
-	currentFile  *os.File
-	currentSize  int64
-}
-
-// NewFileRotatingWriter creates a new rotating file writer
-func NewFileRotatingWriter(baseFilename string, maxSize int64, maxAge time.Duration) (*FileRotatingWriter, error) {
-	// Ensure directory exists
-	dir := filepath.Dir(baseFilename)
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return nil, fmt.Errorf("failed to create log directory: %w", err)
-	}
-
-	frw := &FileRotatingWriter{
-		baseFilename: baseFilename,
-		maxSize:      maxSize,
-		maxAge:       maxAge,
-	}
-
-	if err := frw.openFile(); err != nil {
-		return nil, err
-	}
-
-	return frw, nil
-}
-
-// Write implements io.Writer
-func (frw *FileRotatingWriter) Write(p []byte) (n int, err error) {
-	// Check if rotation is needed
-	if frw.needsRotation(len(p)) {
-		if err := frw.rotate(); err != nil {
-			return 0, err
-		}
-	}
-
-	n, err = frw.currentFile.Write(p)
-	frw.currentSize += int64(n)
-	return n, err
-}
-
-// Close closes the current file
-func (frw *FileRotatingWriter) Close() error {
-	if frw.currentFile != nil {
-		return frw.currentFile.Close()
-	}
-	return nil
-}
-
-// needsRotation checks if the file needs to be rotated
-func (frw *FileRotatingWriter) needsRotation(writeSize int) bool {
-	if frw.currentFile == nil {
-		return false
-	}
-
-	// Check size limit
-	if frw.currentSize+int64(writeSize) > frw.maxSize {
-		return true
-	}
-
-	// Check age limit
-	if stat, err := frw.currentFile.Stat(); err == nil {
-		if time.Since(stat.ModTime()) > frw.maxAge {
-			return true
-		}
-	}
-
-	return false
-}
-
-// rotate rotates the current log file
-func (frw *FileRotatingWriter) rotate() error {
-	// Close current file
-	if frw.currentFile != nil {
-		frw.currentFile.Close()
-	}
-
-	// Rename current file with timestamp
-	timestamp := time.Now().Format("20060102-150405")
-	rotatedName := fmt.Sprintf("%s.%s", frw.baseFilename, timestamp)
-
-	if _, err := os.Stat(frw.baseFilename); err == nil {
-		if err := os.Rename(frw.baseFilename, rotatedName); err != nil {
-			return fmt.Errorf("failed to rotate log file: %w", err)
-		}
-	}
-
-	// Open new file
-	return frw.openFile()
-}
-
-// openFile opens a new log file
-func (frw *FileRotatingWriter) openFile() error {
-	file, err := os.OpenFile(frw.baseFilename, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
-	if err != nil {
-		return fmt.Errorf("failed to open log file: %w", err)
-	}
-
-	frw.currentFile = file
-	frw.currentSize = 0
-
-	// Get current file size
-	if stat, err := file.Stat(); err == nil {
-		frw.currentSize = stat.Size()
-	}
-
-	return nil
-}
-
-// Global logger instance
-var defaultLogger *Logger
-
-// SetupGlobalLogger initializes the global logger
-func SetupGlobalLogger(config LoggerConfig) {
-	defaultLogger = NewLogger(config)
-}
-
-// Global logging functions that use the default logger
-func Debug(msg string, args ...interface{}) {
-	if defaultLogger != nil {
-		defaultLogger.Debug(msg, args...)
-	}
-}
-
-func Info(msg string, args ...interface{}) {
-	if defaultLogger != nil {
-		defaultLogger.Info(msg, args...)
-	}
-}
-
-func Warn(msg string, args ...interface{}) {
-	if defaultLogger != nil {
-		defaultLogger.Warn(msg, args...)
-	}
-}
-
-func Error(msg string, args ...interface{}) {
-	if defaultLogger != nil {
-		defaultLogger.Error(msg, args...)
-	}
-}
-
-func Fatal(msg string, args ...interface{}) {
-	if defaultLogger != nil {
-		defaultLogger.Fatal(msg, args...)
-	}
+// LogOrchestratorEvent logs scan orchestrator events
+func LogOrchestratorEvent(event string, scanID uint, completed, total int) {
+	Debug("Orchestrator event",
+		zap.String("event", event),
+		zap.Uint("scan_id", scanID),
+		zap.Int("completed", completed),
+		zap.Int("total", total),
+	)
 }

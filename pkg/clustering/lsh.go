@@ -2,7 +2,9 @@ package clustering
 
 import (
 	"fmt"
+	"log"
 	"math/bits"
+	"strconv"
 
 	"github.com/szehnder/imagehoarder/pkg/models"
 )
@@ -64,7 +66,9 @@ func (lsh *LSHIndex) Add(imageRef ImageRef) {
 
 // getBucketKey extracts bucket key using hash function
 func (lsh *LSHIndex) getBucketKey(hash uint64, hashFunc HashFunction) string {
-	extracted := (hash & hashFunc.mask) >> (64 - hashFunc.bits)
+	// Extract the bits using the mask, then shift to get the offset position
+	// The mask is already positioned at the correct offset (see createMask)
+	extracted := hash & hashFunc.mask
 	return fmt.Sprintf("%x", extracted)
 }
 
@@ -151,10 +155,14 @@ func FromImageFiles(images []models.ImageFile) []ImageRef {
 	refs := make([]ImageRef, 0, len(images))
 	for _, img := range images {
 		if !img.ImageHash.IsZero() {
-			hashValue, _ := img.ImageHash.Float64()
+			hashValue, err := strconv.ParseUint(img.ImageHash.String(), 10, 64)
+			if err != nil {
+				log.Printf("Warning: failed to parse hash for image %d: %v", img.ID, err)
+				continue
+			}
 			refs = append(refs, ImageRef{
 				ID:   img.ID,
-				Hash: uint64(hashValue),
+				Hash: hashValue,
 			})
 		}
 	}

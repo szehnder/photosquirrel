@@ -683,5 +683,28 @@ ALTER TABLE duplicate_clusters ADD COLUMN status TEXT DEFAULT 'pending';
 CREATE INDEX IF NOT EXISTS idx_duplicate_clusters_status ON duplicate_clusters(status);
 			`,
 		},
+		{
+			Version:     7,
+			Name:        "flagged_images",
+			Description: "Add flagged images table for saving important images",
+			SQL: `
+-- Flagged Images table
+CREATE TABLE IF NOT EXISTS flagged_images (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    image_file_id INTEGER NOT NULL,
+    flagged_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    notes TEXT,
+    tags TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (image_file_id) REFERENCES image_files(id) ON DELETE CASCADE,
+    UNIQUE(image_file_id)
+);
+
+-- Indexes for performance
+CREATE INDEX IF NOT EXISTS idx_flagged_images_flagged_at ON flagged_images(flagged_at);
+CREATE INDEX IF NOT EXISTS idx_flagged_images_image_file_id ON flagged_images(image_file_id);
+			`,
+		},
 	}
 }
