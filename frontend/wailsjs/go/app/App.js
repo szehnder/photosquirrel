@@ -50,6 +50,10 @@ export function ExecuteTerminalCommand(arg1) {
   return window['go']['app']['App']['ExecuteTerminalCommand'](arg1);
 }
 
+export function FlagImage(arg1, arg2, arg3) {
+  return window['go']['app']['App']['FlagImage'](arg1, arg2, arg3);
+}
+
 export function GetActiveScan() {
   return window['go']['app']['App']['GetActiveScan']();
 }
@@ -88,6 +92,14 @@ export function GetDuplicateClusters(arg1) {
 
 export function GetDuplicateClustersWithFilter(arg1, arg2) {
   return window['go']['app']['App']['GetDuplicateClustersWithFilter'](arg1, arg2);
+}
+
+export function GetFlaggedImages() {
+  return window['go']['app']['App']['GetFlaggedImages']();
+}
+
+export function GetFlaggedImagesCount() {
+  return window['go']['app']['App']['GetFlaggedImagesCount']();
 }
 
 export function GetImageClassification(arg1) {
@@ -162,6 +174,10 @@ export function IgnorePotentialMatch(arg1) {
   return window['go']['app']['App']['IgnorePotentialMatch'](arg1);
 }
 
+export function IsFlagged(arg1) {
+  return window['go']['app']['App']['IsFlagged'](arg1);
+}
+
 export function OpenAsyncMon() {
   return window['go']['app']['App']['OpenAsyncMon']();
 }
@@ -224,4 +240,16 @@ export function StopFixedTerminalSession(arg1) {
 
 export function TestClassificationConnection() {
   return window['go']['app']['App']['TestClassificationConnection']();
+}
+
+export function UnflagImage(arg1) {
+  return window['go']['app']['App']['UnflagImage'](arg1);
+}
+
+export function UpdateFlaggedImageNotes(arg1, arg2) {
+  return window['go']['app']['App']['UpdateFlaggedImageNotes'](arg1, arg2);
+}
+
+export function UpdateFlaggedImageTags(arg1, arg2) {
+  return window['go']['app']['App']['UpdateFlaggedImageTags'](arg1, arg2);
 }

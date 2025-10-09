@@ -30,6 +30,8 @@ export function EnqueueImageComparison(arg1:number,arg2:number,arg3:string,arg4:
 
 export function ExecuteTerminalCommand(arg1:string):Promise<string>;
 
+export function FlagImage(arg1:number,arg2:string,arg3:Array<string>):Promise<models.FlaggedImage>;
+
 export function GetActiveScan():Promise<models.ScanPass>;
 
 export function GetClassificationConfig():Promise<models.ClassificationConfig>;
@@ -49,6 +51,10 @@ export function GetDefaultModelsForProvider(arg1:string):Promise<Array<string>>;
 export function GetDuplicateClusters(arg1:number):Promise<Array<app.ClusterSummary>>;
 
 export function GetDuplicateClustersWithFilter(arg1:number,arg2:boolean):Promise<Array<app.ClusterSummary>>;
+
+export function GetFlaggedImages():Promise<Array<models.FlaggedImage>>;
+
+export function GetFlaggedImagesCount():Promise<number>;
 
 export function GetImageClassification(arg1:number):Promise<string>;
 
@@ -86,6 +92,8 @@ export function HandleDuplicateDecision(arg1:number,arg2:string):Promise<void>;
 
 export function IgnorePotentialMatch(arg1:number):Promise<void>;
 
+export function IsFlagged(arg1:number):Promise<boolean>;
+
 export function OpenAsyncMon():Promise<void>;
 
 export function OpenDirectoryDialog():Promise<string>;
@@ -117,3 +125,9 @@ export function StartScanSync(arg1:string,arg2:any,arg3:any):Promise<void>;
 export function StopFixedTerminalSession(arg1:string):Promise<void>;
 
 export function TestClassificationConnection():Promise<void>;
+
+export function UnflagImage(arg1:number):Promise<void>;
+
+export function UpdateFlaggedImageNotes(arg1:number,arg2:string):Promise<void>;
+
+export function UpdateFlaggedImageTags(arg1:number,arg2:Array<string>):Promise<void>;

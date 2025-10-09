@@ -2067,3 +2067,93 @@ func (a *App) GetRuntimeConfig() RuntimeConfig {
 
 	return config
 }
+
+// Image Flagging API methods
+
+// FlagImage marks an image as flagged with optional notes and tags
+func (a *App) FlagImage(imageFileID uint, notes string, tags []string) (*models.FlaggedImage, error) {
+	dao := do.MustInvoke[interfaces.FlaggedImageDAO](a.injector)
+
+	log.Printf("Flagging image ID: %d", imageFileID)
+
+	flagged, err := dao.FlagImage(imageFileID, notes, tags)
+	if err != nil {
+		log.Printf("Failed to flag image: %v", err)
+		return nil, err
+	}
+
+	return flagged, nil
+}
+
+// UnflagImage removes the flag from an image
+func (a *App) UnflagImage(imageFileID uint) error {
+	dao := do.MustInvoke[interfaces.FlaggedImageDAO](a.injector)
+
+	log.Printf("Unflagging image ID: %d", imageFileID)
+
+	err := dao.UnflagImage(imageFileID)
+	if err != nil {
+		log.Printf("Failed to unflag image: %v", err)
+		return err
+	}
+
+	return nil
+}
+
+// UpdateFlaggedImageNotes updates the notes for a flagged image
+func (a *App) UpdateFlaggedImageNotes(imageFileID uint, notes string) error {
+	dao := do.MustInvoke[interfaces.FlaggedImageDAO](a.injector)
+
+	err := dao.UpdateFlaggedImageNotes(imageFileID, notes)
+	if err != nil {
+		log.Printf("Failed to update notes: %v", err)
+		return err
+	}
+
+	return nil
+}
+
+// UpdateFlaggedImageTags updates the tags for a flagged image
+func (a *App) UpdateFlaggedImageTags(imageFileID uint, tags []string) error {
+	dao := do.MustInvoke[interfaces.FlaggedImageDAO](a.injector)
+
+	err := dao.UpdateFlaggedImageTags(imageFileID, tags)
+	if err != nil {
+		log.Printf("Failed to update tags: %v", err)
+		return err
+	}
+
+	return nil
+}
+
+// GetFlaggedImages retrieves all flagged images with full details
+func (a *App) GetFlaggedImages() ([]models.FlaggedImage, error) {
+	dao := do.MustInvoke[interfaces.FlaggedImageDAO](a.injector)
+
+	flagged, err := dao.GetAllFlaggedImages()
+	if err != nil {
+		log.Printf("Failed to get flagged images: %v", err)
+		return nil, err
+	}
+
+	log.Printf("Retrieved %d flagged images", len(flagged))
+	return flagged, nil
+}
+
+// GetFlaggedImagesCount returns the count of flagged images
+func (a *App) GetFlaggedImagesCount() (int, error) {
+	dao := do.MustInvoke[interfaces.FlaggedImageDAO](a.injector)
+
+	flagged, err := dao.GetAllFlaggedImages()
+	if err != nil {
+		return 0, err
+	}
+
+	return len(flagged), nil
+}
+
+// IsFlagged checks if an image is flagged
+func (a *App) IsFlagged(imageFileID uint) (bool, error) {
+	dao := do.MustInvoke[interfaces.FlaggedImageDAO](a.injector)
+	return dao.IsFlagged(imageFileID)
+}

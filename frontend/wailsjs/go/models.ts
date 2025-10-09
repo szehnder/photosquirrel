@@ -362,6 +362,7 @@ export namespace models {
 	    aspect_ratio?: any;
 	    status: string;
 	    classification?: string;
+	    is_flagged: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ImageFile(source);
@@ -391,6 +392,7 @@ export namespace models {
 	        this.aspect_ratio = this.convertValues(source["aspect_ratio"], null);
 	        this.status = source["status"];
 	        this.classification = source["classification"];
+	        this.is_flagged = source["is_flagged"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -487,6 +489,53 @@ export namespace models {
 		}
 	}
 	
+	export class FlaggedImage {
+	    id: number;
+	    image_file_id: number;
+	    image_file?: ImageFile;
+	    // Go type: time
+	    flagged_at: any;
+	    notes: string;
+	    tags: string;
+	    // Go type: time
+	    created_at: any;
+	    // Go type: time
+	    updated_at: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new FlaggedImage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.image_file_id = source["image_file_id"];
+	        this.image_file = this.convertValues(source["image_file"], ImageFile);
+	        this.flagged_at = this.convertValues(source["flagged_at"], null);
+	        this.notes = source["notes"];
+	        this.tags = source["tags"];
+	        this.created_at = this.convertValues(source["created_at"], null);
+	        this.updated_at = this.convertValues(source["updated_at"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class GetScanImagesResponse {
 	    images: ImageFile[];
 	    total: number;
