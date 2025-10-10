@@ -8,8 +8,13 @@
 	import { createEventDispatcher } from 'svelte';
 	import type { services } from '../../wailsjs/go/models';
 
-	export let isOpen = $state(false);
-	export let selectedImageIds: number[] | null = null; // null means all
+	let {
+		isOpen = $bindable(false),
+		selectedImageIds = null
+	}: {
+		isOpen?: boolean;
+		selectedImageIds?: number[] | null;
+	} = $props();
 
 	let exportPath = $state('');
 	let useDefaultPath = $state(true);

@@ -4,7 +4,7 @@
 	import FlagButton from './FlagButton.svelte';
 	import ExportDialog from './ExportDialog.svelte';
 
-	export let isOpen = $state(false);
+	let { isOpen = $bindable(false) } = $props();
 
 	let flaggedImages = $state<models.FlaggedImage[]>([]);
 	let isLoading = $state(false);

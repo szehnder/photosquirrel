@@ -2,10 +2,17 @@
 	import { FlagImage, UnflagImage, IsFlagged } from '../../wailsjs/go/app/App';
 	import { createEventDispatcher } from 'svelte';
 
-	export let imageFileId: number;
-	export let initialFlagged: boolean = false;
-	export let showLabel: boolean = false;
-	export let size: 'sm' | 'md' | 'lg' = 'md';
+	let {
+		imageFileId,
+		initialFlagged = false,
+		showLabel = false,
+		size = 'md'
+	}: {
+		imageFileId: number;
+		initialFlagged?: boolean;
+		showLabel?: boolean;
+		size?: 'sm' | 'md' | 'lg';
+	} = $props();
 
 	let isFlagged = $state(initialFlagged);
 	let isLoading = $state(false);
