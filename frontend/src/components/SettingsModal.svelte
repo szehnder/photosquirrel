@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { GetSettings, SaveSettings, GetClassificationConfig, SaveClassificationConfig, TestClassificationConnection, GetClassificationProviders, GetDefaultModelsForProvider, GetDataResetInfo, GetDataResetConfirmation, PerformDataReset } from '../../wailsjs/go/app/App.js';
+	import { GetSettings, SaveSettings, GetClassificationConfig, SaveClassificationConfig, TestClassificationConnection, GetClassificationProviders, GetDefaultModelsForProvider, GetDataResetInfo, GetDataResetConfirmation, PerformDataReset, GetDefaultExportPath, SetDefaultExportPath, OpenDirectoryDialog } from '../../wailsjs/go/app/App.js';
 	import { models, database } from '../../wailsjs/go/models';
 
 	type AppSettings = models.AppSettings;
@@ -36,6 +36,7 @@
 	let model = '';
 	let maxRetries = 3;
 	let timeout = 30;
+	let defaultExportPath = '';
 
 	onMount(async () => {
 		if (isOpen) {
@@ -56,15 +57,17 @@
 			loading = true;
 			error = null;
 
-			const [settingsData, classificationData, providers] = await Promise.all([
+			const [settingsData, classificationData, providers, exportPath] = await Promise.all([
 				GetSettings(),
 				GetClassificationConfig(),
-				GetClassificationProviders()
+				GetClassificationProviders(),
+				GetDefaultExportPath()
 			]);
 
 			settings = settingsData;
 			classificationConfig = classificationData;
 			availableProviders = providers;
+			defaultExportPath = exportPath;
 
 			// Populate form data
 			provider = classificationData.provider || 'ollama';
@@ -107,7 +110,10 @@
 				timeout
 			};
 
-			await SaveClassificationConfig(newConfig);
+			await Promise.all([
+				SaveClassificationConfig(newConfig),
+				SetDefaultExportPath(defaultExportPath)
+			]);
 
 			// Show success message
 			testResult = { success: true, message: 'Settings saved successfully!' };
@@ -206,6 +212,17 @@
 	function cancelReset() {
 		showResetConfirmation = false;
 		resetInfo = null;
+	}
+
+	async function handleBrowseExportPath() {
+		try {
+			const path = await OpenDirectoryDialog();
+			if (path) {
+				defaultExportPath = path;
+			}
+		} catch (err) {
+			console.error('Error opening directory dialog:', err);
+		}
 	}
 
 	function close() {
@@ -409,6 +426,40 @@
 								</div>
 							</div>
 						{/if}
+
+						<!-- Export Settings Section -->
+						<div class="pt-6 border-t border-gray-200 dark:border-gray-600">
+							<h3 class="text-lg font-medium text-gray-900 dark:text-white mb-4">
+								📂 Export Settings
+							</h3>
+							<p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
+								Configure where flagged images are exported when you save them.
+							</p>
+
+							<div>
+								<label for="exportPath" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+									Default Export Folder
+								</label>
+								<div class="flex space-x-2">
+									<input
+										id="exportPath"
+										type="text"
+										bind:value={defaultExportPath}
+										placeholder="./flagged_exports"
+										class="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-400"
+									/>
+									<button
+										on:click={handleBrowseExportPath}
+										class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
+									>
+										Browse...
+									</button>
+								</div>
+								<p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+									Path where flagged images will be copied. Can be absolute or relative to the application directory.
+								</p>
+							</div>
+						</div>
 
 						<!-- Data Management Section -->
 						<div class="pt-6 border-t border-gray-200 dark:border-gray-600">
