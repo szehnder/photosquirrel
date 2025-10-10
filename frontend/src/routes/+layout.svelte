@@ -6,15 +6,19 @@
     import NewScanModal from '../components/NewScanModal.svelte';
     import SettingsModal from '../components/SettingsModal.svelte';
     import TestRunner from '../components/TestRunner.svelte';
+    import FlaggedCountBadge from '../components/FlaggedCountBadge.svelte';
+    import FlaggedImagesModal from '../components/FlaggedImagesModal.svelte';
     import { StartScan, GetScanPasses } from '../../wailsjs/go/app/App.js';
     import logo from '../assets/symbol.png';
 
     let isDarkMode = false;
     let showScanModal = false;
     let showSettingsModal = false;
+    let showFlaggedModal = false;
     let showMonitorDropdown = false;
     let selectedFolder = '';
     let recentScans = [];
+    let flaggedCountBadge;
 
     onMount(() => {
         // Check for saved theme preference or system preference
@@ -65,6 +69,18 @@
 
     function closeSettingsModal() {
         showSettingsModal = false;
+    }
+
+    function openFlaggedModal() {
+        showFlaggedModal = true;
+    }
+
+    function closeFlaggedModal() {
+        showFlaggedModal = false;
+        // Refresh the badge count after closing
+        if (flaggedCountBadge) {
+            flaggedCountBadge.refresh();
+        }
     }
 
     function toggleMonitorDropdown() {
@@ -159,6 +175,12 @@
 
             <!-- Utility Controls -->
             <div class="nav-section utility-nav">
+                <!-- Flagged Images Badge -->
+                <FlaggedCountBadge
+                    bind:this={flaggedCountBadge}
+                    on:click={openFlaggedModal}
+                />
+
                 <!-- Monitor Dropdown -->
                 <div class="monitor-dropdown-container">
                     <button
@@ -266,6 +288,10 @@
 
 {#if showSettingsModal}
     <SettingsModal bind:isOpen={showSettingsModal} />
+{/if}
+
+{#if showFlaggedModal}
+    <FlaggedImagesModal bind:isOpen={showFlaggedModal} />
 {/if}
 
 <!-- Test Runner (only shows in test mode) -->
