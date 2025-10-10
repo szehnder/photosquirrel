@@ -2,6 +2,7 @@
     import { models } from '../../wailsjs/go/models';
     import { formatFileSize } from '../lib/utils';
     import AdvancedConfidenceDisplay from './AdvancedConfidenceDisplay.svelte';
+    import FlagButton from './FlagButton.svelte';
 
     export let match: models.PotentialMatchDetails;
     export let onClose: () => void;
@@ -94,7 +95,12 @@
                         {:else}
                             <span class="text-gray-500">No preview</span>
                         {/if}
-                        
+
+                        <!-- Flag Button -->
+                        <div class="absolute top-2 left-2">
+                            <FlagButton imageFileId={match.target_id} size="lg" />
+                        </div>
+
                         <!-- Selection indicator -->
                         {#if decision === 'keep-original' || decision === 'keep-both'}
                             <div class="absolute top-2 right-2 {decision === 'keep-both' ? 'bg-blue-500' : 'bg-green-500'} text-white rounded-full p-1 shadow-lg">
@@ -154,7 +160,12 @@
                         {:else}
                             <span class="text-gray-500">No preview</span>
                         {/if}
-                        
+
+                        <!-- Flag Button -->
+                        <div class="absolute top-2 left-2">
+                            <FlagButton imageFileId={match.match_id} size="lg" />
+                        </div>
+
                         <!-- Selection indicator -->
                         {#if decision === 'keep-match' || decision === 'keep-both'}
                             <div class="absolute top-2 right-2 {decision === 'keep-both' ? 'bg-blue-500' : 'bg-green-500'} text-white rounded-full p-1 shadow-lg">
