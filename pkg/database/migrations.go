@@ -715,5 +715,20 @@ CREATE INDEX IF NOT EXISTS idx_flagged_images_image_file_id ON flagged_images(im
 ALTER TABLE app_settings ADD COLUMN default_flagged_export_path TEXT DEFAULT './flagged_exports';
 			`,
 		},
+		{
+			Version:     9,
+			Name:        "flagged_images_export_tracking",
+			Description: "Add export tracking fields to flagged_images table",
+			SQL: `
+-- Add exported_at column to track when an image was exported
+ALTER TABLE flagged_images ADD COLUMN exported_at DATETIME DEFAULT NULL;
+
+-- Add export_path column to track where an image was exported
+ALTER TABLE flagged_images ADD COLUMN export_path TEXT;
+
+-- Create index for faster filtering by export status
+CREATE INDEX IF NOT EXISTS idx_flagged_images_exported_at ON flagged_images(exported_at);
+			`,
+		},
 	}
 }

@@ -2159,6 +2159,12 @@ func (a *App) IsFlagged(imageFileID uint) (bool, error) {
 	return dao.IsFlagged(imageFileID)
 }
 
+// GetFlaggedImageDetails retrieves the flagged image details including export status
+func (a *App) GetFlaggedImageDetails(imageFileID uint) (*models.FlaggedImage, error) {
+	dao := do.MustInvoke[interfaces.FlaggedImageDAO](a.injector)
+	return dao.GetFlaggedImage(imageFileID)
+}
+
 // Export Settings API methods
 
 // GetDefaultExportPath returns the configured default export path
@@ -2175,7 +2181,13 @@ func (a *App) GetDefaultExportPath() (string, error) {
 	}
 
 	if settings.DefaultFlaggedExportPath == "" {
-		return "./flagged_exports", nil
+		// Default to OS Downloads folder
+		homeDir, err := os.UserHomeDir()
+		if err != nil {
+			log.Printf("Warning: Failed to get user home directory: %v, using fallback", err)
+			return "./flagged_exports", nil
+		}
+		return filepath.Join(homeDir, "Downloads", "PhotoSquirrel-Exports"), nil
 	}
 
 	return settings.DefaultFlaggedExportPath, nil

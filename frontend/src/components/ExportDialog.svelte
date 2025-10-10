@@ -71,13 +71,21 @@
 			// Count successes
 			const successCount = results.filter((r: services.ExportResult) => r.success).length;
 
-			if (successCount === results.length) {
-				// All successful
-				setTimeout(() => {
-					isOpen = false;
-					dispatch('complete', { results });
-				}, 2000);
+			// Images are now marked as exported in the backend automatically
+			// Dispatch window event to update UI
+			if (successCount > 0) {
+				window.dispatchEvent(new CustomEvent('favoriteChanged'));
 			}
+
+			// Close dialog and dispatch complete event with success count
+			setTimeout(() => {
+				isOpen = false;
+				dispatch('complete', {
+					results,
+					successCount,
+					exportPath
+				});
+			}, 2000);
 		} catch (err: any) {
 			error = err.message || 'Export failed';
 			console.error('Export error:', err);

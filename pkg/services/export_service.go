@@ -121,6 +121,12 @@ func (s *ExportService) exportSingleImage(flagged models.FlaggedImage, opts Expo
 		}
 	}
 
+	// Mark image as exported in the database
+	if err := s.flaggedImageDAO.MarkAsExported(flagged.ImageFileID, opts.DestinationPath); err != nil {
+		log.Printf("Warning: Failed to mark image as exported: %v", err)
+		// Don't fail the export for this
+	}
+
 	result.Success = true
 	return result
 }

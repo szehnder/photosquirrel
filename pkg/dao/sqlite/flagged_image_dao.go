@@ -123,3 +123,22 @@ func (d *FlaggedImageDAO) IsFlagged(imageFileID uint) (bool, error) {
 	}
 	return count > 0, nil
 }
+
+// MarkAsExported marks a flagged image as exported with timestamp and path
+func (d *FlaggedImageDAO) MarkAsExported(imageFileID uint, exportPath string) error {
+	now := time.Now()
+	result := d.db.Model(&models.FlaggedImage{}).
+		Where("image_file_id = ?", imageFileID).
+		Updates(map[string]interface{}{
+			"exported_at": now,
+			"export_path": exportPath,
+		})
+
+	if result.Error != nil {
+		return fmt.Errorf("failed to mark image as exported: %w", result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return fmt.Errorf("image not flagged")
+	}
+	return nil
+}

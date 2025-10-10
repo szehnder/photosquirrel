@@ -67,7 +67,7 @@
             accessorKey: 'size',
             cell: info => {
                 const size = info.getValue() as number;
-                return `<span class="font-medium text-blue-600">${size} images</span>`;
+                return `<span class="cluster-size-text">${size} images</span>`;
             }
         },
         {
@@ -86,7 +86,7 @@
             cell: info => {
                 const status = info.getValue() as string;
                 if (status === 'resolved') {
-                    return `<span class="text-green-600 font-medium">✓ Resolved</span>`;
+                    return `<span class="text-green-600 dark:text-green-400 font-medium">✓ Resolved</span>`;
                 }
                 return 'Pending';
             }
@@ -172,11 +172,11 @@
 
                 switch (match.decision_type) {
                     case 'keep-original':
-                        return `<span class="text-green-600 font-medium">✓ Original Kept</span>`;
+                        return `<span class="text-green-600 dark:text-green-400 font-medium">✓ Original Kept</span>`;
                     case 'keep-match':
-                        return `<span class="text-green-600 font-medium">✓ Match Kept</span>`;
+                        return `<span class="text-green-600 dark:text-green-400 font-medium">✓ Match Kept</span>`;
                     case 'keep-both':
-                        return `<span class="text-blue-600 font-medium">✓ Both Kept</span>`;
+                        return `<span class="text-blue-600 dark:text-blue-400 font-medium">✓ Both Kept</span>`;
                     default:
                         return 'Pending';
                 }
@@ -340,6 +340,16 @@
 
     :global(.dark-theme) .loading-text {
         color: #9ca3af;
+    }
+
+    /* Cluster size text styling */
+    :global(.cluster-size-text) {
+        font-weight: 500;
+        color: #1f2937;
+    }
+
+    :global(.dark-theme .cluster-size-text) {
+        color: #e5e7eb;
     }
 
     /* Row styling */
