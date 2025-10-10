@@ -13,6 +13,7 @@ An ADR is a document that captures an important architectural decision made alon
 - [ADR-003: Flagged Images Backend API](./ADR-003-flagged-images-backend-api.md)
 - [ADR-004: Export Folder Settings](./ADR-004-export-folder-settings.md)
 - [ADR-005: Export Service Implementation](./ADR-005-export-service-implementation.md)
+- [ADR-006: Flagged Images Frontend UI](./ADR-006-flagged-images-frontend-ui.md)
 
 ---
 
