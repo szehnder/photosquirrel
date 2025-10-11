@@ -1,0 +1,10 @@
+{
+  "instructions": [
+    "After making significant architectural changes, create an ADR following the guidelines in docs/adr/adr-instructions.md",
+    "Always read docs/adr/adr-instructions.md before creating ADRs to ensure consistency"
+  ],
+  "context_files": [
+    "docs/adr/adr-instructions.md",
+    "docs/adr/README.md"
+  ]
+}
