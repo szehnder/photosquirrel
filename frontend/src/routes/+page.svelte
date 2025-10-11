@@ -10,6 +10,7 @@
     import Toast from '../components/Toast.svelte';
     import ImageDetailsModal from '../components/ImageDetailsModal.svelte';
     import WelcomeModal from '../components/WelcomeModal.svelte';
+    import FlagButton from '../components/FlagButton.svelte';
     import ScanProgressIndicator from '../components/ScanProgressIndicator.svelte';
     import ScanConsoleModal from '../components/ScanConsoleModal.svelte';
     import DuplicateDetectionGuide from '../components/DuplicateDetectionGuide.svelte';
@@ -719,17 +720,17 @@
                     class="scan-selector-btn {showScanDropdown ? 'active' : ''}"
                     on:click={() => showScanDropdown = !showScanDropdown}
                 >
-                    <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #111827;">
+                    <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                     </svg>
-                    <span class="scan-selector-text" style="color: #111827;">
+                    <span class="scan-selector-text">
                         {#if selectedScan}
                             {selectedScan.target.split('/').pop() || selectedScan.target} - {formatDate(selectedScan.start_time)}
                         {:else}
                             Select a scan...
                         {/if}
                     </span>
-                    <svg class="dropdown-arrow flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #111827;">
+                    <svg class="dropdown-arrow flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                     </svg>
                 </button>
@@ -827,20 +828,20 @@
 
     <!-- Cluster Details Modal -->
     {#if showClusterDetails && clusterDetails}
-    <div class="fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-6xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+    <div class="cluster-modal-overlay">
+        <div class="cluster-modal-content">
             <!-- Header -->
-            <div class="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
+            <div class="cluster-modal-header">
                 <div>
-                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
+                    <h2 class="cluster-modal-title">
                         Cluster {clusterDetails.cluster_id} - {clusterDetails.members.length} Images
                     </h2>
-                    <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                    <p class="cluster-modal-subtitle">
                         Click an image to select which one to keep
                     </p>
                 </div>
                 <button
-                    class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                    class="cluster-close-button"
                     on:click={closeClusterDetails}
                 >
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -850,8 +851,8 @@
             </div>
 
             <!-- Body -->
-            <div class="flex-1 overflow-y-auto p-6">
-                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            <div class="cluster-modal-body">
+                <div class="cluster-images-grid">
                     {#each clusterDetails.members.sort((a, b) => b.ID === clusterDetails.recommended_id ? 1 : a.ID === clusterDetails.recommended_id ? -1 : 0) as image}
                         {@const isRecommended = image.ID === clusterDetails.recommended_id}
                         {@const isSelected = image.ID === selectedImageToKeep}
@@ -860,28 +861,30 @@
                         {@const hasExif = image.exif_data && image.exif_data.length > 0}
 
                         <button
-                            class="border rounded-lg p-3 transition-all text-left w-full {isSelected ? 'border-blue-500 dark:border-blue-400 border-2 bg-blue-50 dark:bg-blue-900/20 shadow-lg' : isRecommended ? 'border-green-500 dark:border-green-400 border-2 bg-green-50 dark:bg-green-900/20 hover:shadow-lg' : 'border-gray-200 dark:border-gray-700 hover:shadow-lg hover:border-gray-300 dark:hover:border-gray-600'}"
+                            class="cluster-image-card {isSelected ? 'selected' : isRecommended ? 'recommended' : ''}"
                             on:click={() => selectedImageToKeep = image.ID}
                         >
-                            <!-- Selected Badge -->
-                            {#if isSelected}
-                                <div class="mb-2 flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400">
-                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-                                    </svg>
-                                    SELECTED TO KEEP
-                                </div>
-                            {:else if isRecommended}
-                                <div class="mb-2 flex items-center gap-1 text-xs font-semibold text-green-600 dark:text-green-400">
-                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-                                    </svg>
-                                    RECOMMENDED
-                                </div>
-                            {/if}
+                            <!-- Badge Container - Fixed height to prevent layout shift -->
+                            <div class="cluster-image-badge-container">
+                                {#if isSelected}
+                                    <div class="cluster-image-badge selected">
+                                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                                        </svg>
+                                        SELECTED TO KEEP
+                                    </div>
+                                {:else if isRecommended}
+                                    <div class="cluster-image-badge recommended">
+                                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                                        </svg>
+                                        RECOMMENDED
+                                    </div>
+                                {/if}
+                            </div>
 
                             <!-- Image Thumbnail -->
-                            <div class="aspect-square bg-gray-100 dark:bg-gray-700 rounded mb-2 flex items-center justify-center overflow-hidden {isSelected ? 'ring-2 ring-blue-500 dark:ring-blue-400' : isRecommended ? 'ring-2 ring-green-500 dark:ring-green-400' : ''}">
+                            <div class="cluster-image-thumbnail {isSelected ? 'selected' : isRecommended ? 'recommended' : ''}">
                                 {#if image.thumbnail_base64}
                                     <img
                                         src="data:image/jpeg;base64,{image.thumbnail_base64}"
@@ -889,29 +892,36 @@
                                         class="w-full h-full object-cover"
                                     />
                                 {:else}
-                                    <span class="text-gray-400">No thumbnail</span>
+                                    <span class="cluster-no-thumbnail">No thumbnail</span>
                                 {/if}
+
+                                <!-- Flag Button -->
+                                <div class="cluster-flag-button-container" on:click|stopPropagation>
+                                    <div class="cluster-flag-button-wrapper">
+                                        <FlagButton imageFileId={image.ID} size="md" />
+                                    </div>
+                                </div>
                             </div>
 
                             <!-- Filename -->
-                            <div class="text-xs font-medium text-gray-700 dark:text-gray-300 truncate mb-1" title={image.filename}>
+                            <div class="cluster-image-filename" title={image.filename}>
                                 {image.filename}
                             </div>
 
                             <!-- Quality Metrics -->
-                            <div class="space-y-1">
-                                <div class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-400">
+                            <div class="cluster-image-metrics">
+                                <div class="cluster-metric">
                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                                     </svg>
                                     <span>{resolution}</span>
                                     {#if megapixels}
-                                        <span class="text-gray-500">•</span>
+                                        <span class="cluster-metric-separator">•</span>
                                         <span>{megapixels}</span>
                                     {/if}
                                 </div>
 
-                                <div class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-400">
+                                <div class="cluster-metric">
                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
                                     </svg>
@@ -919,7 +929,7 @@
                                 </div>
 
                                 {#if hasExif}
-                                    <div class="flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
+                                    <div class="cluster-metric exif">
                                         <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
                                             <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
                                         </svg>
@@ -933,14 +943,14 @@
             </div>
 
             <!-- Footer -->
-            <div class="p-6 border-t border-gray-200 dark:border-gray-700">
-                <div class="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                    <span class="inline-block mr-4">🟢 Green = Recommended (highest quality)</span>
-                    <span class="inline-block">🔵 Blue = Currently selected</span>
+            <div class="cluster-modal-footer">
+                <div class="cluster-modal-legend">
+                    <span class="cluster-legend-item">🟢 Green = Recommended (highest quality)</span>
+                    <span class="cluster-legend-item">🔵 Blue = Currently selected</span>
                 </div>
-                <div class="flex justify-between items-center gap-3">
+                <div class="cluster-modal-actions">
                     <button
-                        class="px-6 py-2.5 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-lg font-semibold hover:from-green-700 hover:to-green-800 transition-all shadow-md hover:shadow-lg flex items-center gap-2"
+                        class="cluster-action-button archive"
                         on:click={handleArchiveCluster}
                     >
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -949,7 +959,7 @@
                         Keep Selected & Archive Others
                     </button>
                     <button
-                        class="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
+                        class="cluster-action-button cancel"
                         on:click={closeClusterDetails}
                     >
                         Cancel
@@ -1600,5 +1610,368 @@
     .controls-wrapper select {
         min-width: 200px;
         max-width: 400px;
+    }
+
+    /* Cluster Details Modal Styles */
+    .cluster-modal-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        background-color: rgba(0, 0, 0, 0.5);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+    }
+
+    .cluster-modal-content {
+        background-color: white;
+        border-radius: 0.5rem;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        max-width: 72rem;
+        width: 100%;
+        max-height: 90vh;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        z-index: 10001;
+    }
+
+    :global(.dark-theme) .cluster-modal-content {
+        background-color: #1f2937;
+    }
+
+    .cluster-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1.5rem;
+        border-bottom: 1px solid #e5e7eb;
+    }
+
+    :global(.dark-theme) .cluster-modal-header {
+        border-bottom-color: #374151;
+    }
+
+    .cluster-modal-title {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: #111827;
+        margin: 0;
+    }
+
+    :global(.dark-theme) .cluster-modal-title {
+        color: white;
+    }
+
+    .cluster-modal-subtitle {
+        font-size: 0.875rem;
+        color: #6b7280;
+        margin-top: 0.25rem;
+        margin-bottom: 0;
+    }
+
+    :global(.dark-theme) .cluster-modal-subtitle {
+        color: #9ca3af;
+    }
+
+    .cluster-close-button {
+        color: #9ca3af;
+        transition: color 0.2s;
+        background: none;
+        border: none;
+        cursor: pointer;
+        padding: 0;
+    }
+
+    .cluster-close-button:hover {
+        color: #6b7280;
+    }
+
+    :global(.dark-theme) .cluster-close-button:hover {
+        color: #d1d5db;
+    }
+
+    .cluster-modal-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1.5rem;
+    }
+
+    .cluster-images-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1rem;
+    }
+
+    @media (min-width: 768px) {
+        .cluster-images-grid {
+            grid-template-columns: repeat(3, 1fr);
+        }
+    }
+
+    @media (min-width: 1024px) {
+        .cluster-images-grid {
+            grid-template-columns: repeat(4, 1fr);
+        }
+    }
+
+    .cluster-image-card {
+        border: 2px solid #e5e7eb;
+        border-radius: 0.5rem;
+        padding: 0.75rem;
+        transition: all 0.2s;
+        text-align: left;
+        width: 100%;
+        background: transparent;
+        cursor: pointer;
+    }
+
+    .cluster-image-card:hover {
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    }
+
+    :global(.dark-theme) .cluster-image-card {
+        border-color: #374151;
+    }
+
+    .cluster-image-card.selected {
+        border-color: #3b82f6;
+        border-width: 2px;
+        background-color: #eff6ff;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    }
+
+    :global(.dark-theme) .cluster-image-card.selected {
+        border-color: #60a5fa;
+        background-color: rgba(59, 130, 246, 0.2);
+    }
+
+    .cluster-image-card.recommended {
+        border-color: #22c55e;
+        border-width: 2px;
+        background-color: #f0fdf4;
+    }
+
+    .cluster-image-card.recommended:hover {
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    }
+
+    :global(.dark-theme) .cluster-image-card.recommended {
+        border-color: #4ade80;
+        background-color: rgba(34, 197, 94, 0.2);
+    }
+
+    .cluster-image-card:not(.selected):not(.recommended):hover {
+        border-color: #d1d5db;
+    }
+
+    :global(.dark-theme) .cluster-image-card:not(.selected):not(.recommended):hover {
+        border-color: #6b7280;
+    }
+
+    .cluster-image-badge-container {
+        margin-bottom: 0.5rem;
+        height: 1.5rem;
+        display: flex;
+        align-items: center;
+    }
+
+    .cluster-image-badge {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    .cluster-image-badge.selected {
+        color: #2563eb;
+    }
+
+    :global(.dark-theme) .cluster-image-badge.selected {
+        color: #60a5fa;
+    }
+
+    .cluster-image-badge.recommended {
+        color: #16a34a;
+    }
+
+    :global(.dark-theme) .cluster-image-badge.recommended {
+        color: #4ade80;
+    }
+
+    .cluster-image-thumbnail {
+        aspect-ratio: 1;
+        background-color: #f3f4f6;
+        border-radius: 0.25rem;
+        margin-bottom: 0.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        position: relative;
+    }
+
+    :global(.dark-theme) .cluster-image-thumbnail {
+        background-color: #374151;
+    }
+
+    .cluster-image-thumbnail.selected {
+        ring: 2px;
+        ring-color: #3b82f6;
+    }
+
+    :global(.dark-theme) .cluster-image-thumbnail.selected {
+        ring-color: #60a5fa;
+    }
+
+    .cluster-image-thumbnail.recommended {
+        ring: 2px;
+        ring-color: #22c55e;
+    }
+
+    :global(.dark-theme) .cluster-image-thumbnail.recommended {
+        ring-color: #4ade80;
+    }
+
+    .cluster-no-thumbnail {
+        color: #9ca3af;
+    }
+
+    .cluster-flag-button-container {
+        position: absolute;
+        top: 0.25rem;
+        right: 0.25rem;
+        z-index: 10;
+    }
+
+    .cluster-flag-button-wrapper {
+        background-color: rgba(17, 24, 39, 0.8);
+        border-radius: 9999px;
+        padding: 0.375rem;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        transition: all 0.2s;
+    }
+
+    .cluster-flag-button-wrapper:hover {
+        background-color: rgba(17, 24, 39, 1);
+    }
+
+    .cluster-image-filename {
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: #374151;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        margin-bottom: 0.25rem;
+    }
+
+    :global(.dark-theme) .cluster-image-filename {
+        color: #d1d5db;
+    }
+
+    .cluster-image-metrics {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .cluster-metric {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        font-size: 0.75rem;
+        color: #6b7280;
+    }
+
+    :global(.dark-theme) .cluster-metric {
+        color: #9ca3af;
+    }
+
+    .cluster-metric.exif {
+        color: #16a34a;
+    }
+
+    :global(.dark-theme) .cluster-metric.exif {
+        color: #4ade80;
+    }
+
+    .cluster-metric-separator {
+        color: #9ca3af;
+    }
+
+    .cluster-modal-footer {
+        padding: 1.5rem;
+        border-top: 1px solid #e5e7eb;
+    }
+
+    :global(.dark-theme) .cluster-modal-footer {
+        border-top-color: #374151;
+    }
+
+    .cluster-modal-legend {
+        font-size: 0.875rem;
+        color: #6b7280;
+        margin-bottom: 1rem;
+    }
+
+    :global(.dark-theme) .cluster-modal-legend {
+        color: #9ca3af;
+    }
+
+    .cluster-legend-item {
+        display: inline-block;
+        margin-right: 1rem;
+    }
+
+    .cluster-modal-actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .cluster-action-button {
+        padding: 0.625rem 1.5rem;
+        border-radius: 0.5rem;
+        font-weight: 600;
+        transition: all 0.2s;
+        cursor: pointer;
+        border: none;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .cluster-action-button.archive {
+        background: linear-gradient(to right, #16a34a, #15803d);
+        color: white;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    }
+
+    .cluster-action-button.archive:hover {
+        background: linear-gradient(to right, #15803d, #166534);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    }
+
+    .cluster-action-button.cancel {
+        background-color: #e5e7eb;
+        color: #1f2937;
+    }
+
+    .cluster-action-button.cancel:hover {
+        background-color: #d1d5db;
+    }
+
+    :global(.dark-theme) .cluster-action-button.cancel {
+        background-color: #374151;
+        color: #e5e7eb;
+    }
+
+    :global(.dark-theme) .cluster-action-button.cancel:hover {
+        background-color: #4b5563;
     }
 </style> 

@@ -263,7 +263,7 @@
 		aria-modal="true"
 		aria-labelledby="settings-title"
 	>
-		<div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
+		<div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
 			<!-- Header -->
 			<div class="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-600">
 				<h2 id="settings-title" class="text-xl font-semibold text-gray-900 dark:text-white">
@@ -281,7 +281,7 @@
 			</div>
 
 			<!-- Content -->
-			<div class="p-6 overflow-y-auto max-h-[calc(90vh-140px)]">
+			<div class="p-6 overflow-y-auto flex-1">
 				{#if loading}
 					<div class="flex items-center justify-center py-8">
 						<div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
