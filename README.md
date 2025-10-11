@@ -376,3 +376,11 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ---
 
 **Photo Squirrel** - Because managing your image collection shouldn't be nuts! 🐿️🌰
+
+
+## For Claude Code
+
+When making architectural changes:
+1. Read `docs/adr/adr-instructions.md`
+2. Create an ADR following the template
+3. Update both README.md and ADR-INDEX.md in the adr directory
