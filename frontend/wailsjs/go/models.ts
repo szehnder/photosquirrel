@@ -500,6 +500,9 @@ export namespace models {
 	    notes: string;
 	    tags: string;
 	    // Go type: time
+	    exported_at?: any;
+	    export_path: string;
+	    // Go type: time
 	    created_at: any;
 	    // Go type: time
 	    updated_at: any;
@@ -516,6 +519,8 @@ export namespace models {
 	        this.flagged_at = this.convertValues(source["flagged_at"], null);
 	        this.notes = source["notes"];
 	        this.tags = source["tags"];
+	        this.exported_at = this.convertValues(source["exported_at"], null);
+	        this.export_path = source["export_path"];
 	        this.created_at = this.convertValues(source["created_at"], null);
 	        this.updated_at = this.convertValues(source["updated_at"], null);
 	    }

@@ -59,6 +59,8 @@ export function GetDuplicateClusters(arg1:number):Promise<Array<app.ClusterSumma
 
 export function GetDuplicateClustersWithFilter(arg1:number,arg2:boolean):Promise<Array<app.ClusterSummary>>;
 
+export function GetFlaggedImageDetails(arg1:number):Promise<models.FlaggedImage>;
+
 export function GetFlaggedImages():Promise<Array<models.FlaggedImage>>;
 
 export function GetFlaggedImagesCount():Promise<number>;

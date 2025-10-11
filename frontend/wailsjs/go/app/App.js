@@ -106,6 +106,10 @@ export function GetDuplicateClustersWithFilter(arg1, arg2) {
   return window['go']['app']['App']['GetDuplicateClustersWithFilter'](arg1, arg2);
 }
 
+export function GetFlaggedImageDetails(arg1) {
+  return window['go']['app']['App']['GetFlaggedImageDetails'](arg1);
+}
+
 export function GetFlaggedImages() {
   return window['go']['app']['App']['GetFlaggedImages']();
 }
