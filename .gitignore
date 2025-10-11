@@ -10,3 +10,5 @@ imagehoarder
 main
 data/
 data/*.db*
+tmp/
+logs/
