@@ -3,9 +3,12 @@ import { models } from '../../wailsjs/go/models';
 import { formatFileSize } from '../lib/utils';
 import { GetImageThumbnail } from '../../wailsjs/go/app/App.js';
 import { onMount } from 'svelte';
+import FlagButton from './FlagButton.svelte';
 
-export let image: models.ImageFile;
-export let onClose: () => void;
+let { image, onClose }: {
+    image: models.ImageFile;
+    onClose: () => void;
+} = $props();
 
 let thumbnailData: string | null = null;
 let loadingThumbnail = false;
@@ -61,7 +64,7 @@ onMount(() => {
         tabindex="-1"
     >
         <!-- Close button -->
-        <button 
+        <button
             class="absolute top-2 right-2 w-11 h-11 rounded-full bg-surface-900 text-surface-50 hover:bg-surface-800 transition-colors flex items-center justify-center shadow-lg z-[10001]"
             on:click={onClose}
             aria-label="Close modal"
@@ -69,32 +72,39 @@ onMount(() => {
             <span class="text-2xl font-bold">×</span>
         </button>
 
+        <!-- Flag button -->
+        <div class="absolute top-2 right-16 z-[10001]">
+            <div class="bg-surface-900 rounded-full p-2 shadow-lg">
+                <FlagButton imageFileId={image.ID} size="lg" />
+            </div>
+        </div>
+
         <div class="mb-6">
             <h3 id="modal-title" class="text-2xl font-semibold">Image Details</h3>
         </div>
 
         <div class="flex flex-col md:flex-row gap-6">
-            <div class="flex-shrink-0 flex items-center justify-center bg-surface-200 rounded-lg overflow-hidden relative" style="min-width: 200px; min-height: 200px; max-width: 280px; max-height: 280px;">
+            <div class="flex-shrink-0 flex items-center justify-center bg-surface-200 rounded-lg overflow-hidden relative" style="min-width: 200px; min-height: 200px; max-width: 320px; max-height: 320px;">
                 {#if image.thumbnail && image.thumbnail.length > 0}
-                    <img src={`data:image/jpeg;base64,${btoa(String.fromCharCode(...image.thumbnail))}`} alt={image.filename} class="max-h-72 max-w-72 object-contain" />
-                    <button 
-                        class="absolute top-2 right-2 w-8 h-8 bg-black bg-opacity-50 hover:bg-opacity-70 text-white rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110"
+                    <img src={`data:image/jpeg;base64,${btoa(String.fromCharCode(...image.thumbnail))}`} alt={image.filename} class="max-h-80 max-w-80 object-contain" />
+                    <button
+                        class="absolute bottom-2 right-2 w-10 h-10 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center justify-center transition-all duration-200 hover:scale-105 shadow-lg"
                         on:click={() => showFullSizeModal = true}
                         title="View full size"
                     >
-                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"></path>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path>
                         </svg>
                     </button>
                 {:else if thumbnailData}
-                    <img src={`data:image/jpeg;base64,${thumbnailData}`} alt={image.filename} class="max-h-72 max-w-72 object-contain" />
-                    <button 
-                        class="absolute top-2 right-2 w-8 h-8 bg-black bg-opacity-50 hover:bg-opacity-70 text-white rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110"
+                    <img src={`data:image/jpeg;base64,${thumbnailData}`} alt={image.filename} class="max-h-80 max-w-80 object-contain" />
+                    <button
+                        class="absolute bottom-2 right-2 w-10 h-10 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center justify-center transition-all duration-200 hover:scale-105 shadow-lg"
                         on:click={() => showFullSizeModal = true}
                         title="View full size"
                     >
-                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"></path>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path>
                         </svg>
                     </button>
                 {:else if loadingThumbnail}

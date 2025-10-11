@@ -31,14 +31,18 @@
 			if (isFlagged) {
 				await UnflagImage(imageFileId);
 				isFlagged = false;
-				dispatch('unflagged', { imageFileId });
+				dispatch('unfavorited', { imageFileId });
+				// Dispatch window-level event for other components (like FlaggedCountBadge)
+				window.dispatchEvent(new CustomEvent('favoriteChanged'));
 			} else {
 				await FlagImage(imageFileId, '', []);
 				isFlagged = true;
-				dispatch('flagged', { imageFileId });
+				dispatch('favorited', { imageFileId });
+				// Dispatch window-level event for other components (like FlaggedCountBadge)
+				window.dispatchEvent(new CustomEvent('favoriteChanged'));
 			}
 		} catch (err) {
-			console.error('Failed to toggle flag:', err);
+			console.error('Failed to toggle favorite:', err);
 			// TODO: Show error toast
 		} finally {
 			isLoading = false;
@@ -59,7 +63,7 @@
 	class:loading={isLoading}
 	onclick={toggleFlag}
 	disabled={isLoading}
-	title={isFlagged ? 'Unflag image' : 'Flag image'}
+	title={isFlagged ? 'Remove from favorites' : 'Add to favorites'}
 >
 	{#if isLoading}
 		<svg class="animate-spin" viewBox="0 0 24 24">
@@ -67,20 +71,20 @@
 			<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
 		</svg>
 	{:else if isFlagged}
-		<!-- Filled star icon -->
+		<!-- Filled heart icon -->
 		<svg viewBox="0 0 24 24" fill="currentColor">
-			<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+			<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
 		</svg>
 	{:else}
-		<!-- Outline star icon -->
+		<!-- Outline heart icon -->
 		<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-			<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+			<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
 		</svg>
 	{/if}
 </button>
 
 {#if showLabel}
-	<span class="flag-label">{isFlagged ? 'Flagged' : 'Flag'}</span>
+	<span class="flag-label">{isFlagged ? 'Favorited' : 'Favorite'}</span>
 {/if}
 
 <style>
@@ -91,18 +95,25 @@
 		background: transparent;
 		border: none;
 		cursor: pointer;
-		color: #9ca3af;
+		color: #d1d5db;
 		transition: color 0.2s, transform 0.1s;
 		padding: 0.25rem;
 	}
 
 	.flag-button:hover:not(:disabled) {
 		color: #fbbf24;
-		transform: scale(1.1);
+		transform: scale(1.15);
 	}
 
 	.flag-button.flagged {
 		color: #fbbf24;
+		animation: heartBeat 0.3s ease-in-out;
+	}
+
+	@keyframes heartBeat {
+		0%, 100% { transform: scale(1); }
+		25% { transform: scale(1.2); }
+		50% { transform: scale(1.1); }
 	}
 
 	.flag-button:disabled {

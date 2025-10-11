@@ -96,14 +96,9 @@
                             <span class="text-gray-500">No preview</span>
                         {/if}
 
-                        <!-- Flag Button -->
-                        <div class="absolute top-2 left-2">
-                            <FlagButton imageFileId={match.target_id} size="lg" />
-                        </div>
-
                         <!-- Selection indicator -->
                         {#if decision === 'keep-original' || decision === 'keep-both'}
-                            <div class="absolute top-2 right-2 {decision === 'keep-both' ? 'bg-blue-500' : 'bg-green-500'} text-white rounded-full p-1 shadow-lg">
+                            <div class="absolute top-2 left-2 {decision === 'keep-both' ? 'bg-blue-500' : 'bg-green-500'} text-white rounded-full p-1 shadow-lg">
                                 {#if decision === 'keep-both'}
                                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                                         <path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 10a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6zM14 9a1 1 0 00-1 1v6a1 1 0 001 1h2a1 1 0 001-1v-6a1 1 0 00-1-1h-2z" clip-rule="evenodd"></path>
@@ -124,6 +119,13 @@
                                 </svg>
                             </div>
                         {/if}
+
+                        <!-- Flag Button -->
+                        <div class="absolute top-2 right-2 z-10">
+                            <div class="bg-gray-900 bg-opacity-80 rounded-full p-2 shadow-lg hover:bg-opacity-100 transition-all">
+                                <FlagButton imageFileId={match.target_id} size="lg" />
+                            </div>
+                        </div>
                     </div>
                     <button
                         class="mt-3 w-full py-2 px-4 rounded-md shadow-sm font-medium transition-colors {decision === 'keep-original' ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-blue-100 text-blue-800 hover:bg-blue-200'}"
@@ -161,14 +163,9 @@
                             <span class="text-gray-500">No preview</span>
                         {/if}
 
-                        <!-- Flag Button -->
-                        <div class="absolute top-2 left-2">
-                            <FlagButton imageFileId={match.match_id} size="lg" />
-                        </div>
-
                         <!-- Selection indicator -->
                         {#if decision === 'keep-match' || decision === 'keep-both'}
-                            <div class="absolute top-2 right-2 {decision === 'keep-both' ? 'bg-blue-500' : 'bg-green-500'} text-white rounded-full p-1 shadow-lg">
+                            <div class="absolute top-2 left-2 {decision === 'keep-both' ? 'bg-blue-500' : 'bg-green-500'} text-white rounded-full p-1 shadow-lg">
                                 {#if decision === 'keep-both'}
                                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                                         <path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 10a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6zM14 9a1 1 0 00-1 1v6a1 1 0 001 1h2a1 1 0 001-1v-6a1 1 0 00-1-1h-2z" clip-rule="evenodd"></path>
@@ -189,6 +186,13 @@
                                 </svg>
                             </div>
                         {/if}
+
+                        <!-- Flag Button -->
+                        <div class="absolute top-2 right-2 z-10">
+                            <div class="bg-gray-900 bg-opacity-80 rounded-full p-2 shadow-lg hover:bg-opacity-100 transition-all">
+                                <FlagButton imageFileId={match.match_id} size="lg" />
+                            </div>
+                        </div>
                     </div>
                     <button
                         class="mt-3 w-full py-2 px-4 rounded-md shadow-sm font-medium transition-colors {decision === 'keep-match' ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-blue-100 text-blue-800 hover:bg-blue-200'}"
