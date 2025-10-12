@@ -1842,21 +1842,54 @@
 
     .cluster-flag-button-container {
         position: absolute;
-        top: 0.25rem;
-        right: 0.25rem;
+        top: 0.5rem;
+        right: 0.5rem;
         z-index: 10;
     }
 
     .cluster-flag-button-wrapper {
-        background-color: rgba(17, 24, 39, 0.8);
-        border-radius: 9999px;
-        padding: 0.375rem;
-        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-        transition: all 0.2s;
+        background-color: rgba(255, 255, 255, 0.9);
+        border-radius: 50%;
+        padding: 0;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        transition: all 0.2s ease;
+        border: 2px solid rgba(0, 0, 0, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.75rem;
+        height: 1.75rem;
+        overflow: hidden;
     }
 
     .cluster-flag-button-wrapper:hover {
-        background-color: rgba(17, 24, 39, 1);
+        background-color: rgba(255, 255, 255, 1);
+        transform: scale(1.1);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        border-color: rgba(251, 191, 36, 0.3);
+    }
+
+    :global(.dark-theme) .cluster-flag-button-wrapper {
+        background-color: rgba(31, 41, 55, 0.9);
+        border-color: rgba(255, 255, 255, 0.15);
+    }
+
+    :global(.dark-theme) .cluster-flag-button-wrapper:hover {
+        background-color: rgba(31, 41, 55, 1);
+        border-color: rgba(251, 191, 36, 0.3);
+    }
+
+    /* Make the heart icon larger and more visible in cluster modal */
+    .cluster-flag-button-wrapper :global(.flag-button) {
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+    }
+
+    .cluster-flag-button-wrapper :global(.flag-button svg) {
+        width: 1.25rem;
+        height: 1.25rem;
     }
 
     .cluster-image-filename {

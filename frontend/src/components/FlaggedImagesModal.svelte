@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { GetFlaggedImages, UpdateFlaggedImageNotes, GetImageThumbnail } from '../../wailsjs/go/app/App';
+	import { GetFlaggedImages, UpdateFlaggedImageNotes, GetImageThumbnail, FlagImage } from '../../wailsjs/go/app/App';
 	import { models } from '../../wailsjs/go/models';
 	import FlagButton from './FlagButton.svelte';
 	import ExportDialog from './ExportDialog.svelte';
@@ -11,13 +11,21 @@
 	let selectedImages = $state<Set<number>>(new Set());
 	let showExportDialog = $state(false);
 	let editingNotes = $state<Map<number, string>>(new Map());
-	let thumbnails = $state<Map<number, string>>(new Map()); // Map of image_file_id to base64 thumbnail
+	let thumbnails = $state<Map<number, string>>(new Map());
+
+	// Detail view state
+	let selectedImageForDetail = $state<models.FlaggedImage | null>(null);
+	let showDetailView = $state(false);
+
+	// Undo toast state
+	let showUndoToast = $state(false);
+	let removedImage = $state<models.FlaggedImage | null>(null);
+	let undoTimer: ReturnType<typeof setTimeout> | null = null;
 
 	async function loadFlaggedImages() {
 		isLoading = true;
 		try {
 			flaggedImages = await GetFlaggedImages();
-			// Load thumbnails for each image
 			await loadThumbnails();
 		} catch (err) {
 			console.error('Failed to load favorited images:', err);
@@ -27,7 +35,6 @@
 	}
 
 	async function loadThumbnails() {
-		// Load thumbnails in parallel for all images
 		const thumbnailPromises = flaggedImages.map(async (flagged) => {
 			try {
 				const thumbnailData = await GetImageThumbnail(flagged.image_file_id);
@@ -37,7 +44,6 @@
 			}
 		});
 		await Promise.all(thumbnailPromises);
-		// Trigger reactivity
 		thumbnails = thumbnails;
 	}
 
@@ -47,7 +53,7 @@
 		} else {
 			selectedImages.add(imageId);
 		}
-		selectedImages = selectedImages; // Trigger reactivity
+		selectedImages = selectedImages;
 	}
 
 	function selectAll() {
@@ -62,7 +68,6 @@
 		const notes = editingNotes.get(imageFileId) || '';
 		try {
 			await UpdateFlaggedImageNotes(imageFileId, notes);
-			// Update local state
 			const idx = flaggedImages.findIndex(f => f.image_file_id === imageFileId);
 			if (idx >= 0) {
 				flaggedImages[idx].notes = notes;
@@ -74,9 +79,68 @@
 
 	function handleUnfavorited(event: CustomEvent) {
 		const { imageFileId } = event.detail;
+
+		// Store the removed image for undo
+		const removed = flaggedImages.find(f => f.image_file_id === imageFileId);
+		if (removed) {
+			removedImage = removed;
+			showUndoToast = true;
+
+			// Clear any existing timer
+			if (undoTimer) {
+				clearTimeout(undoTimer);
+			}
+
+			// Auto-dismiss after 5 seconds
+			undoTimer = setTimeout(() => {
+				showUndoToast = false;
+				removedImage = null;
+			}, 5000);
+		}
+
 		flaggedImages = flaggedImages.filter(f => f.image_file_id !== imageFileId);
 		selectedImages.delete(imageFileId);
 		selectedImages = selectedImages;
+
+		// If we're viewing this image in detail, go back to list
+		if (selectedImageForDetail?.image_file_id === imageFileId) {
+			showDetailView = false;
+			selectedImageForDetail = null;
+		}
+	}
+
+	async function undoUnfavorite() {
+		if (!removedImage) return;
+
+		try {
+			// Re-favorite the image
+			await FlagImage(removedImage.image_file_id, removedImage.notes || '', []);
+
+			// Reload the list
+			await loadFlaggedImages();
+
+			// Dispatch event so other components know
+			window.dispatchEvent(new CustomEvent('favoriteChanged'));
+		} catch (err) {
+			console.error('Failed to undo unfavorite:', err);
+		} finally {
+			// Close toast
+			showUndoToast = false;
+			removedImage = null;
+			if (undoTimer) {
+				clearTimeout(undoTimer);
+				undoTimer = null;
+			}
+		}
+	}
+
+	function dismissUndoToast() {
+		showUndoToast = false;
+		removedImage = null;
+		if (undoTimer) {
+			clearTimeout(undoTimer);
+			undoTimer = null;
+		}
 	}
 
 	function openExportDialog() {
@@ -87,13 +151,9 @@
 		showExportDialog = false;
 		const { successCount, exportPath } = event.detail;
 
-		// Refresh the flagged images list to update export status
 		loadFlaggedImages();
-
-		// Clear selections
 		selectedImages = new Set();
 
-		// Dispatch a custom event to show toast notification
 		window.dispatchEvent(new CustomEvent('showToast', {
 			detail: {
 				message: `Successfully exported ${successCount} image${successCount !== 1 ? 's' : ''} to ${exportPath}`,
@@ -103,7 +163,26 @@
 	}
 
 	function handleClose() {
+		showDetailView = false;
+		selectedImageForDetail = null;
 		isOpen = false;
+	}
+
+	function showImageDetail(flagged: models.FlaggedImage) {
+		selectedImageForDetail = flagged;
+		showDetailView = true;
+	}
+
+	function backToList() {
+		showDetailView = false;
+		selectedImageForDetail = null;
+	}
+
+	function formatFileSize(bytes: number): string {
+		if (bytes < 1024) return bytes + ' B';
+		if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+		if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+		return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
 	}
 
 	// Load images when modal opens
@@ -117,36 +196,129 @@
 {#if isOpen}
 <div class="modal-overlay" onclick={handleClose} role="dialog" aria-modal="true">
 	<div class="modal-content" onclick={(e) => e.stopPropagation()}>
-		<div class="modal-header">
-			<h2>Favorite Images ({flaggedImages.length})</h2>
-			<button class="close-button" onclick={handleClose} title="Close">×</button>
-		</div>
-
-		<div class="modal-toolbar">
-			<div class="selection-controls">
-				<button class="btn-secondary btn-sm" onclick={selectAll}>Select All</button>
-				<button class="btn-secondary btn-sm" onclick={deselectAll}>Deselect All</button>
-				<span class="selection-count">{selectedImages.size} selected</span>
+		<!-- List View Header -->
+		{#if !showDetailView}
+			<div class="modal-header">
+				<h2>Favorite Images ({flaggedImages.length})</h2>
+				<button class="close-button" onclick={handleClose} title="Close" aria-label="Close">×</button>
 			</div>
 
-			<button
-				class="btn-primary"
-				onclick={openExportDialog}
-				disabled={flaggedImages.length === 0}
-			>
-				Export Images ({selectedImages.size > 0 ? selectedImages.size : 'All'})
-			</button>
-		</div>
+			<div class="modal-toolbar">
+				<div class="selection-controls">
+					<button class="btn-secondary btn-sm" onclick={selectAll}>Select All</button>
+					<button class="btn-secondary btn-sm" onclick={deselectAll}>Deselect All</button>
+					<span class="selection-count">{selectedImages.size} selected</span>
+				</div>
 
+				<button
+					class="btn-primary"
+					onclick={openExportDialog}
+					disabled={flaggedImages.length === 0}
+				>
+					Export Images ({selectedImages.size > 0 ? selectedImages.size : 'All'})
+				</button>
+			</div>
+		{:else}
+			<!-- Detail View Header -->
+			<div class="modal-header detail-header">
+				<button class="back-button" onclick={backToList} aria-label="Back to list">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+						<path d="M19 12H5M5 12l7 7M5 12l7-7"/>
+					</svg>
+					<span>Back</span>
+				</button>
+				<h2>Image Details</h2>
+				<button class="close-button" onclick={handleClose} title="Close" aria-label="Close">×</button>
+			</div>
+		{/if}
+
+		<!-- Modal Body -->
 		<div class="modal-body">
 			{#if isLoading}
 				<div class="loading">Loading favorite images...</div>
+			{:else if showDetailView && selectedImageForDetail}
+				<!-- Detail View -->
+				<div class="detail-view">
+					<div class="detail-image-container">
+						{#if thumbnails.get(selectedImageForDetail.image_file_id)}
+							<img
+								src={`data:image/jpeg;base64,${thumbnails.get(selectedImageForDetail.image_file_id)}`}
+								alt={selectedImageForDetail.image_file?.filename}
+								class="detail-image"
+							/>
+						{:else}
+							<div class="loading-placeholder">Loading...</div>
+						{/if}
+
+						<!-- Unfavorite button -->
+						<div class="detail-unfavorite-btn">
+							<FlagButton
+								imageFileId={selectedImageForDetail.image_file_id}
+								initialFlagged={true}
+								size="lg"
+								on:unfavorited={handleUnfavorited}
+							/>
+						</div>
+					</div>
+
+					<div class="detail-info">
+						<div class="detail-section">
+							<h3>File Information</h3>
+							<div class="info-grid">
+								<div class="info-item">
+									<span class="info-label">Filename:</span>
+									<span class="info-value">{selectedImageForDetail.image_file?.filename}</span>
+								</div>
+								<div class="info-item">
+									<span class="info-label">Path:</span>
+									<span class="info-value path-value" title={selectedImageForDetail.image_file?.full_path}>
+										{selectedImageForDetail.image_file?.full_path}
+									</span>
+								</div>
+								<div class="info-item">
+									<span class="info-label">Dimensions:</span>
+									<span class="info-value">
+										{selectedImageForDetail.image_file?.width}×{selectedImageForDetail.image_file?.height}
+										{#if selectedImageForDetail.image_file?.width && selectedImageForDetail.image_file?.height}
+											({((selectedImageForDetail.image_file.width * selectedImageForDetail.image_file.height) / 1000000).toFixed(1)}MP)
+										{/if}
+									</span>
+								</div>
+								<div class="info-item">
+									<span class="info-label">File Size:</span>
+									<span class="info-value">{formatFileSize(selectedImageForDetail.image_file?.file_size || 0)}</span>
+								</div>
+								<div class="info-item">
+									<span class="info-label">Added to Favorites:</span>
+									<span class="info-value favorited-date">
+										{new Date(selectedImageForDetail.flagged_at).toLocaleString()}
+									</span>
+								</div>
+							</div>
+						</div>
+
+						<div class="detail-section">
+							<h3>Notes</h3>
+							<textarea
+								class="detail-notes-input"
+								placeholder="Add notes about this image..."
+								value={editingNotes.get(selectedImageForDetail.image_file_id) ?? selectedImageForDetail.notes}
+								oninput={(e) => editingNotes.set(selectedImageForDetail.image_file_id, e.currentTarget.value)}
+								onblur={() => saveNotes(selectedImageForDetail.image_file_id)}
+							></textarea>
+						</div>
+					</div>
+				</div>
 			{:else if flaggedImages.length === 0}
 				<div class="empty-state">
+					<svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+						<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+					</svg>
 					<p>No favorite images yet.</p>
-					<p class="text-sm text-gray-400">Click the heart icon on any image to add it to your favorites.</p>
+					<p class="text-gray-400">Click the heart icon on any image to add it to your favorites.</p>
 				</div>
 			{:else}
+				<!-- List View Grid -->
 				<div class="flagged-images-grid">
 					{#each flaggedImages as flagged (flagged.id)}
 						<div class="flagged-image-card" class:selected={selectedImages.has(flagged.image_file_id)}>
@@ -155,10 +327,23 @@
 									type="checkbox"
 									checked={selectedImages.has(flagged.image_file_id)}
 									onchange={() => toggleSelection(flagged.image_file_id)}
+									aria-label="Select image"
 								/>
 							</div>
 
-							<div class="image-preview">
+							<!-- Unfavorite button in card -->
+							<div class="card-unfavorite-btn">
+								<div class="unfavorite-btn-wrapper">
+									<FlagButton
+										imageFileId={flagged.image_file_id}
+										initialFlagged={true}
+										size="md"
+										on:unfavorited={handleUnfavorited}
+									/>
+								</div>
+							</div>
+
+							<button class="image-preview-btn" onclick={() => showImageDetail(flagged)} aria-label="View image details">
 								{#if thumbnails.get(flagged.image_file_id)}
 									<img
 										src={`data:image/jpeg;base64,${thumbnails.get(flagged.image_file_id)}`}
@@ -167,7 +352,7 @@
 								{:else}
 									<div class="loading-placeholder">Loading...</div>
 								{/if}
-							</div>
+							</button>
 
 							<div class="image-details">
 								<div class="image-filename" title={flagged.image_file?.full_path}>
@@ -179,30 +364,12 @@
 										{flagged.image_file?.width}×{flagged.image_file?.height}
 									</span>
 									<span class="meta-item">
-										{((flagged.image_file?.file_size || 0) / 1024 / 1024).toFixed(2)} MB
+										{formatFileSize(flagged.image_file?.file_size || 0)}
 									</span>
 								</div>
 
 								<div class="flagged-date">
 									Added: {new Date(flagged.flagged_at).toLocaleDateString()}
-								</div>
-
-								<textarea
-									class="notes-input"
-									placeholder="Add notes..."
-									value={editingNotes.get(flagged.image_file_id) ?? flagged.notes}
-									oninput={(e) => editingNotes.set(flagged.image_file_id, e.currentTarget.value)}
-									onblur={() => saveNotes(flagged.image_file_id)}
-								></textarea>
-
-								<div class="image-actions">
-									<FlagButton
-										imageFileId={flagged.image_file_id}
-										initialFlagged={true}
-										size="md"
-										showLabel={true}
-										on:unfavorited={handleUnfavorited}
-									/>
 								</div>
 							</div>
 						</div>
@@ -210,6 +377,31 @@
 				</div>
 			{/if}
 		</div>
+
+		<!-- Undo Toast -->
+		{#if showUndoToast && removedImage}
+			<div class="undo-toast">
+				<div class="undo-toast-content">
+					<svg class="undo-icon" viewBox="0 0 24 24" fill="currentColor">
+						<path d="M9 1v2h12V1H9zm0 16h12v-2H9v2zm3-8 8 8-8 8V1l8 8z"/>
+					</svg>
+					<span class="undo-message">
+						Removed <strong>{removedImage.image_file?.filename || 'image'}</strong> from favorites
+					</span>
+					<div class="undo-actions">
+						<button class="undo-button" onclick={undoUnfavorite}>
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+								<path d="M9 14l-4-4 4-4M5 10h9a4 4 0 0 1 0 8h-1"/>
+							</svg>
+							Undo
+						</button>
+						<button class="dismiss-button" onclick={dismissUndoToast} aria-label="Dismiss">
+							×
+						</button>
+					</div>
+				</div>
+			</div>
+		{/if}
 	</div>
 </div>
 {/if}
@@ -277,6 +469,48 @@
 		color: #fff;
 	}
 
+	.detail-header {
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		gap: 1rem;
+	}
+
+	.back-button {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.5rem 1rem;
+		background: transparent;
+		border: 1px solid #d1d5db;
+		border-radius: 0.5rem;
+		color: #6b7280;
+		cursor: pointer;
+		transition: all 0.2s;
+		font-weight: 500;
+	}
+
+	.back-button svg {
+		width: 1.25rem;
+		height: 1.25rem;
+	}
+
+	.back-button:hover {
+		background: #f3f4f6;
+		border-color: #9ca3af;
+		color: #1f2937;
+	}
+
+	:global(.dark-theme) .back-button {
+		border-color: #4b5563;
+		color: #9ca3af;
+	}
+
+	:global(.dark-theme) .back-button:hover {
+		background: #374151;
+		border-color: #6b7280;
+		color: #fff;
+	}
+
 	.modal-toolbar {
 		display: flex;
 		justify-content: space-between;
@@ -312,68 +546,39 @@
 		overflow-y: auto;
 		padding: 1.5rem;
 		background: white;
-		/* Optimize for large lists */
-		will-change: scroll-position;
-		-webkit-overflow-scrolling: touch;
 	}
 
 	:global(.dark-theme) .modal-body {
 		background: #1f2937;
 	}
 
-	/* Smooth scrolling for large lists */
-	.modal-body::-webkit-scrollbar {
-		width: 10px;
-	}
-
-	.modal-body::-webkit-scrollbar-track {
-		background: #f3f4f6;
-	}
-
-	:global(.dark-theme) .modal-body::-webkit-scrollbar-track {
-		background: #111827;
-	}
-
-	.modal-body::-webkit-scrollbar-thumb {
-		background: #d1d5db;
-		border-radius: 5px;
-	}
-
-	:global(.dark-theme) .modal-body::-webkit-scrollbar-thumb {
-		background: #4b5563;
-	}
-
-	.modal-body::-webkit-scrollbar-thumb:hover {
-		background: #9ca3af;
-	}
-
-	:global(.dark-theme) .modal-body::-webkit-scrollbar-thumb:hover {
-		background: #6b7280;
-	}
-
 	.flagged-images-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
 		gap: 1.5rem;
-		/* GPU acceleration for smooth scrolling with many items */
-		transform: translateZ(0);
-		backface-visibility: hidden;
 	}
 
 	.flagged-image-card {
 		background: #f9fafb;
 		border: 2px solid #e5e7eb;
-		border-radius: 0.5rem;
+		border-radius: 0.75rem;
 		overflow: hidden;
 		transition: all 0.2s;
 		position: relative;
-		/* Optimize rendering for large lists */
-		contain: layout style paint;
+	}
+
+	.flagged-image-card:hover {
+		border-color: #d1d5db;
+		box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
 	}
 
 	:global(.dark-theme) .flagged-image-card {
 		background: #111827;
 		border-color: #374151;
+	}
+
+	:global(.dark-theme) .flagged-image-card:hover {
+		border-color: #4b5563;
 	}
 
 	.flagged-image-card.selected {
@@ -386,15 +591,71 @@
 		top: 0.5rem;
 		left: 0.5rem;
 		z-index: 10;
+		background: rgba(255, 255, 255, 0.9);
+		border-radius: 0.25rem;
+		padding: 0.25rem;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 	}
 
 	.image-checkbox input {
 		width: 1.25rem;
 		height: 1.25rem;
 		cursor: pointer;
+		margin: 0;
 	}
 
-	.image-preview {
+	.card-unfavorite-btn {
+		position: absolute;
+		top: 0.5rem;
+		right: 0.5rem;
+		z-index: 10;
+	}
+
+	.unfavorite-btn-wrapper {
+		background-color: rgba(255, 255, 255, 0.9);
+		border-radius: 50%;
+		padding: 0;
+		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+		transition: all 0.2s ease;
+		border: 2px solid rgba(0, 0, 0, 0.08);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.75rem;
+		height: 1.75rem;
+		overflow: hidden;
+	}
+
+	.unfavorite-btn-wrapper:hover {
+		background-color: rgba(255, 255, 255, 1);
+		transform: scale(1.1);
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+		border-color: rgba(251, 191, 36, 0.3);
+	}
+
+	:global(.dark-theme) .unfavorite-btn-wrapper {
+		background-color: rgba(31, 41, 55, 0.9);
+		border-color: rgba(255, 255, 255, 0.15);
+	}
+
+	:global(.dark-theme) .unfavorite-btn-wrapper:hover {
+		background-color: rgba(31, 41, 55, 1);
+		border-color: rgba(251, 191, 36, 0.3);
+	}
+
+	.unfavorite-btn-wrapper :global(.flag-button) {
+		padding: 0;
+		width: 100%;
+		height: 100%;
+		border-radius: 50%;
+	}
+
+	.unfavorite-btn-wrapper :global(.flag-button svg) {
+		width: 1.25rem;
+		height: 1.25rem;
+	}
+
+	.image-preview-btn {
 		width: 100%;
 		height: 200px;
 		overflow: hidden;
@@ -402,13 +663,21 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
+		border: none;
+		padding: 0;
+		cursor: pointer;
+		transition: opacity 0.2s;
 	}
 
-	:global(.dark-theme) .image-preview {
+	.image-preview-btn:hover {
+		opacity: 0.9;
+	}
+
+	:global(.dark-theme) .image-preview-btn {
 		background: #000;
 	}
 
-	.image-preview img {
+	.image-preview-btn img {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
@@ -446,38 +715,152 @@
 	.flagged-date {
 		font-size: 0.75rem;
 		color: #fbbf24;
-		margin-bottom: 0.75rem;
 	}
 
-	.notes-input {
+	/* Detail View Styles */
+	.detail-view {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 2rem;
+		height: 100%;
+	}
+
+	@media (max-width: 1024px) {
+		.detail-view {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	.detail-image-container {
+		position: relative;
+		background: #1f2937;
+		border-radius: 0.5rem;
+		overflow: hidden;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 400px;
+	}
+
+	:global(.dark-theme) .detail-image-container {
+		background: #000;
+	}
+
+	.detail-image {
+		max-width: 100%;
+		max-height: 70vh;
+		object-fit: contain;
+	}
+
+	.detail-unfavorite-btn {
+		position: absolute;
+		top: 1rem;
+		right: 1rem;
+		background: rgba(255, 255, 255, 0.95);
+		border-radius: 50%;
+		padding: 0.75rem;
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+		transition: all 0.2s;
+	}
+
+	.detail-unfavorite-btn:hover {
+		transform: scale(1.1);
+	}
+
+	.detail-info {
+		overflow-y: auto;
+		padding-right: 0.5rem;
+	}
+
+	.detail-section {
+		margin-bottom: 2rem;
+	}
+
+	.detail-section h3 {
+		color: #1f2937;
+		font-size: 1.125rem;
+		font-weight: 600;
+		margin: 0 0 1rem 0;
+		border-bottom: 2px solid #e5e7eb;
+		padding-bottom: 0.5rem;
+	}
+
+	:global(.dark-theme) .detail-section h3 {
+		color: #fff;
+		border-color: #374151;
+	}
+
+	.info-grid {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+	}
+
+	.info-item {
+		display: grid;
+		grid-template-columns: 140px 1fr;
+		gap: 1rem;
+		align-items: start;
+	}
+
+	.info-label {
+		font-weight: 600;
+		color: #6b7280;
+		font-size: 0.875rem;
+	}
+
+	:global(.dark-theme) .info-label {
+		color: #9ca3af;
+	}
+
+	.info-value {
+		color: #1f2937;
+		font-size: 0.875rem;
+		word-break: break-word;
+	}
+
+	:global(.dark-theme) .info-value {
+		color: #e5e7eb;
+	}
+
+	.path-value {
+		font-family: 'Courier New', monospace;
+		font-size: 0.8rem;
+		color: #6b7280;
+	}
+
+	:global(.dark-theme) .path-value {
+		color: #9ca3af;
+	}
+
+	.favorited-date {
+		color: #fbbf24;
+		font-weight: 500;
+	}
+
+	.detail-notes-input {
 		width: 100%;
-		min-height: 60px;
-		padding: 0.5rem;
+		min-height: 150px;
+		padding: 0.75rem;
 		background: white;
 		border: 1px solid #d1d5db;
-		border-radius: 0.25rem;
+		border-radius: 0.5rem;
 		color: #1f2937;
 		font-size: 0.875rem;
 		resize: vertical;
-		margin-bottom: 0.75rem;
+		font-family: inherit;
 	}
 
-	:global(.dark-theme) .notes-input {
-		background: #1f2937;
+	:global(.dark-theme) .detail-notes-input {
+		background: #111827;
 		border-color: #374151;
 		color: #fff;
 	}
 
-	.notes-input:focus {
+	.detail-notes-input:focus {
 		outline: none;
 		border-color: #3b82f6;
-		ring: 2px;
-		ring-color: rgba(59, 130, 246, 0.2);
-	}
-
-	.image-actions {
-		display: flex;
-		align-items: center;
+		box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 	}
 
 	.close-button {
@@ -488,6 +871,12 @@
 		color: #6b7280;
 		line-height: 1;
 		transition: color 0.2s;
+		padding: 0;
+		width: 2rem;
+		height: 2rem;
+		display: flex;
+		align-items: center;
+		justify-content: center;
 	}
 
 	.close-button:hover {
@@ -512,17 +901,30 @@
 		color: #9ca3af;
 	}
 
-	.text-gray-400 {
-		color: #9ca3af;
+	.empty-icon {
+		width: 4rem;
+		height: 4rem;
+		margin: 0 auto 1rem;
+		color: #d1d5db;
 	}
 
-	.loading {
+	:global(.dark-theme) .empty-icon {
+		color: #6b7280;
+	}
+
+	.text-gray-400 {
+		color: #9ca3af;
+		font-size: 0.875rem;
+	}
+
+	.loading, .loading-placeholder {
 		text-align: center;
 		padding: 3rem;
 		color: #6b7280;
 	}
 
-	:global(.dark-theme) .loading {
+	:global(.dark-theme) .loading,
+	:global(.dark-theme) .loading-placeholder {
 		color: #9ca3af;
 	}
 
@@ -578,15 +980,136 @@
 		font-size: 0.875rem;
 	}
 
-	.loading-placeholder {
+	/* Undo Toast Styles */
+	.undo-toast {
+		position: absolute;
+		bottom: 1.5rem;
+		left: 50%;
+		transform: translateX(-50%);
+		z-index: 10001;
+		animation: slideUp 0.3s ease-out;
+	}
+
+	@keyframes slideUp {
+		from {
+			transform: translateX(-50%) translateY(100%);
+			opacity: 0;
+		}
+		to {
+			transform: translateX(-50%) translateY(0);
+			opacity: 1;
+		}
+	}
+
+	.undo-toast-content {
+		background: #1f2937;
+		color: white;
+		padding: 1rem 1.5rem;
+		border-radius: 0.75rem;
+		box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		border: 1px solid #374151;
+		min-width: 400px;
+		max-width: 600px;
+	}
+
+	:global(.dark-theme) .undo-toast-content {
+		background: #374151;
+		border-color: #4b5563;
+	}
+
+	.undo-icon {
+		width: 1.25rem;
+		height: 1.25rem;
+		color: #fbbf24;
+		flex-shrink: 0;
+	}
+
+	.undo-message {
+		flex: 1;
+		font-size: 0.875rem;
+		line-height: 1.4;
+	}
+
+	.undo-message strong {
+		color: #fff;
+		font-weight: 600;
+	}
+
+	.undo-actions {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex-shrink: 0;
+	}
+
+	.undo-button {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		padding: 0.5rem 1rem;
+		background: #3b82f6;
+		color: white;
+		border: none;
+		border-radius: 0.5rem;
+		font-weight: 600;
+		font-size: 0.875rem;
+		cursor: pointer;
+		transition: all 0.2s;
+	}
+
+	.undo-button svg {
+		width: 1rem;
+		height: 1rem;
+	}
+
+	.undo-button:hover {
+		background: #2563eb;
+		transform: scale(1.05);
+	}
+
+	.undo-button:active {
+		transform: scale(0.98);
+	}
+
+	.dismiss-button {
 		display: flex;
 		align-items: center;
 		justify-content: center;
+		width: 2rem;
+		height: 2rem;
+		background: transparent;
 		color: #9ca3af;
-		font-size: 0.875rem;
+		border: none;
+		border-radius: 0.375rem;
+		font-size: 1.5rem;
+		line-height: 1;
+		cursor: pointer;
+		transition: all 0.2s;
+		padding: 0;
 	}
 
-	:global(.dark-theme) .loading-placeholder {
-		color: #6b7280;
+	.dismiss-button:hover {
+		background: rgba(255, 255, 255, 0.1);
+		color: #fff;
+	}
+
+	@media (max-width: 640px) {
+		.undo-toast-content {
+			min-width: auto;
+			max-width: calc(100vw - 2rem);
+			flex-wrap: wrap;
+		}
+
+		.undo-message {
+			flex-basis: 100%;
+		}
+
+		.undo-actions {
+			width: 100%;
+			justify-content: flex-end;
+		}
 	}
 </style>

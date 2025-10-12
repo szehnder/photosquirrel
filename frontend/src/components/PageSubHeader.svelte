@@ -24,10 +24,11 @@
     .sub-header {
         background: linear-gradient(135deg, #7c3aed 0%, #8b5cf6 100%);
         border-bottom: 1px solid rgba(139, 92, 246, 0.2);
-        padding: 1rem 0;
+        padding: 2.5rem 0 1rem; /* Extra top padding to prevent clipping by fixed header */
         position: relative;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
         margin: 0 -1rem; /* Full width - counteract container padding */
+        margin-top: 0.5rem; /* Additional top spacing */
         z-index: auto; /* Let it flow naturally */
     }
 

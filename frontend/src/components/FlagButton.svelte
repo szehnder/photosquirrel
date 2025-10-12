@@ -20,9 +20,9 @@
 	const dispatch = createEventDispatcher();
 
 	const sizeClasses = {
-		sm: 'w-4 h-4',
-		md: 'w-6 h-6',
-		lg: 'w-8 h-8'
+		sm: 'icon-sm',
+		md: 'icon-md',
+		lg: 'icon-lg'
 	};
 
 	async function toggleFlag() {
@@ -95,19 +95,67 @@
 		background: transparent;
 		border: none;
 		cursor: pointer;
-		color: #d1d5db;
-		transition: color 0.2s, transform 0.1s;
-		padding: 0.25rem;
+		color: #9ca3af;
+		transition: all 0.2s ease;
+		padding: 0;
+	}
+
+	.flag-button svg {
+		filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1));
 	}
 
 	.flag-button:hover:not(:disabled) {
-		color: #fbbf24;
-		transform: scale(1.15);
+		color: #f59e0b;
+		transform: scale(1.1);
+	}
+
+	.flag-button:hover:not(:disabled) svg {
+		filter: drop-shadow(0 2px 4px rgba(245, 158, 11, 0.4));
 	}
 
 	.flag-button.flagged {
+		color: #f59e0b;
+		animation: heartBeat 0.4s ease-in-out;
+	}
+
+	.flag-button.flagged svg {
+		filter: drop-shadow(0 2px 4px rgba(245, 158, 11, 0.5));
+	}
+
+	:global(.dark-theme) .flag-button {
+		color: #d1d5db;
+	}
+
+	:global(.dark-theme) .flag-button:hover:not(:disabled) {
 		color: #fbbf24;
-		animation: heartBeat 0.3s ease-in-out;
+	}
+
+	:global(.dark-theme) .flag-button:hover:not(:disabled) svg {
+		filter: drop-shadow(0 2px 4px rgba(251, 191, 36, 0.5));
+	}
+
+	:global(.dark-theme) .flag-button.flagged {
+		color: #fbbf24;
+	}
+
+	:global(.dark-theme) .flag-button.flagged svg {
+		filter: drop-shadow(0 2px 4px rgba(251, 191, 36, 0.6));
+	}
+
+	/* Size variants */
+	.icon-sm {
+		width: 1rem;
+		height: 1rem;
+	}
+
+	.icon-md {
+		width: 1.5rem;
+		height: 1.5rem;
+	}
+
+	.icon-lg {
+		width: 2rem;
+		height: 2rem;
 	}
 
 	@keyframes heartBeat {
