@@ -50,45 +50,45 @@ onMount(() => {
 });
 </script>
 
-<div 
-    class="modal-overlay" 
+<div
+    class="modal-overlay"
     on:click={(e) => e.target === e.currentTarget && onClose()}
     on:keydown={(e) => e.key === 'Escape' && onClose()}
     role="presentation"
 >
-    <div 
-        class="modal-content image-details-modal" 
+    <div
+        class="modal-content image-details-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
         tabindex="-1"
     >
-        <!-- Close button -->
-        <button
-            class="absolute top-2 right-2 w-11 h-11 rounded-full bg-surface-900 text-surface-50 hover:bg-surface-800 transition-colors flex items-center justify-center shadow-lg z-[10001]"
-            on:click={onClose}
-            aria-label="Close modal"
-        >
-            <span class="text-2xl font-bold">×</span>
-        </button>
-
-        <!-- Flag button -->
-        <div class="absolute top-2 right-16 z-[10001]">
-            <div class="bg-surface-900 rounded-full p-2 shadow-lg">
-                <FlagButton imageFileId={image.ID} size="lg" />
+        <!-- Header with title and buttons -->
+        <div class="modal-header">
+            <h3 id="modal-title" class="modal-title">Image Details</h3>
+            <div class="header-buttons">
+                <div class="flag-button-wrapper">
+                    <FlagButton imageFileId={image.ID} size="lg" />
+                </div>
+                <button
+                    class="close-button"
+                    on:click={onClose}
+                    aria-label="Close modal"
+                >
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
             </div>
         </div>
 
-        <div class="mb-6">
-            <h3 id="modal-title" class="text-2xl font-semibold">Image Details</h3>
-        </div>
-
-        <div class="flex flex-col md:flex-row gap-6">
-            <div class="flex-shrink-0 flex items-center justify-center bg-surface-200 rounded-lg overflow-hidden relative" style="min-width: 200px; min-height: 200px; max-width: 320px; max-height: 320px;">
+        <!-- Content -->
+        <div class="modal-body">
+            <div class="thumbnail-container">
                 {#if image.thumbnail && image.thumbnail.length > 0}
-                    <img src={`data:image/jpeg;base64,${btoa(String.fromCharCode(...image.thumbnail))}`} alt={image.filename} class="max-h-80 max-w-80 object-contain" />
+                    <img src={`data:image/jpeg;base64,${btoa(String.fromCharCode(...image.thumbnail))}`} alt={image.filename} class="thumbnail-image" />
                     <button
-                        class="absolute bottom-2 right-2 w-10 h-10 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center justify-center transition-all duration-200 hover:scale-105 shadow-lg"
+                        class="zoom-button"
                         on:click={() => showFullSizeModal = true}
                         title="View full size"
                     >
@@ -97,9 +97,9 @@ onMount(() => {
                         </svg>
                     </button>
                 {:else if thumbnailData}
-                    <img src={`data:image/jpeg;base64,${thumbnailData}`} alt={image.filename} class="max-h-80 max-w-80 object-contain" />
+                    <img src={`data:image/jpeg;base64,${thumbnailData}`} alt={image.filename} class="thumbnail-image" />
                     <button
-                        class="absolute bottom-2 right-2 w-10 h-10 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center justify-center transition-all duration-200 hover:scale-105 shadow-lg"
+                        class="zoom-button"
                         on:click={() => showFullSizeModal = true}
                         title="View full size"
                     >
@@ -108,22 +108,21 @@ onMount(() => {
                         </svg>
                     </button>
                 {:else if loadingThumbnail}
-                    <div class="text-surface-500 text-center p-4">
-                        <div class="text-lg mb-2">⏳</div>
+                    <div class="thumbnail-placeholder">
+                        <div class="text-3xl mb-2">⏳</div>
                         <div class="text-sm">Loading preview...</div>
                     </div>
                 {:else if thumbnailError}
-                    <div class="text-surface-500 text-center p-4">
-                        <div class="text-lg mb-2">❌</div>
+                    <div class="thumbnail-placeholder">
+                        <div class="text-3xl mb-2">❌</div>
                         <div class="text-sm">Failed to load preview</div>
                     </div>
                 {:else}
-                    <div class="text-surface-500 text-center p-4">
-                        <div class="text-lg mb-2">📷</div>
+                    <div class="thumbnail-placeholder">
+                        <div class="text-3xl mb-2">📷</div>
                         <div class="text-sm">No preview available</div>
-                        <div class="text-xs mt-1">Click to load preview</div>
-                        <button 
-                            class="mt-2 px-3 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600"
+                        <button
+                            class="load-preview-button"
                             on:click={() => {
                                 loadingThumbnail = true;
                                 GetImageThumbnail(image.ID)
@@ -143,34 +142,70 @@ onMount(() => {
                     </div>
                 {/if}
             </div>
-            <div class="flex-1 bg-surface-100 p-4 rounded-lg">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                    <div class="space-y-2">
-                        <div class="break-words"><strong>Filename:</strong> {image.filename}</div>
-                        <div class="break-words"><strong>Path:</strong> {image.file_path}</div>
-                        <div><strong>Size:</strong> {formatFileSize(image.file_size)}</div>
-                        <div><strong>Extension:</strong> {image.extension}</div>
-                        <div><strong>Date Modified:</strong> {formatDate(image.modified_at)}</div>
-                        {#if image.width && image.height}
-                            <div><strong>Dimensions:</strong> {image.width} × {image.height}</div>
-                        {/if}
+
+            <div class="info-container">
+                <div class="info-section">
+                    <div class="info-item">
+                        <span class="info-label">Filename:</span>
+                        <span class="info-value">{image.filename}</span>
                     </div>
-                    <div class="space-y-2">
-                        <div><strong>Status:</strong> {image.status}</div>
-                        <div><strong>Classification:</strong> {formatClassification(image.classification)}</div>
-                        {#if image.hash_kind}
-                            <div><strong>Hash Kind:</strong> {image.hash_kind}</div>
-                        {/if}
-                        {#if image.image_hash}
-                            <div><strong>Image Hash:</strong> {image.image_hash}</div>
-                        {/if}
-                        {#if image.exif_error}
-                            <div class="text-red-600"><strong>EXIF Error:</strong> {image.exif_error}</div>
-                        {/if}
-                        {#if image.decode_error}
-                            <div class="text-red-600"><strong>Decode Error:</strong> {image.decode_error}</div>
-                        {/if}
+                    <div class="info-item">
+                        <span class="info-label">Path:</span>
+                        <span class="info-value">{image.file_path}</span>
                     </div>
+                    <div class="info-item">
+                        <span class="info-label">Size:</span>
+                        <span class="info-value">{formatFileSize(image.file_size)}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Extension:</span>
+                        <span class="info-value">{image.extension}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Date Modified:</span>
+                        <span class="info-value">{formatDate(image.modified_at)}</span>
+                    </div>
+                    {#if image.width && image.height}
+                        <div class="info-item">
+                            <span class="info-label">Dimensions:</span>
+                            <span class="info-value">{image.width} × {image.height}</span>
+                        </div>
+                    {/if}
+                </div>
+
+                <div class="info-section">
+                    <div class="info-item">
+                        <span class="info-label">Status:</span>
+                        <span class="info-value">{image.status}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Classification:</span>
+                        <span class="info-value">{formatClassification(image.classification)}</span>
+                    </div>
+                    {#if image.hash_kind}
+                        <div class="info-item">
+                            <span class="info-label">Hash Kind:</span>
+                            <span class="info-value">{image.hash_kind}</span>
+                        </div>
+                    {/if}
+                    {#if image.image_hash}
+                        <div class="info-item">
+                            <span class="info-label">Image Hash:</span>
+                            <span class="info-value hash">{image.image_hash}</span>
+                        </div>
+                    {/if}
+                    {#if image.exif_error}
+                        <div class="info-item error">
+                            <span class="info-label">EXIF Error:</span>
+                            <span class="info-value">{image.exif_error}</span>
+                        </div>
+                    {/if}
+                    {#if image.decode_error}
+                        <div class="info-item error">
+                            <span class="info-label">Decode Error:</span>
+                            <span class="info-value">{image.decode_error}</span>
+                        </div>
+                    {/if}
                 </div>
             </div>
         </div>
@@ -179,40 +214,42 @@ onMount(() => {
 
 <!-- Full Size Image Modal -->
 {#if showFullSizeModal}
-    <div 
-        class="modal-overlay" 
+    <div
+        class="modal-overlay"
         on:click={(e) => e.target === e.currentTarget && (showFullSizeModal = false)}
         on:keydown={(e) => e.key === 'Escape' && (showFullSizeModal = false)}
         role="presentation"
     >
-        <div 
-            class="modal-content full-size-modal" 
+        <div
+            class="modal-content full-size-modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby="full-size-title"
             tabindex="-1"
         >
-            <!-- Close button -->
-            <button 
-                class="absolute top-4 right-4 w-10 h-10 bg-black bg-opacity-50 hover:bg-opacity-70 text-white rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110 z-[10001]"
-                on:click={() => showFullSizeModal = false}
-                aria-label="Close full size view"
-            >
-                <span class="text-xl font-bold">×</span>
-            </button>
-
-            <div class="mb-4">
-                <h3 id="full-size-title" class="text-xl font-semibold">{image.filename}</h3>
+            <!-- Header -->
+            <div class="modal-header">
+                <h3 id="full-size-title" class="modal-title">{image.filename}</h3>
+                <button
+                    class="close-button"
+                    on:click={() => showFullSizeModal = false}
+                    aria-label="Close full size view"
+                >
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
             </div>
 
-            <div class="flex items-center justify-center bg-surface-200 rounded-lg overflow-auto" style="max-height: 80vh;">
+            <!-- Image viewer -->
+            <div class="fullsize-image-container">
                 {#if image.thumbnail && image.thumbnail.length > 0}
-                    <img src={`data:image/jpeg;base64,${btoa(String.fromCharCode(...image.thumbnail))}`} alt={image.filename} class="max-w-full max-h-full object-contain" />
+                    <img src={`data:image/jpeg;base64,${btoa(String.fromCharCode(...image.thumbnail))}`} alt={image.filename} class="fullsize-image" />
                 {:else if thumbnailData}
-                    <img src={`data:image/jpeg;base64,${thumbnailData}`} alt={image.filename} class="max-w-full max-h-full object-contain" />
+                    <img src={`data:image/jpeg;base64,${thumbnailData}`} alt={image.filename} class="fullsize-image" />
                 {:else}
-                    <div class="text-surface-500 text-center p-8">
-                        <div class="text-2xl mb-4">📷</div>
+                    <div class="thumbnail-placeholder">
+                        <div class="text-4xl mb-4">📷</div>
                         <div class="text-lg">No preview available</div>
                     </div>
                 {/if}
@@ -224,44 +261,287 @@ onMount(() => {
 <style>
     .modal-overlay {
         position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background-color: rgba(0, 0, 0, 0.5);
+        inset: 0;
+        background-color: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(4px);
         display: flex;
         justify-content: center;
         align-items: center;
-        z-index: 10000;
+        z-index: 100;
+        padding: 1rem;
     }
+
     .modal-content {
         background-color: var(--color-bg-1, #ffffff);
-        padding: 1.5rem;
-        border-radius: 0.5rem;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        border-radius: 0.75rem;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
         width: 100%;
-        position: relative;
-        z-index: 10000;
-    }
-    .image-details-modal {
         max-width: 900px;
-        width: 90vw;
-        max-height: 85vh;
-        overflow-y: auto;
-        margin: 20px;
+        max-height: calc(100vh - 2rem);
+        display: flex;
+        flex-direction: column;
         position: relative;
     }
 
+    .image-details-modal {
+        overflow: hidden;
+    }
+
+    .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 1.5rem;
+        border-bottom: 1px solid var(--color-border, #e5e7eb);
+        flex-shrink: 0;
+    }
+
+    .modal-title {
+        margin: 0;
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: var(--color-text, #1f2937);
+    }
+
+    .header-buttons {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+    }
+
+    .flag-button-wrapper {
+        background-color: rgba(0, 0, 0, 0.05);
+        border-radius: 0.5rem;
+        padding: 0.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    :global(.dark-theme) .flag-button-wrapper {
+        background-color: rgba(255, 255, 255, 0.05);
+    }
+
+    .close-button {
+        background: none;
+        border: none;
+        cursor: pointer;
+        color: #6b7280;
+        padding: 0.5rem;
+        border-radius: 0.375rem;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .close-button:hover {
+        background-color: rgba(0, 0, 0, 0.05);
+        color: #374151;
+    }
+
+    :global(.dark-theme) .close-button {
+        color: #9ca3af;
+    }
+
+    :global(.dark-theme) .close-button:hover {
+        background-color: rgba(255, 255, 255, 0.05);
+        color: #d1d5db;
+    }
+
+    .modal-body {
+        padding: 1.5rem;
+        overflow-y: auto;
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        gap: 1.5rem;
+    }
+
+    .thumbnail-container {
+        flex-shrink: 0;
+        aspect-ratio: 1;
+        background-color: #f3f4f6;
+        border-radius: 0.5rem;
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    :global(.dark-theme) .thumbnail-container {
+        background-color: #374151;
+    }
+
+    .thumbnail-image {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+
+    .thumbnail-placeholder {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: #6b7280;
+        text-align: center;
+        padding: 2rem;
+    }
+
+    :global(.dark-theme) .thumbnail-placeholder {
+        color: #9ca3af;
+    }
+
+    .zoom-button {
+        position: absolute;
+        bottom: 0.75rem;
+        right: 0.75rem;
+        width: 2.5rem;
+        height: 2.5rem;
+        background: linear-gradient(135deg, #3b82f6, #2563eb);
+        color: white;
+        border: none;
+        border-radius: 0.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .zoom-button:hover {
+        background: linear-gradient(135deg, #2563eb, #1d4ed8);
+        transform: scale(1.05);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .load-preview-button {
+        margin-top: 1rem;
+        padding: 0.5rem 1rem;
+        background: linear-gradient(135deg, #3b82f6, #2563eb);
+        color: white;
+        border: none;
+        border-radius: 0.375rem;
+        font-size: 0.875rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .load-preview-button:hover {
+        background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    }
+
+    .info-container {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1.5rem;
+    }
+
+    .info-section {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .info-item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .info-item.error {
+        color: #dc2626;
+    }
+
+    :global(.dark-theme) .info-item.error {
+        color: #ef4444;
+    }
+
+    .info-label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #6b7280;
+    }
+
+    :global(.dark-theme) .info-label {
+        color: #9ca3af;
+    }
+
+    .info-value {
+        font-size: 0.875rem;
+        color: var(--color-text, #1f2937);
+        word-break: break-word;
+    }
+
+    .info-value.hash {
+        font-family: 'Courier New', monospace;
+        font-size: 0.75rem;
+    }
+
+    :global(.dark-theme) .info-value {
+        color: #e5e7eb;
+    }
+
+    /* Responsive design */
+    @media (max-width: 768px) {
+        .modal-body {
+            grid-template-columns: 1fr;
+        }
+
+        .thumbnail-container {
+            max-width: 100%;
+        }
+
+        .info-container {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    /* Full Size Modal */
     .full-size-modal {
         max-width: 95vw;
         max-height: 95vh;
         width: auto;
         height: auto;
-        margin: 20px;
-        position: relative;
-        background-color: var(--color-bg-1, #ffffff);
+        overflow: hidden;
+    }
+
+    .fullsize-image-container {
         padding: 1.5rem;
-        border-radius: 0.5rem;
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: #f3f4f6;
+        border-radius: 0 0 0.75rem 0.75rem;
+        min-height: 400px;
+        max-height: calc(95vh - 6rem);
+        overflow: auto;
+    }
+
+    :global(.dark-theme) .fullsize-image-container {
+        background-color: #374151;
+    }
+
+    .fullsize-image {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+    }
+
+    :global(.dark-theme) .modal-content {
+        background-color: #1f2937;
+        border-color: #374151;
+    }
+
+    :global(.dark-theme) .modal-header {
+        border-bottom-color: #374151;
+    }
+
+    :global(.dark-theme) .modal-title {
+        color: #f3f4f6;
     }
 </style> 
