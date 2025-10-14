@@ -316,6 +316,18 @@ onMount(() => {
         display: flex;
         align-items: center;
         justify-content: center;
+        width: 3rem;
+        height: 3rem;
+    }
+
+    .flag-button-wrapper :global(.flag-button) {
+        width: 2rem;
+        height: 2rem;
+    }
+
+    .flag-button-wrapper :global(.flag-button svg) {
+        width: 100%;
+        height: 100%;
     }
 
     :global(.dark-theme) .flag-button-wrapper {
@@ -333,6 +345,13 @@ onMount(() => {
         display: flex;
         align-items: center;
         justify-content: center;
+        width: 2.5rem;
+        height: 2.5rem;
+    }
+
+    .close-button svg {
+        width: 1.5rem;
+        height: 1.5rem;
     }
 
     .close-button:hover {
