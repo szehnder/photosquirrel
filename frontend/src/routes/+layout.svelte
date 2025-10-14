@@ -10,6 +10,7 @@
     import FlaggedImagesModal from '../components/FlaggedImagesModal.svelte';
     import { StartScan, GetScanPasses } from '../../wailsjs/go/app/App.js';
     import logo from '../assets/symbol.png';
+    import headerBg from '../assets/header-background.png';
 
     let isDarkMode = false;
     let showScanModal = false;
@@ -132,7 +133,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Manifold+CF:wght@600&display=swap" rel="stylesheet">
 </svelte:head>
 
-<header class="main-header">
+<header class="main-header" style:background-image="url({headerBg})">
     <div class="header-content">
         <div class="logo-container">
             <img src={logo} alt="Squirrel Application Logo" class="logo-image" />
@@ -275,7 +276,9 @@
 </header>
 
 <main class="container">
-    <slot />
+    <div class="content-wrapper">
+        <slot />
+    </div>
 </main>
 
 {#if showScanModal}
@@ -316,8 +319,10 @@
     }
 
     .main-header {
-        background-color: #590d82;
-        padding: 1rem;
+        background-size: cover;
+        background-position: center center;
+        background-repeat: no-repeat;
+        padding: 0.75rem 1rem;
         box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         color: var(--color-text);
         position: fixed;
@@ -325,9 +330,11 @@
         left: 0;
         right: 0;
         z-index: 1000;
-        height: 75px;
+        height: 60px;
         width: 100%;
+        box-sizing: border-box;
     }
+
 
     .header-content {
         max-width: 1200px;
@@ -336,16 +343,21 @@
         justify-content: space-between;
         align-items: center;
         height: 100%;
+        position: relative;
+        z-index: 1;
+        gap: 0.5rem;
     }
 
     .logo-container {
         display: flex;
         align-items: center;
         gap: 0.5rem;
+        flex-shrink: 0;
+        min-width: 0;
     }
 
     .logo-image {
-        height: 48px;
+        height: 40px;
         width: auto;
     }
 
@@ -379,34 +391,48 @@
     .container {
         background-color: var(--color-bg-1);
         color: var(--color-text);
-        height: calc(100vh - 75px); /* Viewport height minus header height */
-        margin-top: 75px; /* Space for fixed header */
-        margin-left: auto;
-        margin-right: auto;
-        max-width: 1200px; /* Maximum width for content */
-        width: 100%;
+        position: fixed;
+        top: 60px; /* Start below the main header */
+        left: 0;
+        right: 0;
+        bottom: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+    }
+
+    .content-wrapper {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 1rem;
         box-sizing: border-box;
-        padding: 0 1rem; /* Add some padding on the sides */
+        width: 100%;
     }
 
     /* Modern Navigation Styles */
     .main-nav {
         display: flex;
         align-items: center;
-        gap: 1rem;
+        gap: 0.75rem;
         flex: 1;
         justify-content: space-between;
-        max-width: calc(100vw - 300px); /* Reserve space for logo */
+        flex-wrap: nowrap;
+        min-width: 0; /* Allow flex items to shrink */
     }
 
     .nav-section {
         display: flex;
         align-items: center;
         gap: 0.5rem;
+        flex-shrink: 0;
     }
 
     .primary-nav {
         gap: 0.25rem;
+    }
+
+    .action-section {
+        flex-shrink: 1;
+        min-width: 0;
     }
 
     .utility-nav {
@@ -622,6 +648,24 @@
     }
 
     /* Responsive Design */
+    @media (max-width: 1200px) {
+        .scan-button-text {
+            display: none;
+        }
+
+        .primary-action-btn {
+            padding: 0.65rem;
+        }
+
+        .main-nav {
+            gap: 0.5rem;
+        }
+
+        .subtitle {
+            display: none;
+        }
+    }
+
     @media (max-width: 1024px) {
         .nav-text {
             display: none;
@@ -632,20 +676,9 @@
         }
     }
 
-    /* Hide scan button text only on very small screens */
-    @media (max-width: 640px) {
-        .scan-button-text {
-            display: none;
-        }
-
-        .primary-action-btn {
-            padding: 0.5rem;
-        }
-    }
-
     @media (max-width: 768px) {
         .main-nav {
-            gap: 0.5rem;
+            gap: 0.4rem;
         }
 
         .nav-section {
@@ -654,6 +687,12 @@
 
         .primary-nav .nav-link:last-child {
             display: none; /* Hide About on mobile */
+        }
+    }
+
+    @media (max-width: 640px) {
+        .primary-action-btn {
+            padding: 0.5rem;
         }
     }
 </style> 
