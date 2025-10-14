@@ -1061,24 +1061,24 @@
 
                     <div class="section-header">
                         <h2>All Images</h2>
-                    </div>
-                    <div class="mb-4">
-                        <div class="flex items-center gap-2">
-                            <button
-                                class="btn btn-sm variant-filled-primary"
-                                on:click={handleClassifyAll}
-                            >
-                                🤖 Categorize All Images
-                            </button>
-                            <button
-                                class="help-button"
-                                on:click={() => showAIGuide = true}
-                                title="Learn about AI categorization"
-                                aria-label="Learn about AI categorization"
-                            >
-                                ?
-                            </button>
-                        </div>
+                        <button
+                            class="categorize-button"
+                            on:click={handleClassifyAll}
+                        >
+                            <svg class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"/>
+                                <path d="M12 16v-4M12 8h.01"/>
+                            </svg>
+                            <span>Categorize All Images</span>
+                        </button>
+                        <button
+                            class="help-button"
+                            on:click={() => showAIGuide = true}
+                            title="Learn about AI categorization"
+                            aria-label="Learn about AI categorization"
+                        >
+                            ?
+                        </button>
                     </div>
                     <ImagesGridAG
                         {images}
@@ -1556,6 +1556,7 @@
         align-items: center;
         gap: 0.75rem;
         margin-bottom: 1rem;
+        flex-wrap: wrap;
     }
 
     .section-header h2 {
@@ -1563,6 +1564,34 @@
         font-size: 1.25rem;
         font-weight: 600;
         color: var(--color-text, #1a1a1a);
+    }
+
+    .categorize-button {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 1rem;
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: white;
+        border: none;
+        border-radius: 0.375rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        box-shadow: 0 2px 4px rgba(16, 185, 129, 0.2);
+    }
+
+    .categorize-button:hover {
+        background: linear-gradient(135deg, #059669, #047857);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 8px rgba(16, 185, 129, 0.3);
+    }
+
+    .button-icon {
+        width: 1.25rem;
+        height: 1.25rem;
+        flex-shrink: 0;
     }
 
     .help-button {

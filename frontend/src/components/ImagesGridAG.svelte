@@ -430,68 +430,236 @@
     }
 </script>
 
-<div class="space-y-2">
-    <!-- Debug Info (hidden - uncomment if needed for debugging) -->
-    <!-- <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-        <strong>Debug Info:</strong><br>
-        Images received: {images.length}<br>
-        Filtered images: {filteredImages.length}<br>
-        Grid API: {gridApi ? 'initialized' : 'not initialized'}<br>
-        Show only unclassified: {showOnlyUnclassified}<br>
-        Sample image: {images[0] ? `ID=${images[0].ID}, filename=${images[0].filename}` : 'none'}
-    </div> -->
-
-    <div class="flex justify-between items-center">
-        <div class="flex flex-col gap-1">
-            <h2 class="text-xl font-semibold">Images in Scan</h2>
-            <div class="text-sm text-gray-600 dark:text-gray-400">
-                {classifiedCount} classified • {unclassifiedCount} unclassified • {images.length} total
+<div class="images-grid-wrapper">
+    <!-- Header Section -->
+    <div class="grid-header">
+        <div class="header-title">
+            <h2 class="images-title">Images in Scan</h2>
+            <div class="images-stats">
+                <span class="stat-item">{classifiedCount} classified</span>
+                <span class="stat-separator">•</span>
+                <span class="stat-item">{unclassifiedCount} unclassified</span>
+                <span class="stat-separator">•</span>
+                <span class="stat-item">{images.length} total</span>
                 {#if showOnlyUnclassified}
-                    (showing {filteredImages.length} unclassified)
+                    <span class="stat-filter">(showing {filteredImages.length} unclassified)</span>
                 {/if}
             </div>
         </div>
-        <div class="flex items-center gap-4">
-            <label class="flex items-center gap-2 text-sm">
+
+        <!-- Controls Section -->
+        <div class="grid-controls">
+            <label class="filter-checkbox">
                 <input
                     type="checkbox"
                     bind:checked={showOnlyUnclassified}
-                    class="checkbox"
                 />
-                Show only unclassified
+                <span>Show only unclassified</span>
             </label>
+
             <button
-                class="btn btn-sm variant-outline-secondary"
+                class="control-button select-all"
                 on:click={handleSelectAll}
             >
                 {selectedCount === filteredImages.length && filteredImages.length > 0 ? 'Deselect All' : 'Select All'}
             </button>
+
             {#if selectedCount > 0}
-                <span class="text-sm text-gray-600 dark:text-gray-400">
+                <span class="selection-count">
                     {selectedCount} of {filteredImages.length} selected
                 </span>
                 <button
-                    class="btn btn-sm variant-filled-primary"
+                    class="control-button classify-button"
                     on:click={handleClassifySelected}
                 >
                     Classify {selectedCount} Image{selectedCount === 1 ? '' : 's'}
                 </button>
             {:else}
-                <span class="text-sm text-gray-500 italic">
+                <span class="selection-hint">
                     Select images to classify them
                 </span>
             {/if}
         </div>
     </div>
 
+    <!-- Grid Container -->
     <div
         bind:this={gridContainer}
-        class="ag-theme-alpine"
-        style="height: 600px; width: 100%;"
+        class="ag-theme-alpine grid-container"
     ></div>
 </div>
 
 <style>
+    .images-grid-wrapper {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .grid-header {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        padding: 1rem;
+        background-color: var(--color-bg-2, #f5f5f5);
+        border-radius: 0.5rem;
+        border: 1px solid var(--color-border, #e5e7eb);
+    }
+
+    :global(.dark-theme) .grid-header {
+        background-color: #2d2d2d;
+        border-color: #404040;
+    }
+
+    .header-title {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .images-title {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: var(--color-text, #1f2937);
+    }
+
+    :global(.dark-theme) .images-title {
+        color: #e5e7eb;
+    }
+
+    .images-stats {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        font-size: 0.875rem;
+        color: #6b7280;
+    }
+
+    :global(.dark-theme) .images-stats {
+        color: #9ca3af;
+    }
+
+    .stat-item {
+        font-weight: 500;
+    }
+
+    .stat-separator {
+        color: #d1d5db;
+    }
+
+    :global(.dark-theme) .stat-separator {
+        color: #6b7280;
+    }
+
+    .stat-filter {
+        color: #3b82f6;
+        font-style: italic;
+    }
+
+    :global(.dark-theme) .stat-filter {
+        color: #60a5fa;
+    }
+
+    .grid-controls {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+    }
+
+    .filter-checkbox {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+        cursor: pointer;
+        color: var(--color-text, #1f2937);
+    }
+
+    :global(.dark-theme) .filter-checkbox {
+        color: #e5e7eb;
+    }
+
+    .filter-checkbox input[type="checkbox"] {
+        width: 1rem;
+        height: 1rem;
+        cursor: pointer;
+        accent-color: #3b82f6;
+    }
+
+    .control-button {
+        padding: 0.5rem 1rem;
+        border-radius: 0.375rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        border: 1px solid;
+        white-space: nowrap;
+    }
+
+    .select-all {
+        background-color: white;
+        border-color: #d1d5db;
+        color: #374151;
+    }
+
+    .select-all:hover {
+        background-color: #f9fafb;
+        border-color: #9ca3af;
+    }
+
+    :global(.dark-theme) .select-all {
+        background-color: #374151;
+        border-color: #4b5563;
+        color: #e5e7eb;
+    }
+
+    :global(.dark-theme) .select-all:hover {
+        background-color: #4b5563;
+        border-color: #6b7280;
+    }
+
+    .classify-button {
+        background: linear-gradient(135deg, #3b82f6, #2563eb);
+        border-color: transparent;
+        color: white;
+        box-shadow: 0 2px 4px rgba(59, 130, 246, 0.2);
+    }
+
+    .classify-button:hover {
+        background: linear-gradient(135deg, #2563eb, #1d4ed8);
+        box-shadow: 0 4px 8px rgba(59, 130, 246, 0.3);
+    }
+
+    .selection-count {
+        font-size: 0.875rem;
+        color: #6b7280;
+        font-weight: 500;
+    }
+
+    :global(.dark-theme) .selection-count {
+        color: #9ca3af;
+    }
+
+    .selection-hint {
+        font-size: 0.875rem;
+        color: #9ca3af;
+        font-style: italic;
+    }
+
+    :global(.dark-theme) .selection-hint {
+        color: #6b7280;
+    }
+
+    .grid-container {
+        height: 600px;
+        width: 100%;
+    }
+
+    /* AG-Grid Theme Customization */
     :global(.ag-theme-alpine) {
         --ag-grid-size: 4px;
         --ag-list-size: 4px;
@@ -502,46 +670,40 @@
     }
 
     :global(.ag-theme-alpine .ag-header) {
-        background-color: rgb(249 250 251);
-        border-bottom: 1px solid rgb(229 231 235);
+        background-color: #f9fafb;
+        border-bottom: 1px solid #e5e7eb;
     }
 
-    :global(.dark .ag-theme-alpine .ag-header) {
-        background-color: rgb(31 41 55);
-        border-bottom: 1px solid rgb(75 85 99);
-        color: rgb(229 231 235);
+    :global(.dark-theme .ag-theme-alpine .ag-header) {
+        background-color: #1f2937;
+        border-bottom: 1px solid #4b5563;
+        color: #e5e7eb;
     }
 
     :global(.ag-theme-alpine .ag-row) {
-        border-bottom: 1px solid rgb(243 244 246);
+        border-bottom: 1px solid #f3f4f6;
     }
 
-    :global(.dark .ag-theme-alpine .ag-row) {
-        background-color: rgb(17 24 39);
-        border-bottom: 1px solid rgb(55 65 81);
-        color: rgb(229 231 235);
+    :global(.dark-theme .ag-theme-alpine .ag-row) {
+        background-color: #111827;
+        border-bottom: 1px solid #374151;
+        color: #e5e7eb;
     }
 
     :global(.ag-theme-alpine .ag-row:hover) {
-        background-color: rgb(249 250 251);
+        background-color: #f9fafb;
     }
 
-    :global(.dark .ag-theme-alpine .ag-row:hover) {
-        background-color: rgb(31 41 55);
+    :global(.dark-theme .ag-theme-alpine .ag-row:hover) {
+        background-color: #1f2937;
     }
 
     :global(.ag-theme-alpine .ag-row-selected) {
-        background-color: rgb(239 246 255) !important;
+        background-color: #eff6ff !important;
     }
 
-    :global(.dark .ag-theme-alpine .ag-row-selected) {
-        background-color: rgb(30 58 138) !important;
-    }
-
-    :global(.checkbox) {
-        width: 16px;
-        height: 16px;
-        cursor: pointer;
+    :global(.dark-theme .ag-theme-alpine .ag-row-selected) {
+        background-color: #1e3a8a !important;
     }
 
     /* Custom checkbox styles */
@@ -562,5 +724,18 @@
 
     :global(.custom-checkbox:hover) {
         transform: scale(1.1);
+    }
+
+    /* Responsive Design */
+    @media (max-width: 768px) {
+        .grid-controls {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.5rem;
+        }
+
+        .control-button {
+            width: 100%;
+        }
     }
 </style>
