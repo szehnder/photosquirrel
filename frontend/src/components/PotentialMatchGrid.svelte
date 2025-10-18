@@ -67,7 +67,23 @@
             accessorKey: 'size',
             cell: info => {
                 const size = info.getValue() as number;
-                return `<span class="cluster-size-text">${size} images</span>`;
+                return `
+                    <div class="photo-stack-container">
+                        <div class="photo-stack">
+                            <svg class="stack-icon stack-back" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M4 6h16v12H4z"/>
+                            </svg>
+                            <svg class="stack-icon stack-middle" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M4 6h16v12H4z"/>
+                            </svg>
+                            <svg class="stack-icon stack-front" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M3 3h18v18H3z"/>
+                                <path fill="white" opacity="0.3" d="M6 6h12v8H6z"/>
+                            </svg>
+                            <div class="photo-count-badge">${size}</div>
+                        </div>
+                    </div>
+                `;
             }
         },
         {
@@ -342,14 +358,81 @@
         color: #9ca3af;
     }
 
-    /* Cluster size text styling */
-    :global(.cluster-size-text) {
-        font-weight: 500;
-        color: #1f2937;
+    /* Photo stack icon styling */
+    :global(.photo-stack-container) {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.5rem;
     }
 
-    :global(.dark-theme .cluster-size-text) {
-        color: #e5e7eb;
+    :global(.photo-stack) {
+        position: relative;
+        width: 48px;
+        height: 48px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    :global(.stack-icon) {
+        position: absolute;
+        width: 32px;
+        height: 32px;
+    }
+
+    :global(.stack-back) {
+        color: #9ca3af;
+        transform: translate(-4px, 4px);
+        opacity: 0.4;
+    }
+
+    :global(.stack-middle) {
+        color: #6b7280;
+        transform: translate(-2px, 2px);
+        opacity: 0.6;
+    }
+
+    :global(.stack-front) {
+        color: #4b5563;
+        z-index: 3;
+    }
+
+    :global(.dark-theme .stack-back) {
+        color: #4b5563;
+    }
+
+    :global(.dark-theme .stack-middle) {
+        color: #6b7280;
+    }
+
+    :global(.dark-theme .stack-front) {
+        color: #9ca3af;
+    }
+
+    :global(.photo-count-badge) {
+        position: absolute;
+        top: -4px;
+        right: -4px;
+        background: linear-gradient(135deg, #7c3aed, #6d28d9);
+        color: white;
+        font-size: 0.75rem;
+        font-weight: 700;
+        min-width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 6px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        z-index: 10;
+        border: 2px solid white;
+    }
+
+    :global(.dark-theme .photo-count-badge) {
+        border-color: #1a1a1a;
+        background: linear-gradient(135deg, #8b5cf6, #7c3aed);
     }
 
     /* Row styling */
