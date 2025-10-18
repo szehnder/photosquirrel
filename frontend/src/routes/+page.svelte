@@ -886,22 +886,15 @@
                         {@const hasExif = image.exif_data && image.exif_data.length > 0}
 
                         <button
-                            class="cluster-image-card {isSelected ? 'selected' : isRecommended ? 'recommended' : ''}"
+                            class="cluster-image-card {isRecommended ? 'recommended' : ''} {isSelected && !isRecommended ? 'selected-only' : ''}"
                             on:click={() => selectedImageToKeep = image.ID}
                         >
                             <!-- Badge Container - Fixed height to prevent layout shift -->
                             <div class="cluster-image-badge-container">
-                                {#if isSelected}
-                                    <div class="cluster-image-badge selected">
-                                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-                                        </svg>
-                                        SELECTED TO KEEP
-                                    </div>
-                                {:else if isRecommended}
+                                {#if isRecommended}
                                     <div class="cluster-image-badge recommended">
                                         <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
                                         </svg>
                                         RECOMMENDED
                                     </div>
@@ -909,7 +902,7 @@
                             </div>
 
                             <!-- Image Thumbnail -->
-                            <div class="cluster-image-thumbnail {isSelected ? 'selected' : isRecommended ? 'recommended' : ''}">
+                            <div class="cluster-image-thumbnail {isRecommended ? 'recommended' : ''}">
                                 {#if image.thumbnail_base64}
                                     <img
                                         src="data:image/jpeg;base64,{image.thumbnail_base64}"
@@ -918,6 +911,17 @@
                                     />
                                 {:else}
                                     <span class="cluster-no-thumbnail">No thumbnail</span>
+                                {/if}
+
+                                <!-- Selection Checkmark Overlay -->
+                                {#if isSelected}
+                                    <div class="selection-checkmark-overlay">
+                                        <div class="selection-checkmark-circle">
+                                            <svg class="selection-checkmark-icon" fill="currentColor" viewBox="0 0 20 20">
+                                                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+                                            </svg>
+                                        </div>
+                                    </div>
                                 {/if}
 
                                 <!-- Flag Button -->
@@ -970,8 +974,18 @@
             <!-- Footer -->
             <div class="cluster-modal-footer">
                 <div class="cluster-modal-legend">
-                    <span class="cluster-legend-item">🟢 Green = Recommended (highest quality)</span>
-                    <span class="cluster-legend-item">🔵 Blue = Currently selected</span>
+                    <span class="cluster-legend-item">
+                        <svg class="legend-icon star-icon" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                        </svg>
+                        Green border = Recommended (highest quality)
+                    </span>
+                    <span class="cluster-legend-item">
+                        <svg class="legend-icon check-icon" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+                        </svg>
+                        Checkmark = Selected to keep
+                    </span>
                 </div>
                 <div class="cluster-modal-actions">
                     <button
@@ -2149,21 +2163,21 @@
         border-color: #374151;
     }
 
-    .cluster-image-card.selected {
+    .cluster-image-card.selected-only {
         border-color: #3b82f6;
         border-width: 2px;
         background-color: #eff6ff;
         box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
     }
 
-    :global(.dark-theme) .cluster-image-card.selected {
+    :global(.dark-theme) .cluster-image-card.selected-only {
         border-color: #60a5fa;
         background-color: rgba(59, 130, 246, 0.2);
     }
 
     .cluster-image-card.recommended {
         border-color: #22c55e;
-        border-width: 2px;
+        border-width: 3px;
         background-color: #f0fdf4;
     }
 
@@ -2176,12 +2190,44 @@
         background-color: rgba(34, 197, 94, 0.2);
     }
 
-    .cluster-image-card:not(.selected):not(.recommended):hover {
+    .cluster-image-card:not(.selected-only):not(.recommended):hover {
         border-color: #d1d5db;
     }
 
-    :global(.dark-theme) .cluster-image-card:not(.selected):not(.recommended):hover {
+    :global(.dark-theme) .cluster-image-card:not(.selected-only):not(.recommended):hover {
         border-color: #6b7280;
+    }
+
+    /* Selection checkmark overlay */
+    .selection-checkmark-overlay {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        z-index: 20;
+        pointer-events: none;
+    }
+
+    .selection-checkmark-circle {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #3b82f6, #2563eb);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+        border: 3px solid white;
+    }
+
+    :global(.dark-theme) .selection-checkmark-circle {
+        border-color: #1f2937;
+        background: linear-gradient(135deg, #60a5fa, #3b82f6);
+    }
+
+    .selection-checkmark-icon {
+        width: 24px;
+        height: 24px;
+        color: white;
     }
 
     .cluster-image-badge-container {
@@ -2199,16 +2245,9 @@
         font-weight: 600;
     }
 
-    .cluster-image-badge.selected {
-        color: #2563eb;
-    }
-
-    :global(.dark-theme) .cluster-image-badge.selected {
-        color: #60a5fa;
-    }
-
     .cluster-image-badge.recommended {
         color: #16a34a;
+        font-weight: 600;
     }
 
     :global(.dark-theme) .cluster-image-badge.recommended {
@@ -2231,23 +2270,6 @@
         background-color: #374151;
     }
 
-    .cluster-image-thumbnail.selected {
-        ring: 2px;
-        ring-color: #3b82f6;
-    }
-
-    :global(.dark-theme) .cluster-image-thumbnail.selected {
-        ring-color: #60a5fa;
-    }
-
-    .cluster-image-thumbnail.recommended {
-        ring: 2px;
-        ring-color: #22c55e;
-    }
-
-    :global(.dark-theme) .cluster-image-thumbnail.recommended {
-        ring-color: #4ade80;
-    }
 
     .cluster-no-thumbnail {
         color: #9ca3af;
@@ -2362,6 +2384,10 @@
         font-size: 0.875rem;
         color: #6b7280;
         margin-bottom: 1rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.5rem;
+        align-items: center;
     }
 
     :global(.dark-theme) .cluster-modal-legend {
@@ -2369,8 +2395,31 @@
     }
 
     .cluster-legend-item {
-        display: inline-block;
-        margin-right: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .legend-icon {
+        width: 1.25rem;
+        height: 1.25rem;
+        flex-shrink: 0;
+    }
+
+    .star-icon {
+        color: #22c55e;
+    }
+
+    :global(.dark-theme) .star-icon {
+        color: #4ade80;
+    }
+
+    .check-icon {
+        color: #3b82f6;
+    }
+
+    :global(.dark-theme) .check-icon {
+        color: #60a5fa;
     }
 
     .cluster-modal-actions {
