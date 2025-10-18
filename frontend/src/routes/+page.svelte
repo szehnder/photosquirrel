@@ -57,6 +57,8 @@
     let selectedCluster: app.ClusterSummary | null = null;
     let clusterDetails: app.ClusterDetails | null = null;
     let selectedImageToKeep: number | null = null;
+    let showArchiveConfirm = false;
+    let dontShowArchiveAgain = false;
 
     function formatDate(dateInt: number): string {
         try {
@@ -383,15 +385,25 @@
     async function handleArchiveCluster() {
         if (!clusterDetails || !selectedCluster || !selectedImageToKeep) return;
 
+        // Check if user has opted to skip confirmation
+        const skipConfirm = localStorage.getItem('skipArchiveConfirm') === 'true';
+
+        if (!skipConfirm) {
+            // Show custom confirmation modal
+            showArchiveConfirm = true;
+            return;
+        }
+
+        // If skip confirmation is enabled, proceed directly
+        await performArchiveCluster();
+    }
+
+    async function performArchiveCluster() {
+        if (!clusterDetails || !selectedCluster || !selectedImageToKeep) return;
+
         const keepImageID = selectedImageToKeep;
         const clusterID = clusterDetails.cluster_id;
         const duplicateCount = clusterDetails.members.length - 1;
-        const keptImage = clusterDetails.members.find(img => img.ID === keepImageID);
-        const isRecommended = keepImageID === clusterDetails.recommended_id;
-
-        if (!confirm(`Archive ${duplicateCount} duplicate image${duplicateCount === 1 ? '' : 's'} and keep "${keptImage?.filename}"?\n\n${isRecommended ? '✓ This is the recommended (highest quality) image.\n\n' : '⚠ WARNING: You are keeping a non-recommended image.\n\n'}Archived files will be moved to a .duplicates folder and can be restored later.`)) {
-            return;
-        }
 
         try {
             await HandleClusterDecision(clusterID, keepImageID, 'archive');
@@ -410,6 +422,19 @@
             toastType = 'error';
             showToast = true;
         }
+    }
+
+    function confirmArchiveCluster() {
+        if (dontShowArchiveAgain) {
+            localStorage.setItem('skipArchiveConfirm', 'true');
+        }
+        showArchiveConfirm = false;
+        performArchiveCluster();
+    }
+
+    function cancelArchiveCluster() {
+        showArchiveConfirm = false;
+        dontShowArchiveAgain = false;
     }
 
     function toggleResolvedDuplicates() {
@@ -970,6 +995,83 @@
     </div>
     {/if}
 
+    <!-- Archive Confirmation Modal -->
+    {#if showArchiveConfirm && clusterDetails && selectedImageToKeep}
+        {@const keepImageID = selectedImageToKeep}
+        {@const duplicateCount = clusterDetails.members.length - 1}
+        {@const keptImage = clusterDetails.members.find(img => img.ID === keepImageID)}
+        {@const isRecommended = keepImageID === clusterDetails.recommended_id}
+
+        <div class="archive-modal-overlay">
+            <!-- Backdrop -->
+            <button
+                class="archive-modal-backdrop"
+                on:click={cancelArchiveCluster}
+                on:keydown={(e) => e.key === 'Escape' && cancelArchiveCluster()}
+                aria-label="Close confirmation dialog"
+            ></button>
+
+            <!-- Modal -->
+            <div class="archive-modal-container">
+                <div class="archive-modal-content">
+                    <div class="archive-modal-header">
+                        <h3 class="archive-modal-title">
+                            {#if isRecommended}
+                                ✓ Confirm Archive
+                            {:else}
+                                ⚠️ Warning: Non-Recommended Image
+                            {/if}
+                        </h3>
+                    </div>
+                    <div class="archive-modal-body">
+                        <p class="archive-modal-message">
+                            Archive <strong>{duplicateCount}</strong> duplicate image{duplicateCount === 1 ? '' : 's'} and keep <strong>"{keptImage?.filename}"</strong>?
+                        </p>
+
+                        {#if isRecommended}
+                            <div class="archive-modal-info recommended">
+                                <svg class="info-icon" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                                </svg>
+                                <p>This is the recommended (highest quality) image.</p>
+                            </div>
+                        {:else}
+                            <div class="archive-modal-info warning">
+                                <svg class="info-icon" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+                                </svg>
+                                <p>You are keeping a non-recommended image. The recommended image has higher quality.</p>
+                            </div>
+                        {/if}
+
+                        <p class="archive-modal-detail">
+                            Archived files will be moved to a <code>.duplicates</code> folder and can be restored later.
+                        </p>
+
+                        <label class="archive-modal-checkbox">
+                            <input type="checkbox" bind:checked={dontShowArchiveAgain} />
+                            <span>Don't show this confirmation again</span>
+                        </label>
+                    </div>
+                    <div class="archive-modal-actions">
+                        <button
+                            class="archive-modal-button cancel"
+                            on:click={cancelArchiveCluster}
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            class="archive-modal-button confirm"
+                            on:click={confirmArchiveCluster}
+                        >
+                            Archive Duplicates
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {/if}
+
     <!-- Toast Notification -->
     <Toast 
         message={toastMessage}
@@ -1007,7 +1109,7 @@
                 {#if selectedScan}
                     {#if useClustering ? totalDuplicateCount > 0 : (matches.length > 0 || showResolvedDuplicates)}
                     <div class="section-header">
-                        <h2>{useClustering ? 'Duplicate Groups' : 'Potential Matches'}</h2>
+                        <h2>{useClustering ? 'Duplicate Images' : 'Potential Matches'}</h2>
                         <button
                             class="help-button"
                             on:click={() => showDuplicateGuide = true}
@@ -1017,7 +1119,10 @@
                             ?
                         </button>
                     </div>
-                    <div class="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+                    <div class="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                        <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
+                            {useClustering ? clusters.length : matches.length} {useClustering ? (clusters.length === 1 ? 'group' : 'groups') : (matches.length === 1 ? 'match' : 'matches')} found
+                        </span>
                         <label class="flex items-center gap-2 cursor-pointer">
                             <input
                                 type="checkbox"
@@ -1025,11 +1130,8 @@
                                 on:change={toggleResolvedDuplicates}
                                 class="checkbox"
                             />
-                            <span class="whitespace-nowrap">Show resolved {useClustering ? 'clusters' : 'duplicates'}</span>
+                            <span class="whitespace-nowrap">Show resolved {useClustering ? 'duplicates' : 'duplicates'}</span>
                         </label>
-                        <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
-                            {useClustering ? clusters.length : matches.length} {useClustering ? (clusters.length === 1 ? 'group' : 'groups') : (matches.length === 1 ? 'match' : 'matches')} found
-                        </span>
                     </div>
                     {#if loadingMatches || (useClustering ? clusters.length > 0 : matches.length > 0)}
                         <PotentialMatchGrid
@@ -1521,6 +1623,288 @@
         }
 
         .delete-modal-button {
+            width: 100%;
+        }
+    }
+
+    /* Archive Modal Styles */
+    .archive-modal-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 10500;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .archive-modal-backdrop {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(4px);
+        border: none;
+        cursor: pointer;
+    }
+
+    .archive-modal-container {
+        position: relative;
+        z-index: 10501;
+        width: 100%;
+        max-width: 500px;
+        margin: 0 1rem;
+    }
+
+    .archive-modal-content {
+        background-color: var(--color-bg-1, #ffffff);
+        border-radius: 0.75rem;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+        overflow: hidden;
+        border: 1px solid var(--color-border, #e2e8f0);
+    }
+
+    .archive-modal-header {
+        background: linear-gradient(135deg, #16a34a, #15803d);
+        color: white;
+        padding: 1.25rem 1.5rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .archive-modal-header .archive-modal-title {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .archive-modal-body {
+        padding: 1.5rem;
+    }
+
+    .archive-modal-message {
+        margin: 0 0 1rem 0;
+        color: var(--color-text, #1a1a1a);
+        line-height: 1.5;
+        font-size: 1rem;
+    }
+
+    .archive-modal-info {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        padding: 1rem;
+        border-radius: 0.5rem;
+        margin-bottom: 1rem;
+    }
+
+    .archive-modal-info.recommended {
+        background-color: #f0fdf4;
+        border: 1px solid #86efac;
+    }
+
+    .archive-modal-info.warning {
+        background-color: #fef3c7;
+        border: 1px solid #fbbf24;
+    }
+
+    :global(.dark-theme) .archive-modal-info.recommended {
+        background-color: rgba(34, 197, 94, 0.1);
+        border-color: #4ade80;
+    }
+
+    :global(.dark-theme) .archive-modal-info.warning {
+        background-color: rgba(251, 191, 36, 0.1);
+        border-color: #fbbf24;
+    }
+
+    .archive-modal-info .info-icon {
+        width: 1.25rem;
+        height: 1.25rem;
+        flex-shrink: 0;
+        margin-top: 0.125rem;
+    }
+
+    .archive-modal-info.recommended .info-icon {
+        color: #16a34a;
+    }
+
+    .archive-modal-info.warning .info-icon {
+        color: #d97706;
+    }
+
+    :global(.dark-theme) .archive-modal-info.recommended .info-icon {
+        color: #4ade80;
+    }
+
+    :global(.dark-theme) .archive-modal-info.warning .info-icon {
+        color: #fbbf24;
+    }
+
+    .archive-modal-info p {
+        margin: 0;
+        font-size: 0.875rem;
+        line-height: 1.5;
+    }
+
+    .archive-modal-info.recommended p {
+        color: #15803d;
+    }
+
+    .archive-modal-info.warning p {
+        color: #92400e;
+    }
+
+    :global(.dark-theme) .archive-modal-info.recommended p {
+        color: #4ade80;
+    }
+
+    :global(.dark-theme) .archive-modal-info.warning p {
+        color: #fbbf24;
+    }
+
+    .archive-modal-detail {
+        margin: 0 0 1.25rem 0;
+        color: var(--color-text-muted, #6b7280);
+        font-size: 0.875rem;
+        line-height: 1.5;
+    }
+
+    .archive-modal-detail code {
+        background-color: #f3f4f6;
+        padding: 0.125rem 0.375rem;
+        border-radius: 0.25rem;
+        font-family: monospace;
+        font-size: 0.875rem;
+    }
+
+    :global(.dark-theme) .archive-modal-detail code {
+        background-color: #374151;
+    }
+
+    .archive-modal-checkbox {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        cursor: pointer;
+        padding: 0.75rem;
+        background-color: #f9fafb;
+        border-radius: 0.5rem;
+        border: 1px solid #e5e7eb;
+    }
+
+    .archive-modal-checkbox:hover {
+        background-color: #f3f4f6;
+    }
+
+    :global(.dark-theme) .archive-modal-checkbox {
+        background-color: #2d2d2d;
+        border-color: #404040;
+    }
+
+    :global(.dark-theme) .archive-modal-checkbox:hover {
+        background-color: #404040;
+    }
+
+    .archive-modal-checkbox input[type="checkbox"] {
+        width: 1rem;
+        height: 1rem;
+        cursor: pointer;
+    }
+
+    .archive-modal-checkbox span {
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--color-text, #1a1a1a);
+    }
+
+    :global(.dark-theme) .archive-modal-checkbox span {
+        color: #e5e7eb;
+    }
+
+    .archive-modal-actions {
+        padding: 1rem 1.5rem 1.5rem;
+        display: flex;
+        gap: 0.75rem;
+        justify-content: flex-end;
+        background-color: var(--color-bg-2, #f8fafc);
+        border-top: 1px solid var(--color-border, #e2e8f0);
+    }
+
+    :global(.dark-theme) .archive-modal-actions {
+        background-color: #2d2d2d;
+        border-color: #404040;
+    }
+
+    .archive-modal-button {
+        padding: 0.75rem 1.5rem;
+        border-radius: 0.5rem;
+        border: none;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 0.875rem;
+        transition: all 0.2s;
+        min-width: 100px;
+    }
+
+    .archive-modal-button.cancel {
+        background-color: var(--color-bg-1, #ffffff);
+        color: var(--color-text, #1a1a1a);
+        border: 1px solid var(--color-border, #e2e8f0);
+    }
+
+    .archive-modal-button.cancel:hover {
+        background-color: var(--color-bg-2, #f8fafc);
+        border-color: var(--color-text-muted, #6b7280);
+    }
+
+    :global(.dark-theme) .archive-modal-button.cancel {
+        background-color: #2d2d2d;
+        color: #ffffff;
+        border-color: #404040;
+    }
+
+    :global(.dark-theme) .archive-modal-button.cancel:hover {
+        background-color: #404040;
+        border-color: #666666;
+    }
+
+    .archive-modal-button.confirm {
+        background: linear-gradient(135deg, #16a34a, #15803d);
+        color: white;
+        box-shadow: 0 2px 8px rgba(22, 163, 74, 0.3);
+    }
+
+    .archive-modal-button.confirm:hover {
+        background: linear-gradient(135deg, #15803d, #166534);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(22, 163, 74, 0.4);
+    }
+
+    /* Mobile responsiveness for archive modal */
+    @media (max-width: 640px) {
+        .archive-modal-container {
+            margin: 0 0.5rem;
+        }
+
+        .archive-modal-header,
+        .archive-modal-body,
+        .archive-modal-actions {
+            padding-left: 1rem;
+            padding-right: 1rem;
+        }
+
+        .archive-modal-actions {
+            flex-direction: column;
+        }
+
+        .archive-modal-button {
             width: 100%;
         }
     }
