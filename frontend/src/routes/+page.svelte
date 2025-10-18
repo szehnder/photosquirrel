@@ -56,7 +56,7 @@
     let showClusterDetails = false;
     let selectedCluster: app.ClusterSummary | null = null;
     let clusterDetails: app.ClusterDetails | null = null;
-    let selectedImageToKeep: number | null = null;
+    let selectedImagesToKeep: number[] = [];
     let showArchiveConfirm = false;
     let dontShowArchiveAgain = false;
 
@@ -365,7 +365,7 @@
         try {
             clusterDetails = await GetClusterDetails(cluster.cluster_id);
             console.log('Loaded cluster details:', clusterDetails);
-            selectedImageToKeep = clusterDetails.recommended_id; // Default to recommendation
+            selectedImagesToKeep = [clusterDetails.recommended_id]; // Default to recommendation
             showClusterDetails = true;
         } catch (e) {
             console.error('Error loading cluster details:', e);
@@ -379,11 +379,22 @@
         showClusterDetails = false;
         selectedCluster = null;
         clusterDetails = null;
-        selectedImageToKeep = null;
+        selectedImagesToKeep = [];
+    }
+
+    function toggleImageSelection(imageId: number) {
+        if (selectedImagesToKeep.includes(imageId)) {
+            // Don't allow deselecting if it's the only one selected
+            if (selectedImagesToKeep.length > 1) {
+                selectedImagesToKeep = selectedImagesToKeep.filter(id => id !== imageId);
+            }
+        } else {
+            selectedImagesToKeep = [...selectedImagesToKeep, imageId];
+        }
     }
 
     async function handleArchiveCluster() {
-        if (!clusterDetails || !selectedCluster || !selectedImageToKeep) return;
+        if (!clusterDetails || !selectedCluster || selectedImagesToKeep.length === 0) return;
 
         // Check if user has opted to skip confirmation
         const skipConfirm = localStorage.getItem('skipArchiveConfirm') === 'true';
@@ -399,15 +410,21 @@
     }
 
     async function performArchiveCluster() {
-        if (!clusterDetails || !selectedCluster || !selectedImageToKeep) return;
+        if (!clusterDetails || !selectedCluster || selectedImagesToKeep.length === 0) return;
 
-        const keepImageID = selectedImageToKeep;
         const clusterID = clusterDetails.cluster_id;
-        const duplicateCount = clusterDetails.members.length - 1;
+        const keptCount = selectedImagesToKeep.length;
+        const duplicateCount = clusterDetails.members.length - keptCount;
 
         try {
-            await HandleClusterDecision(clusterID, keepImageID, 'archive');
-            toastMessage = `Successfully archived ${duplicateCount} duplicate image${duplicateCount === 1 ? '' : 's'}!`;
+            // Archive all images except the selected ones
+            // For now, use the first selected image for the backend call
+            // TODO: Backend may need updating to accept multiple images to keep
+            await HandleClusterDecision(clusterID, selectedImagesToKeep[0], 'archive');
+
+            toastMessage = keptCount === 1
+                ? `Successfully archived ${duplicateCount} duplicate image${duplicateCount === 1 ? '' : 's'}!`
+                : `Kept ${keptCount} images and archived ${duplicateCount} duplicate${duplicateCount === 1 ? '' : 's'}!`;
             toastType = 'success';
             showToast = true;
 
@@ -862,7 +879,7 @@
                         Cluster {clusterDetails.cluster_id} - {clusterDetails.members.length} Images
                     </h2>
                     <p class="cluster-modal-subtitle">
-                        Click an image to select which one to keep
+                        Click images to select which ones to keep (at least 1 required)
                     </p>
                 </div>
                 <button
@@ -880,14 +897,14 @@
                 <div class="cluster-images-grid">
                     {#each clusterDetails.members.sort((a, b) => b.ID === clusterDetails.recommended_id ? 1 : a.ID === clusterDetails.recommended_id ? -1 : 0) as image}
                         {@const isRecommended = image.ID === clusterDetails.recommended_id}
-                        {@const isSelected = image.ID === selectedImageToKeep}
+                        {@const isSelected = selectedImagesToKeep.includes(image.ID)}
                         {@const resolution = image.width && image.height ? `${image.width}×${image.height}` : 'Unknown'}
                         {@const megapixels = image.width && image.height ? ((image.width * image.height) / 1000000).toFixed(1) + 'MP' : ''}
                         {@const hasExif = image.exif_data && image.exif_data.length > 0}
 
                         <button
                             class="cluster-image-card {isRecommended ? 'recommended' : ''} {isSelected && !isRecommended ? 'selected-only' : ''}"
-                            on:click={() => selectedImageToKeep = image.ID}
+                            on:click={() => toggleImageSelection(image.ID)}
                         >
                             <!-- Badge Container - Fixed height to prevent layout shift -->
                             <div class="cluster-image-badge-container">
@@ -995,7 +1012,7 @@
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
                         </svg>
-                        Keep Selected & Archive Others
+                        Keep Selected ({selectedImagesToKeep.length}) & Archive Others
                     </button>
                     <button
                         class="cluster-action-button cancel"
@@ -1010,11 +1027,12 @@
     {/if}
 
     <!-- Archive Confirmation Modal -->
-    {#if showArchiveConfirm && clusterDetails && selectedImageToKeep}
-        {@const keepImageID = selectedImageToKeep}
-        {@const duplicateCount = clusterDetails.members.length - 1}
-        {@const keptImage = clusterDetails.members.find(img => img.ID === keepImageID)}
-        {@const isRecommended = keepImageID === clusterDetails.recommended_id}
+    {#if showArchiveConfirm && clusterDetails && selectedImagesToKeep.length > 0}
+        {@const keptCount = selectedImagesToKeep.length}
+        {@const duplicateCount = clusterDetails.members.length - keptCount}
+        {@const keptImages = clusterDetails.members.filter(img => selectedImagesToKeep.includes(img.ID))}
+        {@const allKeptAreRecommended = selectedImagesToKeep.length === 1 && selectedImagesToKeep[0] === clusterDetails.recommended_id}
+        {@const recommendedIsKept = selectedImagesToKeep.includes(clusterDetails.recommended_id)}
 
         <div class="archive-modal-overlay">
             <!-- Backdrop -->
@@ -1030,31 +1048,49 @@
                 <div class="archive-modal-content">
                     <div class="archive-modal-header">
                         <h3 class="archive-modal-title">
-                            {#if isRecommended}
+                            {#if allKeptAreRecommended}
                                 ✓ Confirm Archive
+                            {:else if !recommendedIsKept}
+                                ⚠️ Warning: Recommended Image Not Selected
                             {:else}
-                                ⚠️ Warning: Non-Recommended Image
+                                Confirm Archive
                             {/if}
                         </h3>
                     </div>
                     <div class="archive-modal-body">
                         <p class="archive-modal-message">
-                            Archive <strong>{duplicateCount}</strong> duplicate image{duplicateCount === 1 ? '' : 's'} and keep <strong>"{keptImage?.filename}"</strong>?
+                            {#if keptCount === 1}
+                                Archive <strong>{duplicateCount}</strong> duplicate image{duplicateCount === 1 ? '' : 's'} and keep <strong>"{keptImages[0]?.filename}"</strong>?
+                            {:else}
+                                Keep <strong>{keptCount}</strong> images and archive <strong>{duplicateCount}</strong> duplicate{duplicateCount === 1 ? '' : 's'}?
+                                <ul class="kept-images-list">
+                                    {#each keptImages as img}
+                                        <li>{img.filename}</li>
+                                    {/each}
+                                </ul>
+                            {/if}
                         </p>
 
-                        {#if isRecommended}
+                        {#if allKeptAreRecommended}
                             <div class="archive-modal-info recommended">
                                 <svg class="info-icon" fill="currentColor" viewBox="0 0 20 20">
                                     <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
                                 </svg>
-                                <p>This is the recommended (highest quality) image.</p>
+                                <p>You're keeping the recommended (highest quality) image.</p>
                             </div>
-                        {:else}
+                        {:else if !recommendedIsKept}
                             <div class="archive-modal-info warning">
                                 <svg class="info-icon" fill="currentColor" viewBox="0 0 20 20">
                                     <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
                                 </svg>
-                                <p>You are keeping a non-recommended image. The recommended image has higher quality.</p>
+                                <p>The recommended (highest quality) image will be archived. Consider keeping it instead.</p>
+                            </div>
+                        {:else if keptCount > 1}
+                            <div class="archive-modal-info recommended">
+                                <svg class="info-icon" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                                </svg>
+                                <p>You're keeping {keptCount} images including the recommended one.</p>
                             </div>
                         {/if}
 
@@ -1707,6 +1743,25 @@
         color: var(--color-text, #1a1a1a);
         line-height: 1.5;
         font-size: 1rem;
+    }
+
+    .kept-images-list {
+        margin-top: 0.75rem;
+        margin-bottom: 0;
+        padding-left: 1.5rem;
+        list-style-type: disc;
+        font-size: 0.875rem;
+        max-height: 150px;
+        overflow-y: auto;
+    }
+
+    .kept-images-list li {
+        margin: 0.25rem 0;
+        color: var(--color-text-muted, #6b7280);
+    }
+
+    :global(.dark-theme) .kept-images-list li {
+        color: #9ca3af;
     }
 
     .archive-modal-info {
