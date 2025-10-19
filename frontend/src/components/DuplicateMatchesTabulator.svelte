@@ -73,7 +73,7 @@
             headerSort: true,
             formatter: (cell) => {
                 const confidence = cell.getValue();
-                return `<div style="text-align: center;">${(confidence * 100).toFixed(0)}%</div>`;
+                return `<div style="display: flex; align-items: center; justify-content: center; height: 100%; font-size: 13px; font-weight: 600;">${(confidence * 100).toFixed(0)}%</div>`;
             }
         }
     ];
@@ -121,6 +121,11 @@
     }
 
     onMount(() => {
+        if (!tableContainer) {
+            console.error('tableContainer is not defined!');
+            return;
+        }
+
         try {
             tabulator = new Tabulator(tableContainer, {
                 data: [],
@@ -133,19 +138,12 @@
                 maxHeight: '100%',
                 rowHeight: 88,
                 headerHeight: 36,
+                selectable: false,
                 rowFormatter: (row: RowComponent) => {
-                    const data = row.getData() as app.ClusterSummary;
-                    if (selectedClusterId && data.cluster_id === selectedClusterId) {
-                        row.getElement().classList.add('tabulator-row-selected-custom');
-                    } else {
-                        row.getElement().classList.remove('tabulator-row-selected-custom');
-                    }
+                    // This runs initially, but we'll update manually later
                 },
                 rowClick: (e, row) => {
-                    const cluster = row.getData() as app.ClusterSummary;
-                    if (onClusterClick) {
-                        onClusterClick(cluster);
-                    }
+                    // This is defined but the event listener below is what actually works
                 }
             });
 
@@ -158,6 +156,15 @@
                         updateRowSelection();
                     });
                 }
+            });
+
+            // Add rowClick event listener after table is built
+            tabulator.on('rowClick', (e, row) => {
+                const cluster = row.getData() as app.ClusterSummary;
+                if (onClusterClick) {
+                    onClusterClick(cluster);
+                }
+                setTimeout(() => updateRowSelection(), 50);
             });
 
         } catch (error) {
@@ -174,24 +181,27 @@
     }
 
     // Update row selection when selectedClusterId changes
-    $: if (tabulator && isInitialized && selectedClusterId !== undefined) {
+    $: if (tabulator && isInitialized) {
+        const _id = selectedClusterId;
         updateRowSelection();
     }
 
     function updateRowSelection() {
-        if (!tabulator) return;
+        if (!tabulator || !isInitialized) return;
 
-        const rows = tabulator.getRows();
-        rows.forEach(row => {
-            const data = row.getData() as app.ClusterSummary;
-            const element = row.getElement();
+        setTimeout(() => {
+            const rows = tabulator.getRows();
+            rows.forEach(row => {
+                const data = row.getData() as app.ClusterSummary;
+                const element = row.getElement();
 
-            if (selectedClusterId && data.cluster_id === selectedClusterId) {
-                element.classList.add('tabulator-row-selected-custom');
-            } else {
-                element.classList.remove('tabulator-row-selected-custom');
-            }
-        });
+                if (selectedClusterId && data.cluster_id === selectedClusterId) {
+                    element.classList.add('tabulator-row-selected-custom');
+                } else {
+                    element.classList.remove('tabulator-row-selected-custom');
+                }
+            });
+        }, 0);
     }
 
     onDestroy(() => {
