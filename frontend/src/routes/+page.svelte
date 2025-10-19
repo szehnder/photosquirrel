@@ -3,7 +3,7 @@
     import { models, app } from '../../wailsjs/go/models';
     import { GetScanPasses, GetPotentialMatches, GetPotentialMatchesWithFilter, GetDuplicateClusters, GetDuplicateClustersWithFilter, GetClusterDetails, HandleClusterDecision, DeleteScanPass, GetScanImages, HandleDuplicateDecision, ClassifyScanImages, ClassifySelectedImages, GetActiveScan } from '../../wailsjs/go/app/App';
     import SmallButton from '../components/SmallIconButton.svelte';
-    import ImagesGrid from '../components/ImagesGrid.svelte';
+    import ImagesGridTabulator from '../components/ImagesGridTabulator.svelte';
     import ImageComparisonModal from '../components/ImageComparisonModal.svelte';
     import ImageGrid from '../components/PotentialMatchGrid.svelte';
     import PotentialMatchGrid from '../components/PotentialMatchGrid.svelte';
@@ -1279,7 +1279,7 @@
                             ?
                         </button>
                     </div>
-                    <ImagesGrid
+                    <ImagesGridTabulator
                         {images}
                         {currentPage}
                         {pageSize}

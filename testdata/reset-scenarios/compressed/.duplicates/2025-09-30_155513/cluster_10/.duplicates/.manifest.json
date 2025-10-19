@@ -1,0 +1,47 @@
+{
+  "version": "1.0.0",
+  "created_at": "2025-10-18T07:43:59.293360271-07:00",
+  "last_updated": "2025-10-18T07:43:59.302048687-07:00",
+  "scan_directory": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/compressed/.duplicates/2025-09-30_155513/cluster_10",
+  "archive_sessions": [
+    {
+      "session_id": "2025-10-18_074359",
+      "started_at": "2025-10-18T07:43:59.293373235-07:00",
+      "completed_at": "2025-10-18T07:43:59.302047434-07:00",
+      "scan_pass_id": 1,
+      "clusters_processed": 1,
+      "images_archived": 1,
+      "space_reclaimed_bytes": 32764,
+      "clusters": [
+        {
+          "cluster_id": 3,
+          "processed_at": "2025-10-18T07:43:59.293515592-07:00",
+          "decision": "keep_recommended",
+          "kept_images": [
+            {
+              "image_id": 4,
+              "file_path": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/compressed/.duplicates/2025-09-30_155513/cluster_10/Copy of Canon_PowerShot_S40.jpg",
+              "file_size": 32764,
+              "resolution": "480x360",
+              "reason_kept": "highest_quality"
+            }
+          ],
+          "archived_images": [
+            {
+              "image_id": 36,
+              "original_path": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/duplicates/Canon_PowerShot_S40 (1).jpg",
+              "archive_path": "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/compressed/.duplicates/2025-09-30_155513/cluster_10/.duplicates/2025-10-18_074359/cluster_3/Canon_PowerShot_S40 (1).jpg",
+              "file_size": 32764,
+              "resolution": "480x360",
+              "reason_archived": "duplicate_lower_quality",
+              "archived_at": "2025-10-18T07:43:59.30193321-07:00",
+              "md5_checksum": "01a4d039c7cdd6fb1fdc1ff4f13cdda4",
+              "verified": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "restore_history": []
+}

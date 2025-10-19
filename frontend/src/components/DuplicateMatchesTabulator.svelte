@@ -566,6 +566,15 @@
         background-color: #111827 !important;
     }
 
+    /* Remove gray area below rows */
+    :global(.duplicate-matches-grid .tabulator-tableholder) {
+        background-color: white !important;
+    }
+
+    :global(.dark-theme .duplicate-matches-grid .tabulator-tableholder) {
+        background-color: #111827 !important;
+    }
+
     :global(.duplicate-matches-grid .tabulator-row:hover) {
         background-color: #fef3c7 !important;
         cursor: pointer !important;

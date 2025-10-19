@@ -1,0 +1,530 @@
+[object Object]annotations": {
+    list
+      [object Object]    builtIn:1     datasource":[object Object]
+        type": "grafana",
+          uid": "-- Grafana --"
+        },
+      enable: true,
+    hide: true,
+        iconColor": rgba(02551,name":Annotations & Alerts,
+        type":dashboard"
+      }
+    ]
+  },
+  editable: true,
+fiscalYearStartMonth:0
+ graphTooltip: 0id": null,
+links": [],
+  liveNow": false,
+  panels:[object Object]
+    datasource:[object Object]
+   type": "prometheus",
+        uid": prometheus   },
+     fieldConfig": [object Object]
+    defaults": [object Object]   color: {
+          mode": palette-classic"
+          },
+    custom: {
+           axisLabel:
+            axisPlacement": "auto",
+           barAlignment": 0,
+            drawStyle": "line",
+           fillOpacity:10
+           gradientMode": "none",
+        hideFrom:[object Object]          legendlse,
+              tooltiplse,
+         vis false
+            },
+            lineInterpolation": "linear",
+          lineWidth": 1,
+          pointSize": 5,
+            scaleDistribution:[object Object]            typeinear"
+            },
+         showPoints": "never",
+            spanNulls": false,
+        stacking:[object Object]        groupA,          modenone"
+            },
+            thresholdsStyle:[object Object]         modeoff"
+            }
+          },
+        mappings: [],      thresholds: {
+           mode": "absolute",
+     steps:[object Object]
+                color,
+            valuenull
+              },
+             [object Object]
+              color,
+          value: 80     }
+            ]
+          },
+    unit:         },
+      overrides":]
+      },
+ gridPos: [object Object]   h: 8
+        w": 12,
+        x: 0    y: 0      },
+    id1,
+ options":[object Object]
+  legend": [object Object]     calcs: [],        displayMode":list",
+      placement": "bottom"
+        },
+   tooltip":[object Object]
+          modesingle,
+       sort":none"
+        }
+      },
+ targets": [
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+     expr": "rate(image_processing_duration_seconds_sum5e(image_processing_duration_seconds_count[5)",
+     refId:         },
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+          expr": "rate(exif_extraction_duration_seconds_sum[5m]) / rate(exif_extraction_duration_seconds_count[5)",
+     refId:         },
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+     expr": rate(image_hash_duration_seconds_sum[5m]) / rate(image_hash_duration_seconds_count[5)",
+     refId:         },
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+     expr":rate(image_classification_duration_seconds_sum[5m]) / rate(image_classification_duration_seconds_count[5)",
+     refId": "D"
+        }
+      ],
+     titleAverage Processing Times,type": "timeseries"
+    },
+[object Object]
+    datasource:[object Object]
+   type": "prometheus",
+        uid": prometheus   },
+     fieldConfig": [object Object]
+    defaults": [object Object]   color: {
+          mode": palette-classic"
+          },
+    custom: {
+           axisLabel:
+            axisPlacement": "auto",
+           barAlignment": 0,
+            drawStyle": "line",
+           fillOpacity:10
+           gradientMode": "none",
+        hideFrom:[object Object]          legendlse,
+              tooltiplse,
+         vis false
+            },
+            lineInterpolation": "linear",
+          lineWidth": 1,
+          pointSize": 5,
+            scaleDistribution:[object Object]            typeinear"
+            },
+         showPoints": "never",
+            spanNulls": false,
+        stacking:[object Object]        groupA,          modenone"
+            },
+            thresholdsStyle:[object Object]         modeoff"
+            }
+          },
+        mappings: [],      thresholds: {
+           mode": "absolute",
+     steps:[object Object]
+                color,
+            valuenull
+              },
+             [object Object]
+              color,
+          value: 80     }
+            ]
+          },
+        unit: short"
+        },
+      overrides":]
+      },
+ gridPos: [object Object]   h: 8
+        w":12
+        x": 12    y: 0      },
+    id2,
+ options":[object Object]
+  legend": [object Object]     calcs: [],        displayMode":list",
+      placement": "bottom"
+        },
+   tooltip":[object Object]
+          modesingle,
+       sort":none"
+        }
+      },
+ targets": [
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+     expr": "rate(image_processing_duration_seconds_count[5)",
+     refId:         },
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+     expr":rate(image_classification_success_total[5)",
+     refId:         },
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+          expr":rate(task_comparison_success_total[5)",
+     refId:         },
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+          expr: "rate(task_classification_success_total[5)",
+     refId": "D"
+        }
+      ],
+      "title": "Processing Throughput (images/sec),type": "timeseries"
+    },
+[object Object]
+    datasource:[object Object]
+   type": "prometheus",
+        uid": prometheus   },
+     fieldConfig": [object Object]
+    defaults": [object Object]   color: {
+          mode": palette-classic"
+          },
+    custom: {
+           axisLabel:
+            axisPlacement": "auto",
+           barAlignment": 0,
+            drawStyle": "line",
+           fillOpacity:10
+           gradientMode": "none",
+        hideFrom:[object Object]          legendlse,
+              tooltiplse,
+         vis false
+            },
+            lineInterpolation": "linear",
+          lineWidth": 1,
+          pointSize": 5,
+            scaleDistribution:[object Object]            typeinear"
+            },
+         showPoints": "never",
+            spanNulls": false,
+        stacking:[object Object]        groupA,          modenone"
+            },
+            thresholdsStyle:[object Object]         modeoff"
+            }
+          },
+        mappings: [],      thresholds: {
+           mode": "absolute",
+     steps:[object Object]
+                color,
+            valuenull
+              },
+             [object Object]
+              color,
+          value: 80     }
+            ]
+          },
+        unit: short"
+        },
+      overrides":]
+      },
+ gridPos: [object Object]   h: 8
+        w": 12,
+        x: 0    y: 8      },
+    id3,
+ options":[object Object]
+  legend": [object Object]     calcs: [],        displayMode":list",
+      placement": "bottom"
+        },
+   tooltip":[object Object]
+          modesingle,
+       sort":none"
+        }
+      },
+ targets": [
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+     expr":rate(image_classification_errors_total[5)",
+     refId:         },
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+          expr: "rate(task_classification_errors_total[5)",
+     refId:         },
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+          expr":rate(task_comparison_errors_total[5)",
+     refId": "C"
+        }
+      ],
+   title: rror Rates,type": "timeseries"
+    },
+[object Object]
+    datasource:[object Object]
+   type": "prometheus",
+        uid": prometheus   },
+     fieldConfig": [object Object]
+    defaults": [object Object]   color: {
+          mode": palette-classic"
+          },
+    custom: {
+           axisLabel:
+            axisPlacement": "auto",
+           barAlignment": 0,
+            drawStyle": "line",
+           fillOpacity:10
+           gradientMode": "none",
+        hideFrom:[object Object]          legendlse,
+              tooltiplse,
+         vis false
+            },
+            lineInterpolation": "linear",
+          lineWidth": 1,
+          pointSize": 5,
+            scaleDistribution:[object Object]            typeinear"
+            },
+         showPoints": "never",
+            spanNulls": false,
+        stacking:[object Object]        groupA,          modenone"
+            },
+            thresholdsStyle:[object Object]         modeoff"
+            }
+          },
+        mappings: [],      thresholds: {
+           mode": "absolute",
+     steps:[object Object]
+                color,
+            valuenull
+              },
+             [object Object]
+              color,
+          value: 80     }
+            ]
+          },
+    unit:         },
+      overrides":]
+      },
+ gridPos: [object Object]   h: 8
+        w":12
+        x": 12    y: 8      },
+    id4,
+ options":[object Object]
+  legend": [object Object]     calcs: [],        displayMode":list",
+      placement": "bottom"
+        },
+   tooltip":[object Object]
+          modesingle,
+       sort":none"
+        }
+      },
+ targets": [
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+          expr":rate(task_comparison_duration_seconds_sum[5m]) / rate(task_comparison_duration_seconds_count[5)",
+     refId:         },
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+          expr: "rate(task_classification_duration_seconds_sum[5m]) / rate(task_classification_duration_seconds_count[5)",
+     refId:         },
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+       expr":rate(batch_classification_duration_seconds_sum[5m]) / rate(batch_classification_duration_seconds_count[5)",
+     refId": "C"
+        }
+      ],
+  title: "Task Processing Times,type": "timeseries"
+    },
+[object Object]
+    datasource:[object Object]
+   type": "prometheus",
+        uid": prometheus   },
+     fieldConfig": [object Object]
+    defaults": [object Object]   color: {
+          mode": palette-classic"
+          },
+    custom: {
+           axisLabel:
+            axisPlacement": "auto",
+           barAlignment": 0,
+            drawStyle": "line",
+           fillOpacity:10
+           gradientMode": "none",
+        hideFrom:[object Object]          legendlse,
+              tooltiplse,
+         vis false
+            },
+            lineInterpolation": "linear",
+          lineWidth": 1,
+          pointSize": 5,
+            scaleDistribution:[object Object]            typeinear"
+            },
+         showPoints": "never",
+            spanNulls": false,
+        stacking:[object Object]        groupA,          modenone"
+            },
+            thresholdsStyle:[object Object]         modeoff"
+            }
+          },
+        mappings: [],      thresholds: {
+           mode": "absolute",
+     steps:[object Object]
+                color,
+            valuenull
+              },
+             [object Object]
+              color,
+          value: 80     }
+            ]
+          },
+        unit: short"
+        },
+      overrides":]
+      },
+ gridPos: [object Object]   h: 8
+        w": 12,
+        x: 0,
+       y16      },
+    id5,
+ options":[object Object]
+  legend": [object Object]     calcs: [],        displayMode":list",
+      placement": "bottom"
+        },
+   tooltip":[object Object]
+          modesingle,
+       sort":none"
+        }
+      },
+ targets": [
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+      expr": "image_classification_success_total",
+     refId:         },
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+      expr": "image_classification_errors_total",
+     refId:         },
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+      expr": "batch_classification_count_total",
+     refId": "C"
+        }
+      ],
+   titletal Classification Counts,type": "timeseries"
+    },
+[object Object]
+    datasource:[object Object]
+   type": "prometheus",
+        uid": prometheus   },
+     fieldConfig": [object Object]
+    defaults": [object Object]   color: {
+          mode": palette-classic"
+          },
+    custom: {
+           axisLabel:
+            axisPlacement": "auto",
+           barAlignment": 0,
+            drawStyle": "line",
+           fillOpacity:10
+           gradientMode": "none",
+        hideFrom:[object Object]          legendlse,
+              tooltiplse,
+         vis false
+            },
+            lineInterpolation": "linear",
+          lineWidth": 1,
+          pointSize": 5,
+            scaleDistribution:[object Object]            typeinear"
+            },
+         showPoints": "never",
+            spanNulls": false,
+        stacking:[object Object]        groupA,          modenone"
+            },
+            thresholdsStyle:[object Object]         modeoff"
+            }
+          },
+        mappings: [],      thresholds: {
+           mode": "absolute",
+     steps:[object Object]
+                color,
+            valuenull
+              },
+             [object Object]
+              color,
+          value: 80     }
+            ]
+          },
+        unit: short"
+        },
+      overrides":]
+      },
+ gridPos: [object Object]   h: 8
+        w":12
+        x":12,
+       y16      },
+    id6,
+ options":[object Object]
+  legend": [object Object]     calcs: [],        displayMode":list",
+      placement": "bottom"
+        },
+   tooltip":[object Object]
+          modesingle,
+       sort":none"
+        }
+      },
+ targets": [
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+     expr:rate(image_comparison_count_total[5)",
+     refId:         },
+        [object Object]     datasource: {
+       type": "prometheus",
+            uid": "prometheus"
+          },
+        expr:rate(duplicate_detection_duration_seconds_count[5)",
+     refId": "B"
+        }
+      ],
+      "title": "Comparison & Detection Rates,type": "timeseries"
+    }
+  ],
+  refresh: ,
+ schemaVersion": 38,
+  style:dark,tags": [
+  imagehoarder",
+   observability"
+  ],
+templating": [object Object] list:
+  },time:[object Object]
+    from:now-1h",
+    to": now  },
+  timepicker:[object Object] timezone": "",
+title": "ImageHoarder Application Metrics,uid: agehoarder-metrics",
+ version:1  weekStart 

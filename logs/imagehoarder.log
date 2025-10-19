@@ -21365,3 +21365,271 @@
 2025/10/13 21:57:41 worker.go:171: Worker 1 started for queue 'classification'
 2025/10/13 21:57:41 worker.go:92: Started worker pool for queue 'classification' with 2 workers
 2025/10/13 22:01:04 transport.go:2427: Unsolicited response received on idle HTTP channel starting with "HTTP/1.1 400 Bad Request\r\n\r\n"; err=<nil>
+{"level":"INFO","ts":"2025-10-18T07:40:21.636-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 07:40:21 migrations.go:280: No pending migrations
+{"level":"INFO","ts":"2025-10-18T07:40:36.091-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 07:40:36 migrations.go:280: No pending migrations
+{"level":"INFO","ts":"2025-10-18T07:40:39.629-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 07:40:39 migrations.go:280: No pending migrations
+2025/10/18 07:40:39 app.go:343: ImageHoarder Wails app started
+2025/10/18 07:40:39 hash_processing.go:49: INFO: Initializing ScanCompletionOrchestrator
+2025/10/18 07:40:39 hash_processing.go:60: INFO: ScanCompletionOrchestrator started successfully
+2025/10/18 07:40:39 app.go:1699: Queue monitoring server started on port 8081
+2025/10/18 07:40:39 app.go:1702: Queue manager initialized successfully
+2025/10/18 07:40:39 server.go:150: Queue monitoring server starting on port 8081
+2025/10/18 07:40:39 worker.go:111: Worker 0 started for queue 'classification'
+2025/10/18 07:40:39 worker.go:111: Worker 1 started for queue 'classification'
+2025/10/18 07:40:39 worker.go:92: Started worker pool for queue 'classification' with 2 workers
+2025/10/18 07:40:39 worker.go:171: Worker 0 started for queue 'classification'
+2025/10/18 07:40:39 worker.go:171: Worker 1 started for queue 'classification'
+2025/10/18 07:40:39 worker.go:111: Worker 0 started for queue 'hash_processing'
+2025/10/18 07:40:39 worker.go:111: Worker 1 started for queue 'hash_processing'
+2025/10/18 07:40:39 worker.go:111: Worker 2 started for queue 'hash_processing'
+2025/10/18 07:40:39 worker.go:111: Worker 3 started for queue 'hash_processing'
+2025/10/18 07:40:39 worker.go:92: Started worker pool for queue 'hash_processing' with 4 workers
+2025/10/18 07:40:39 worker.go:171: Worker 0 started for queue 'hash_processing'
+2025/10/18 07:40:39 worker.go:171: Worker 1 started for queue 'hash_processing'
+2025/10/18 07:40:39 worker.go:171: Worker 2 started for queue 'hash_processing'
+2025/10/18 07:40:39 worker.go:171: Worker 3 started for queue 'hash_processing'
+2025/10/18 07:40:39 worker.go:111: Worker 0 started for queue 'exif_processing'
+2025/10/18 07:40:39 worker.go:111: Worker 1 started for queue 'exif_processing'
+2025/10/18 07:40:39 worker.go:92: Started worker pool for queue 'exif_processing' with 2 workers
+2025/10/18 07:40:39 worker.go:171: Worker 1 started for queue 'exif_processing'
+2025/10/18 07:40:39 worker.go:171: Worker 0 started for queue 'exif_processing'
+2025/10/18 07:40:39 worker.go:111: Worker 0 started for queue 'comparison'
+2025/10/18 07:40:39 worker.go:111: Worker 1 started for queue 'comparison'
+2025/10/18 07:40:39 worker.go:111: Worker 2 started for queue 'comparison'
+2025/10/18 07:40:39 worker.go:111: Worker 3 started for queue 'comparison'
+2025/10/18 07:40:39 worker.go:92: Started worker pool for queue 'comparison' with 4 workers
+2025/10/18 07:40:39 worker.go:171: Worker 0 started for queue 'comparison'
+2025/10/18 07:40:39 worker.go:171: Worker 3 started for queue 'comparison'
+2025/10/18 07:40:39 worker.go:171: Worker 2 started for queue 'comparison'
+2025/10/18 07:40:39 worker.go:171: Worker 1 started for queue 'comparison'
+2025/10/18 07:41:40 manager.go:71: Archiving cluster 6: keeping 1 images, archiving 1 images
+2025/10/18 07:41:40 manager.go:142: Archived Nikon_COOLPIX_P1.jpg to /home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/originals/.duplicates/2025-09-30_154343/cluster_2/.duplicates/2025-10-18_074140/cluster_6/Nikon_COOLPIX_P1.jpg (verified: true)
+2025/10/18 07:41:40 manager.go:163: Completed archive session 2025-10-18_074140: processed 1 clusters, archived 1 images, reclaimed 7068 bytes
+2025/10/18 07:41:40 app.go:695: Archived cluster 6: kept image 63, archived 1 duplicates
+2025/10/18 07:41:51 manager.go:71: Archiving cluster 8: keeping 1 images, archiving 1 images
+2025/10/18 07:41:51 manager.go:142: Archived Fujifilm_FinePix_E500.jpg to /home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/originals/.duplicates/2025-09-30_155517/cluster_11/.duplicates/2025-10-18_074151/cluster_8/Fujifilm_FinePix_E500.jpg (verified: true)
+2025/10/18 07:41:51 manager.go:163: Completed archive session 2025-10-18_074151: processed 1 clusters, archived 1 images, reclaimed 2241 bytes
+2025/10/18 07:41:51 app.go:695: Archived cluster 8: kept image 67, archived 1 duplicates
+2025/10/18 07:43:59 manager.go:71: Archiving cluster 3: keeping 1 images, archiving 1 images
+2025/10/18 07:43:59 manager.go:142: Archived Canon_PowerShot_S40 (1).jpg to /home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/compressed/.duplicates/2025-09-30_155513/cluster_10/.duplicates/2025-10-18_074359/cluster_3/Canon_PowerShot_S40 (1).jpg (verified: true)
+2025/10/18 07:43:59 manager.go:163: Completed archive session 2025-10-18_074359: processed 1 clusters, archived 1 images, reclaimed 32764 bytes
+2025/10/18 07:43:59 app.go:695: Archived cluster 3: kept image 4, archived 1 duplicates
+2025/10/18 07:44:11 manager.go:71: Archiving cluster 4: keeping 1 images, archiving 1 images
+2025/10/18 07:44:11 manager.go:142: Archived Copy of Fujifilm_FinePix6900ZOOM.jpg to /home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/duplicates/.duplicates/2025-09-30_155449/cluster_5/.duplicates/2025-10-18_074411/cluster_4/Copy of Fujifilm_FinePix6900ZOOM.jpg (verified: true)
+2025/10/18 07:44:11 manager.go:163: Completed archive session 2025-10-18_074411: processed 1 clusters, archived 1 images, reclaimed 4278 bytes
+2025/10/18 07:44:11 app.go:695: Archived cluster 4: kept image 26, archived 1 duplicates
+2025/10/18 07:49:23 manager.go:71: Archiving cluster 5: keeping 1 images, archiving 1 images
+2025/10/18 07:49:23 manager.go:142: Archived icon_Canon_40D_photoshop_import.jpg to /home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios/mixed-categories/.duplicates/2025-09-30_155458/cluster_6/.duplicates/2025-10-18_074923/cluster_5/icon_Canon_40D_photoshop_import.jpg (verified: true)
+2025/10/18 07:49:23 manager.go:163: Completed archive session 2025-10-18_074923: processed 1 clusters, archived 1 images, reclaimed 3409 bytes
+2025/10/18 07:49:23 app.go:695: Archived cluster 5: kept image 53, archived 1 duplicates
+{"level":"INFO","ts":"2025-10-18T19:10:34.139-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 19:10:34 migrations.go:280: No pending migrations
+{"level":"INFO","ts":"2025-10-18T19:10:46.594-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 19:10:46 migrations.go:280: No pending migrations
+{"level":"INFO","ts":"2025-10-18T19:10:49.439-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 19:10:49 migrations.go:280: No pending migrations
+2025/10/18 19:10:49 app.go:343: ImageHoarder Wails app started
+2025/10/18 19:10:49 hash_processing.go:49: INFO: Initializing ScanCompletionOrchestrator
+2025/10/18 19:10:49 hash_processing.go:60: INFO: ScanCompletionOrchestrator started successfully
+2025/10/18 19:10:49 app.go:1699: Queue monitoring server started on port 8081
+2025/10/18 19:10:49 app.go:1702: Queue manager initialized successfully
+2025/10/18 19:10:49 server.go:150: Queue monitoring server starting on port 8081
+2025/10/18 19:10:49 worker.go:111: Worker 0 started for queue 'comparison'
+2025/10/18 19:10:49 worker.go:111: Worker 1 started for queue 'comparison'
+2025/10/18 19:10:49 worker.go:111: Worker 2 started for queue 'comparison'
+2025/10/18 19:10:49 worker.go:111: Worker 3 started for queue 'comparison'
+2025/10/18 19:10:49 worker.go:92: Started worker pool for queue 'comparison' with 4 workers
+2025/10/18 19:10:49 worker.go:171: Worker 1 started for queue 'comparison'
+2025/10/18 19:10:49 worker.go:171: Worker 2 started for queue 'comparison'
+2025/10/18 19:10:49 worker.go:171: Worker 0 started for queue 'comparison'
+2025/10/18 19:10:49 worker.go:171: Worker 3 started for queue 'comparison'
+2025/10/18 19:10:49 worker.go:111: Worker 0 started for queue 'classification'
+2025/10/18 19:10:49 worker.go:111: Worker 1 started for queue 'classification'
+2025/10/18 19:10:49 worker.go:92: Started worker pool for queue 'classification' with 2 workers
+2025/10/18 19:10:49 worker.go:171: Worker 0 started for queue 'classification'
+2025/10/18 19:10:49 worker.go:171: Worker 1 started for queue 'classification'
+2025/10/18 19:10:49 worker.go:111: Worker 0 started for queue 'hash_processing'
+2025/10/18 19:10:49 worker.go:111: Worker 1 started for queue 'hash_processing'
+2025/10/18 19:10:49 worker.go:111: Worker 2 started for queue 'hash_processing'
+2025/10/18 19:10:49 worker.go:111: Worker 3 started for queue 'hash_processing'
+2025/10/18 19:10:49 worker.go:92: Started worker pool for queue 'hash_processing' with 4 workers
+2025/10/18 19:10:49 worker.go:171: Worker 1 started for queue 'hash_processing'
+2025/10/18 19:10:49 worker.go:171: Worker 2 started for queue 'hash_processing'
+2025/10/18 19:10:49 worker.go:171: Worker 3 started for queue 'hash_processing'
+2025/10/18 19:10:49 worker.go:171: Worker 0 started for queue 'hash_processing'
+2025/10/18 19:10:49 worker.go:111: Worker 0 started for queue 'exif_processing'
+2025/10/18 19:10:49 worker.go:111: Worker 1 started for queue 'exif_processing'
+2025/10/18 19:10:49 worker.go:92: Started worker pool for queue 'exif_processing' with 2 workers
+2025/10/18 19:10:49 worker.go:171: Worker 0 started for queue 'exif_processing'
+2025/10/18 19:10:49 worker.go:171: Worker 1 started for queue 'exif_processing'
+2025/10/18 19:12:12 transport.go:2427: Unsolicited response received on idle HTTP channel starting with "HTTP/1.1 400 Bad Request\r\n\r\n"; err=<nil>
+{"level":"INFO","ts":"2025-10-18T19:34:37.039-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 19:34:37 migrations.go:280: No pending migrations
+{"level":"INFO","ts":"2025-10-18T19:34:49.835-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 19:34:49 migrations.go:280: No pending migrations
+{"level":"INFO","ts":"2025-10-18T19:34:52.692-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 19:34:52 migrations.go:280: No pending migrations
+2025/10/18 19:34:52 app.go:343: ImageHoarder Wails app started
+2025/10/18 19:34:52 hash_processing.go:49: INFO: Initializing ScanCompletionOrchestrator
+2025/10/18 19:34:52 hash_processing.go:60: INFO: ScanCompletionOrchestrator started successfully
+2025/10/18 19:34:52 app.go:1699: Queue monitoring server started on port 8081
+2025/10/18 19:34:52 app.go:1702: Queue manager initialized successfully
+2025/10/18 19:34:52 server.go:150: Queue monitoring server starting on port 8081
+2025/10/18 19:34:52 worker.go:111: Worker 0 started for queue 'comparison'
+2025/10/18 19:34:52 worker.go:111: Worker 1 started for queue 'comparison'
+2025/10/18 19:34:52 worker.go:111: Worker 2 started for queue 'comparison'
+2025/10/18 19:34:52 worker.go:171: Worker 0 started for queue 'comparison'
+2025/10/18 19:34:52 worker.go:171: Worker 3 started for queue 'comparison'
+2025/10/18 19:34:52 worker.go:111: Worker 3 started for queue 'comparison'
+2025/10/18 19:34:52 worker.go:92: Started worker pool for queue 'comparison' with 4 workers
+2025/10/18 19:34:52 worker.go:171: Worker 1 started for queue 'comparison'
+2025/10/18 19:34:52 worker.go:171: Worker 2 started for queue 'comparison'
+2025/10/18 19:34:52 worker.go:111: Worker 0 started for queue 'classification'
+2025/10/18 19:34:52 worker.go:111: Worker 1 started for queue 'classification'
+2025/10/18 19:34:52 worker.go:92: Started worker pool for queue 'classification' with 2 workers
+2025/10/18 19:34:52 worker.go:171: Worker 1 started for queue 'classification'
+2025/10/18 19:34:52 worker.go:171: Worker 0 started for queue 'classification'
+2025/10/18 19:34:52 worker.go:111: Worker 0 started for queue 'hash_processing'
+2025/10/18 19:34:52 worker.go:111: Worker 1 started for queue 'hash_processing'
+2025/10/18 19:34:52 worker.go:111: Worker 2 started for queue 'hash_processing'
+2025/10/18 19:34:52 worker.go:111: Worker 3 started for queue 'hash_processing'
+2025/10/18 19:34:52 worker.go:92: Started worker pool for queue 'hash_processing' with 4 workers
+2025/10/18 19:34:52 worker.go:171: Worker 2 started for queue 'hash_processing'
+2025/10/18 19:34:52 worker.go:171: Worker 1 started for queue 'hash_processing'
+2025/10/18 19:34:52 worker.go:171: Worker 3 started for queue 'hash_processing'
+2025/10/18 19:34:52 worker.go:171: Worker 0 started for queue 'hash_processing'
+2025/10/18 19:34:52 worker.go:111: Worker 0 started for queue 'exif_processing'
+2025/10/18 19:34:52 worker.go:111: Worker 1 started for queue 'exif_processing'
+2025/10/18 19:34:52 worker.go:92: Started worker pool for queue 'exif_processing' with 2 workers
+2025/10/18 19:34:52 worker.go:171: Worker 0 started for queue 'exif_processing'
+2025/10/18 19:34:52 worker.go:171: Worker 1 started for queue 'exif_processing'
+{"level":"INFO","ts":"2025-10-18T19:38:57.712-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 19:38:57 migrations.go:280: No pending migrations
+{"level":"INFO","ts":"2025-10-18T19:39:10.644-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 19:39:10 migrations.go:280: No pending migrations
+{"level":"INFO","ts":"2025-10-18T19:39:13.530-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 19:39:13 migrations.go:280: No pending migrations
+2025/10/18 19:39:13 app.go:343: ImageHoarder Wails app started
+2025/10/18 19:39:13 hash_processing.go:49: INFO: Initializing ScanCompletionOrchestrator
+2025/10/18 19:39:13 hash_processing.go:60: INFO: ScanCompletionOrchestrator started successfully
+2025/10/18 19:39:13 app.go:1699: Queue monitoring server started on port 8081
+2025/10/18 19:39:13 app.go:1702: Queue manager initialized successfully
+2025/10/18 19:39:13 server.go:150: Queue monitoring server starting on port 8081
+2025/10/18 19:39:13 worker.go:111: Worker 0 started for queue 'comparison'
+2025/10/18 19:39:13 worker.go:111: Worker 1 started for queue 'comparison'
+2025/10/18 19:39:13 worker.go:111: Worker 2 started for queue 'comparison'
+2025/10/18 19:39:13 worker.go:171: Worker 0 started for queue 'comparison'
+2025/10/18 19:39:13 worker.go:111: Worker 3 started for queue 'comparison'
+2025/10/18 19:39:13 worker.go:92: Started worker pool for queue 'comparison' with 4 workers
+2025/10/18 19:39:13 worker.go:171: Worker 1 started for queue 'comparison'
+2025/10/18 19:39:13 worker.go:171: Worker 2 started for queue 'comparison'
+2025/10/18 19:39:13 worker.go:171: Worker 3 started for queue 'comparison'
+2025/10/18 19:39:13 worker.go:111: Worker 0 started for queue 'classification'
+2025/10/18 19:39:13 worker.go:111: Worker 1 started for queue 'classification'
+2025/10/18 19:39:13 worker.go:92: Started worker pool for queue 'classification' with 2 workers
+2025/10/18 19:39:13 worker.go:171: Worker 0 started for queue 'classification'
+2025/10/18 19:39:13 worker.go:171: Worker 1 started for queue 'classification'
+2025/10/18 19:39:13 worker.go:111: Worker 0 started for queue 'hash_processing'
+2025/10/18 19:39:13 worker.go:111: Worker 1 started for queue 'hash_processing'
+2025/10/18 19:39:13 worker.go:111: Worker 2 started for queue 'hash_processing'
+2025/10/18 19:39:13 worker.go:111: Worker 3 started for queue 'hash_processing'
+2025/10/18 19:39:13 worker.go:92: Started worker pool for queue 'hash_processing' with 4 workers
+2025/10/18 19:39:13 worker.go:171: Worker 3 started for queue 'hash_processing'
+2025/10/18 19:39:13 worker.go:171: Worker 1 started for queue 'hash_processing'
+2025/10/18 19:39:13 worker.go:171: Worker 2 started for queue 'hash_processing'
+2025/10/18 19:39:13 worker.go:171: Worker 0 started for queue 'hash_processing'
+2025/10/18 19:39:13 worker.go:111: Worker 0 started for queue 'exif_processing'
+2025/10/18 19:39:13 worker.go:111: Worker 1 started for queue 'exif_processing'
+2025/10/18 19:39:13 worker.go:92: Started worker pool for queue 'exif_processing' with 2 workers
+2025/10/18 19:39:13 worker.go:171: Worker 0 started for queue 'exif_processing'
+2025/10/18 19:39:13 worker.go:171: Worker 1 started for queue 'exif_processing'
+2025/10/18 22:03:56 reverseproxy.go:690: suppressing panic for copyResponse error in test; copy error: unable to finish request: StatusCodes not supported: 500 - Internal Server Error
+2025/10/18 22:04:10 reverseproxy.go:690: suppressing panic for copyResponse error in test; copy error: unable to finish request: StatusCodes not supported: 500 - Internal Server Error
+2025/10/18 22:04:47 reverseproxy.go:690: suppressing panic for copyResponse error in test; copy error: unable to finish request: StatusCodes not supported: 500 - Internal Server Error
+2025/10/18 22:04:52 reverseproxy.go:690: suppressing panic for copyResponse error in test; copy error: unable to finish request: StatusCodes not supported: 500 - Internal Server Error
+2025/10/18 22:04:59 reverseproxy.go:690: suppressing panic for copyResponse error in test; copy error: unable to finish request: StatusCodes not supported: 500 - Internal Server Error
+2025/10/18 22:04:59 reverseproxy.go:690: suppressing panic for copyResponse error in test; copy error: unable to finish request: StatusCodes not supported: 500 - Internal Server Error
+{"level":"INFO","ts":"2025-10-18T22:09:37.579-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 22:09:37 migrations.go:280: No pending migrations
+{"level":"INFO","ts":"2025-10-18T22:09:53.149-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 22:09:53 migrations.go:280: No pending migrations
+{"level":"INFO","ts":"2025-10-18T22:09:56.061-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 22:09:56 migrations.go:280: No pending migrations
+2025/10/18 22:09:56 app.go:343: ImageHoarder Wails app started
+2025/10/18 22:09:56 hash_processing.go:49: INFO: Initializing ScanCompletionOrchestrator
+2025/10/18 22:09:56 hash_processing.go:60: INFO: ScanCompletionOrchestrator started successfully
+2025/10/18 22:09:56 app.go:1699: Queue monitoring server started on port 8081
+2025/10/18 22:09:56 app.go:1702: Queue manager initialized successfully
+2025/10/18 22:09:56 server.go:150: Queue monitoring server starting on port 8081
+2025/10/18 22:09:56 worker.go:111: Worker 0 started for queue 'comparison'
+2025/10/18 22:09:56 worker.go:111: Worker 1 started for queue 'comparison'
+2025/10/18 22:09:56 worker.go:111: Worker 2 started for queue 'comparison'
+2025/10/18 22:09:56 worker.go:111: Worker 3 started for queue 'comparison'
+2025/10/18 22:09:56 worker.go:171: Worker 0 started for queue 'comparison'
+2025/10/18 22:09:56 worker.go:171: Worker 1 started for queue 'comparison'
+2025/10/18 22:09:56 worker.go:171: Worker 2 started for queue 'comparison'
+2025/10/18 22:09:56 worker.go:92: Started worker pool for queue 'comparison' with 4 workers
+2025/10/18 22:09:56 worker.go:171: Worker 3 started for queue 'comparison'
+2025/10/18 22:09:56 worker.go:111: Worker 0 started for queue 'classification'
+2025/10/18 22:09:56 worker.go:111: Worker 1 started for queue 'classification'
+2025/10/18 22:09:56 worker.go:92: Started worker pool for queue 'classification' with 2 workers
+2025/10/18 22:09:56 worker.go:171: Worker 1 started for queue 'classification'
+2025/10/18 22:09:56 worker.go:171: Worker 0 started for queue 'classification'
+2025/10/18 22:09:56 worker.go:111: Worker 0 started for queue 'hash_processing'
+2025/10/18 22:09:56 worker.go:111: Worker 1 started for queue 'hash_processing'
+2025/10/18 22:09:56 worker.go:111: Worker 2 started for queue 'hash_processing'
+2025/10/18 22:09:56 worker.go:171: Worker 1 started for queue 'hash_processing'
+2025/10/18 22:09:56 worker.go:171: Worker 3 started for queue 'hash_processing'
+2025/10/18 22:09:56 worker.go:171: Worker 2 started for queue 'hash_processing'
+2025/10/18 22:09:56 worker.go:111: Worker 3 started for queue 'hash_processing'
+2025/10/18 22:09:56 worker.go:92: Started worker pool for queue 'hash_processing' with 4 workers
+2025/10/18 22:09:56 worker.go:171: Worker 0 started for queue 'hash_processing'
+2025/10/18 22:09:56 worker.go:111: Worker 0 started for queue 'exif_processing'
+2025/10/18 22:09:56 worker.go:171: Worker 0 started for queue 'exif_processing'
+2025/10/18 22:09:56 worker.go:171: Worker 1 started for queue 'exif_processing'
+2025/10/18 22:09:56 worker.go:111: Worker 1 started for queue 'exif_processing'
+2025/10/18 22:09:56 worker.go:92: Started worker pool for queue 'exif_processing' with 2 workers
+{"level":"INFO","ts":"2025-10-18T22:19:09.961-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 22:19:09 migrations.go:280: No pending migrations
+{"level":"INFO","ts":"2025-10-18T22:19:23.194-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 22:19:23 migrations.go:280: No pending migrations
+{"level":"INFO","ts":"2025-10-18T22:19:26.075-0700","caller":"imagehoarder/main.go:30","msg":"ImageHoarder starting"}
+2025/10/18 22:19:26 migrations.go:280: No pending migrations
+2025/10/18 22:19:26 app.go:343: ImageHoarder Wails app started
+2025/10/18 22:19:26 hash_processing.go:49: INFO: Initializing ScanCompletionOrchestrator
+2025/10/18 22:19:26 hash_processing.go:60: INFO: ScanCompletionOrchestrator started successfully
+2025/10/18 22:19:26 app.go:1699: Queue monitoring server started on port 8081
+2025/10/18 22:19:26 app.go:1702: Queue manager initialized successfully
+2025/10/18 22:19:26 server.go:150: Queue monitoring server starting on port 8081
+2025/10/18 22:19:26 worker.go:111: Worker 0 started for queue 'comparison'
+2025/10/18 22:19:26 worker.go:171: Worker 0 started for queue 'comparison'
+2025/10/18 22:19:26 worker.go:171: Worker 1 started for queue 'comparison'
+2025/10/18 22:19:26 worker.go:111: Worker 1 started for queue 'comparison'
+2025/10/18 22:19:26 worker.go:111: Worker 2 started for queue 'comparison'
+2025/10/18 22:19:26 worker.go:111: Worker 3 started for queue 'comparison'
+2025/10/18 22:19:26 worker.go:92: Started worker pool for queue 'comparison' with 4 workers
+2025/10/18 22:19:26 worker.go:171: Worker 2 started for queue 'comparison'
+2025/10/18 22:19:26 worker.go:171: Worker 3 started for queue 'comparison'
+2025/10/18 22:19:26 worker.go:111: Worker 0 started for queue 'classification'
+2025/10/18 22:19:26 worker.go:111: Worker 1 started for queue 'classification'
+2025/10/18 22:19:26 worker.go:92: Started worker pool for queue 'classification' with 2 workers
+2025/10/18 22:19:26 worker.go:171: Worker 1 started for queue 'classification'
+2025/10/18 22:19:26 worker.go:171: Worker 0 started for queue 'classification'
+2025/10/18 22:19:26 worker.go:111: Worker 0 started for queue 'hash_processing'
+2025/10/18 22:19:26 worker.go:111: Worker 1 started for queue 'hash_processing'
+2025/10/18 22:19:26 worker.go:111: Worker 2 started for queue 'hash_processing'
+2025/10/18 22:19:26 worker.go:171: Worker 0 started for queue 'hash_processing'
+2025/10/18 22:19:26 worker.go:171: Worker 3 started for queue 'hash_processing'
+2025/10/18 22:19:26 worker.go:171: Worker 1 started for queue 'hash_processing'
+2025/10/18 22:19:26 worker.go:171: Worker 2 started for queue 'hash_processing'
+2025/10/18 22:19:26 worker.go:111: Worker 3 started for queue 'hash_processing'
+2025/10/18 22:19:26 worker.go:92: Started worker pool for queue 'hash_processing' with 4 workers
+2025/10/18 22:19:26 worker.go:111: Worker 0 started for queue 'exif_processing'
+2025/10/18 22:19:26 worker.go:111: Worker 1 started for queue 'exif_processing'
+2025/10/18 22:19:26 worker.go:92: Started worker pool for queue 'exif_processing' with 2 workers
+2025/10/18 22:19:26 worker.go:171: Worker 0 started for queue 'exif_processing'
+2025/10/18 22:19:26 worker.go:171: Worker 1 started for queue 'exif_processing'
+2025/10/18 22:24:19 transport.go:2427: Unsolicited response received on idle HTTP channel starting with "HTTP/1.1 400 Bad Request\r\n\r\n"; err=<nil>
