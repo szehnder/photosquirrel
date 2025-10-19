@@ -16,6 +16,7 @@
     let currentPage = 1;
     let totalPages = 1;
     let pageSize = 10;
+    let isInitialized = false;
 
     // Column definitions for Tabulator
     const columns: ColumnDefinition[] = [
@@ -122,14 +123,14 @@
     onMount(() => {
         try {
             tabulator = new Tabulator(tableContainer, {
-                data: clusters,
+                data: [],
                 columns: columns,
                 layout: 'fitColumns',
                 pagination: true,
                 paginationMode: 'local',
                 paginationSize: pageSize,
                 paginationCounter: 'rows',
-                height: '100%',
+                maxHeight: '100%',
                 rowHeight: 88,
                 headerHeight: 36,
                 rowFormatter: (row: RowComponent) => {
@@ -148,8 +149,16 @@
                 }
             });
 
-            // Initial pagination state
-            updatePaginationState();
+            // Wait for Tabulator to be fully ready
+            tabulator.on('tableBuilt', () => {
+                isInitialized = true;
+                if (clusters && clusters.length > 0) {
+                    tabulator.setData(clusters).then(() => {
+                        updatePaginationState();
+                        updateRowSelection();
+                    });
+                }
+            });
 
         } catch (error) {
             console.error('Error initializing Tabulator:', error);
@@ -157,14 +166,32 @@
     });
 
     // Update table data when clusters change
-    $: if (tabulator && clusters) {
-        tabulator.setData(clusters);
-        updatePaginationState();
+    $: if (tabulator && isInitialized && clusters) {
+        tabulator.setData(clusters).then(() => {
+            updatePaginationState();
+            updateRowSelection();
+        });
     }
 
     // Update row selection when selectedClusterId changes
-    $: if (tabulator && selectedClusterId !== null) {
-        tabulator.redraw(true);
+    $: if (tabulator && isInitialized && selectedClusterId !== undefined) {
+        updateRowSelection();
+    }
+
+    function updateRowSelection() {
+        if (!tabulator) return;
+
+        const rows = tabulator.getRows();
+        rows.forEach(row => {
+            const data = row.getData() as app.ClusterSummary;
+            const element = row.getElement();
+
+            if (selectedClusterId && data.cluster_id === selectedClusterId) {
+                element.classList.add('tabulator-row-selected-custom');
+            } else {
+                element.classList.remove('tabulator-row-selected-custom');
+            }
+        });
     }
 
     onDestroy(() => {
