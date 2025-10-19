@@ -1,18 +1,8 @@
 <script lang="ts">
     import { onMount, onDestroy } from 'svelte';
-    import { createGrid, ModuleRegistry, AllEnterpriseModule } from 'ag-grid-enterprise';
-    import 'ag-grid-enterprise/styles/ag-grid.css';
-    import 'ag-grid-enterprise/styles/ag-theme-alpine.css';
-
-    // Register all enterprise modules
-    ModuleRegistry.registerModules([AllEnterpriseModule]);
-    import type {
-        ColDef,
-        GridApi,
-        GridOptions,
-        RowClickedEvent,
-        CellClickedEvent
-    } from 'ag-grid-enterprise';
+    import { TabulatorFull as Tabulator } from 'tabulator-tables';
+    import 'tabulator-tables/dist/css/tabulator.min.css';
+    import type { ColumnDefinition, RowComponent } from 'tabulator-tables';
     import { models } from '../../wailsjs/go/models';
     import { app } from '../../wailsjs/go/models';
 
@@ -21,25 +11,22 @@
     export let selectedClusterId: number | null = null;
     export let loading: boolean = false;
 
-    let gridApi: GridApi;
-    let gridContainer: HTMLElement;
+    let tabulator: Tabulator;
+    let tableContainer: HTMLElement;
     let currentPage = 1;
     let totalPages = 1;
-    let totalRows = 0;
     let pageSize = 10;
 
-    // Column definitions for AG-Grid
-    const columnDefs: ColDef[] = [
+    // Column definitions for Tabulator
+    const columns: ColumnDefinition[] = [
         {
-            headerName: '',
+            title: '',
             field: 'representative_thumbnail',
             width: 90,
-            maxWidth: 90,
             resizable: false,
-            sortable: false,
-            suppressMenu: true,
-            cellRenderer: (params: any) => {
-                const thumbnail = params.value || '';
+            headerSort: false,
+            formatter: (cell) => {
+                const thumbnail = cell.getValue() || '';
                 return `
                     <div style="display: flex; align-items: center; justify-content: center; height: 100%; padding: 0;">
                         <img src="data:image/jpeg;base64,${thumbnail}"
@@ -50,14 +37,13 @@
             }
         },
         {
-            headerName: 'Size',
+            title: 'Size',
             field: 'size',
             width: 70,
-            maxWidth: 70,
             resizable: false,
-            sortable: true,
-            cellRenderer: (params: any) => {
-                const size = params.value;
+            headerSort: true,
+            formatter: (cell) => {
+                const size = cell.getValue();
                 return `
                     <div style="display: flex; align-items: center; justify-content: center; height: 100%; position: relative;">
                         <div style="position: relative; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;">
@@ -79,157 +65,111 @@
             }
         },
         {
-            headerName: '%',
+            title: '%',
             field: 'confidence',
-            width: 55,
-            maxWidth: 55,
+            width: 60,
             resizable: false,
-            sortable: true,
-            cellRenderer: (params: any) => {
-                const confidence = params.value;
+            headerSort: true,
+            formatter: (cell) => {
+                const confidence = cell.getValue();
                 return `<div style="text-align: center;">${(confidence * 100).toFixed(0)}%</div>`;
             }
         }
     ];
 
-    // Grid options
-    let gridOptions: GridOptions;
-
-    function handleRowClicked(event: RowClickedEvent) {
-        if (onClusterClick && event.data) {
-            const cluster = clusters.find(c => c.cluster_id === event.data.cluster_id);
-            if (cluster) {
-                onClusterClick(cluster);
-            }
-        }
-    }
-
     function updatePaginationState() {
-        if (!gridApi) return;
-        currentPage = gridApi.paginationGetCurrentPage() + 1;
-        totalPages = gridApi.paginationGetTotalPages();
-        totalRows = gridApi.paginationGetRowCount();
+        if (!tabulator) return;
+        currentPage = tabulator.getPage();
+        totalPages = tabulator.getPageMax();
     }
 
     function goToNextPage() {
-        if (gridApi) {
-            gridApi.paginationGoToNextPage();
+        if (tabulator) {
+            tabulator.nextPage();
             updatePaginationState();
         }
     }
 
     function goToPreviousPage() {
-        if (gridApi) {
-            gridApi.paginationGoToPreviousPage();
+        if (tabulator) {
+            tabulator.previousPage();
             updatePaginationState();
         }
     }
 
     function goToFirstPage() {
-        if (gridApi) {
-            gridApi.paginationGoToFirstPage();
+        if (tabulator) {
+            tabulator.setPage(1);
             updatePaginationState();
         }
     }
 
     function goToLastPage() {
-        if (gridApi) {
-            gridApi.paginationGoToLastPage();
+        if (tabulator) {
+            tabulator.setPage(tabulator.getPageMax());
             updatePaginationState();
         }
     }
 
     function changePageSize(newSize: number) {
-        if (gridApi) {
+        if (tabulator) {
             pageSize = newSize;
-            gridApi.paginationSetPageSize(newSize);
+            tabulator.setPageSize(newSize);
             updatePaginationState();
         }
     }
 
     onMount(() => {
         try {
-            // Initialize grid options
-            gridOptions = {
-                columnDefs,
-                rowData: [],
-                suppressRowClickSelection: true,
+            tabulator = new Tabulator(tableContainer, {
+                data: clusters,
+                columns: columns,
+                layout: 'fitColumns',
                 pagination: true,
-                paginationPageSize: 10,
-                paginationPageSizeSelector: false,
-                domLayout: 'normal',
-                animateRows: true,
-                enableCellTextSelection: false,
-                suppressPaginationPanel: true,
-                defaultColDef: {
-                    resizable: false,
-                    sortable: true,
-                    filter: false
-                },
-                onRowClicked: handleRowClicked,
-                getRowId: (params) => params.data.cluster_id?.toString() || 'unknown',
-                headerHeight: 36,
+                paginationMode: 'local',
+                paginationSize: pageSize,
+                paginationCounter: 'rows',
+                height: '100%',
                 rowHeight: 88,
-                getRowClass: (params) => {
-                    if (params.data && selectedClusterId && params.data.cluster_id === selectedClusterId) {
-                        return 'ag-row-selected-custom';
+                headerHeight: 36,
+                rowFormatter: (row: RowComponent) => {
+                    const data = row.getData() as app.ClusterSummary;
+                    if (selectedClusterId && data.cluster_id === selectedClusterId) {
+                        row.getElement().classList.add('tabulator-row-selected-custom');
+                    } else {
+                        row.getElement().classList.remove('tabulator-row-selected-custom');
                     }
-                    return '';
                 },
-                popupParent: document.body
-            };
-
-            const gridResponse = createGrid(gridContainer, gridOptions);
-
-            if (gridResponse && gridResponse.api) {
-                gridApi = gridResponse.api;
-                console.log('AG-Grid API created successfully');
-            } else if (gridResponse) {
-                gridApi = gridResponse as any;
-                console.log('AG-Grid created (direct cast)');
-            }
-
-            // Add click listener to close menus when clicking outside
-            const handleOutsideClick = (event: MouseEvent) => {
-                if (!gridApi) return;
-
-                const target = event.target as HTMLElement;
-                const isInsideGrid = gridContainer?.contains(target);
-                const isInsideMenu = target.closest('.ag-menu') !== null;
-                const isInsidePopup = target.closest('.ag-popup') !== null;
-
-                // If click is outside grid and not in any AG Grid popup/menu, close all menus
-                if (!isInsideGrid && !isInsideMenu && !isInsidePopup) {
-                    gridApi.hidePopupMenu();
+                rowClick: (e, row) => {
+                    const cluster = row.getData() as app.ClusterSummary;
+                    if (onClusterClick) {
+                        onClusterClick(cluster);
+                    }
                 }
-            };
+            });
 
-            document.addEventListener('click', handleOutsideClick);
+            // Initial pagination state
+            updatePaginationState();
 
-            return () => {
-                document.removeEventListener('click', handleOutsideClick);
-            };
         } catch (error) {
-            console.error('Error initializing AG-Grid:', error);
+            console.error('Error initializing Tabulator:', error);
         }
     });
 
-    // Update row data when clusters change
-    $: if (gridApi && clusters) {
-        gridApi.setGridOption('rowData', clusters);
+    // Update table data when clusters change
+    $: if (tabulator && clusters) {
+        tabulator.setData(clusters);
         updatePaginationState();
     }
 
     // Update row selection when selectedClusterId changes
-    // The grid will automatically re-render due to getRowClass being re-evaluated
-    $: if (gridApi && selectedClusterId !== null) {
-        // Trigger a re-render by updating a grid option
-        gridApi.redrawRows();
+    $: if (tabulator && selectedClusterId !== null) {
+        tabulator.redraw(true);
     }
 
     onDestroy(() => {
-        if (gridApi) {
-            gridApi.destroy();
+        if (tabulator) {
+            tabulator.destroy();
         }
     });
 </script>
@@ -246,7 +186,7 @@
         </div>
     {:else}
         <div class="grid-with-pagination">
-            <div bind:this={gridContainer} class="ag-theme-alpine duplicate-matches-grid"></div>
+            <div bind:this={tableContainer} class="duplicate-matches-grid"></div>
             <div class="custom-pagination">
                 <div class="pagination-row">
                     <span class="page-size-label">Per page:</span>
@@ -538,244 +478,108 @@
         color: #9ca3af;
     }
 
-    /* AG Grid theme customization */
-    :global(.duplicate-matches-grid.ag-theme-alpine) {
-        --ag-grid-size: 3px;
-        --ag-list-size: 3px;
-        --ag-row-height: 88px;
-        --ag-header-height: 36px;
-        --ag-font-size: 13px;
-        font-family: system-ui, -apple-system, sans-serif;
+    /* Tabulator theme customization */
+    :global(.duplicate-matches-grid .tabulator) {
+        border: 1px solid #e5e7eb !important;
+        border-bottom: none !important;
+        border-radius: 0.5rem 0.5rem 0 0 !important;
+        overflow: hidden !important;
+        font-size: 13px !important;
+        background: white !important;
     }
 
-    :global(.duplicate-matches-grid .ag-header),
-    :global(.duplicate-matches-grid .ag-header-viewport),
-    :global(.duplicate-matches-grid .ag-header-container) {
+    :global(.dark-theme .duplicate-matches-grid .tabulator) {
+        border-color: #374151 !important;
+        background: #111827 !important;
+    }
+
+    /* Header styling */
+    :global(.duplicate-matches-grid .tabulator-header) {
         background-color: #fef3c7 !important;
-        background: #fef3c7 !important;
-    }
-
-    :global(.duplicate-matches-grid .ag-header) {
         border-bottom: 1px solid #e5e7eb !important;
     }
 
-    :global(.dark-theme .duplicate-matches-grid .ag-header),
-    :global(.dark-theme .duplicate-matches-grid .ag-header-viewport),
-    :global(.dark-theme .duplicate-matches-grid .ag-header-container) {
+    :global(.dark-theme .duplicate-matches-grid .tabulator-header) {
         background-color: #1e3a28 !important;
-        background: #1e3a28 !important;
         border-bottom-color: #374151 !important;
     }
 
-    :global(.duplicate-matches-grid .ag-header-cell) {
-        padding-left: 4px !important;
-        padding-right: 4px !important;
+    :global(.duplicate-matches-grid .tabulator-col) {
         background-color: transparent !important;
-        background: transparent !important;
+        border: none !important;
     }
 
-    :global(.duplicate-matches-grid .ag-header-cell-text) {
+    :global(.duplicate-matches-grid .tabulator-col-title) {
         font-weight: 600 !important;
         font-size: 11px !important;
         color: #374151 !important;
     }
 
-    :global(.dark-theme .duplicate-matches-grid .ag-header-cell-text) {
+    :global(.dark-theme .duplicate-matches-grid .tabulator-col-title) {
         color: #e5e7eb !important;
     }
 
-    :global(.duplicate-matches-grid .ag-center-cols-container),
-    :global(.duplicate-matches-grid .ag-center-cols-viewport),
-    :global(.duplicate-matches-grid .ag-body-viewport) {
+    /* Cell and row styling - borderless */
+    :global(.duplicate-matches-grid .tabulator-row) {
         background-color: white !important;
-        background: white !important;
-    }
-
-    :global(.dark-theme .duplicate-matches-grid .ag-center-cols-container),
-    :global(.dark-theme .duplicate-matches-grid .ag-center-cols-viewport),
-    :global(.dark-theme .duplicate-matches-grid .ag-body-viewport) {
-        background-color: #111827 !important;
-        background: #111827 !important;
-    }
-
-    :global(.duplicate-matches-grid .ag-row) {
         border: none !important;
-        background-color: white !important;
-        background: white !important;
     }
 
-    :global(.dark-theme .duplicate-matches-grid .ag-row) {
+    :global(.dark-theme .duplicate-matches-grid .tabulator-row) {
         background-color: #111827 !important;
-        background: #111827 !important;
-        border: none !important;
-        color: #e5e7eb !important;
     }
 
-    :global(.duplicate-matches-grid .ag-row:hover) {
+    :global(.duplicate-matches-grid .tabulator-row:hover) {
         background-color: #fef3c7 !important;
-        background: #fef3c7 !important;
         cursor: pointer !important;
     }
 
-    :global(.dark-theme .duplicate-matches-grid .ag-row:hover) {
+    :global(.dark-theme .duplicate-matches-grid .tabulator-row:hover) {
         background-color: #1f2937 !important;
-        background: #1f2937 !important;
     }
 
-    /* Selected row styling - super aggressive overrides */
-    :global(.duplicate-matches-grid .ag-row.ag-row-selected-custom) {
-        background-color: #dbeafe !important;
-        background: #dbeafe !important;
+    :global(.duplicate-matches-grid .tabulator-cell) {
         border: none !important;
-        border-left: 5px solid #3b82f6 !important;
-    }
-
-    :global(.duplicate-matches-grid .ag-row.ag-row-selected-custom .ag-cell) {
-        background-color: #dbeafe !important;
-        background: #dbeafe !important;
-        border: none !important;
-    }
-
-    :global(.dark-theme .duplicate-matches-grid .ag-row.ag-row-selected-custom) {
-        background-color: rgba(59, 130, 246, 0.35) !important;
-        background: rgba(59, 130, 246, 0.35) !important;
-        border: none !important;
-        border-left: 5px solid #60a5fa !important;
-    }
-
-    :global(.dark-theme .duplicate-matches-grid .ag-row.ag-row-selected-custom .ag-cell) {
-        background-color: rgba(59, 130, 246, 0.35) !important;
-        background: rgba(59, 130, 246, 0.35) !important;
-        border: none !important;
-    }
-
-    :global(.duplicate-matches-grid .ag-row.ag-row-selected-custom:hover) {
-        background-color: #bfdbfe !important;
-        background: #bfdbfe !important;
-        border: none !important;
-        border-left: 5px solid #3b82f6 !important;
-    }
-
-    :global(.duplicate-matches-grid .ag-row.ag-row-selected-custom:hover .ag-cell) {
-        background-color: #bfdbfe !important;
-        background: #bfdbfe !important;
-        border: none !important;
-    }
-
-    :global(.dark-theme .duplicate-matches-grid .ag-row.ag-row-selected-custom:hover) {
-        background-color: rgba(59, 130, 246, 0.45) !important;
-        background: rgba(59, 130, 246, 0.45) !important;
-        border: none !important;
-        border-left: 5px solid #60a5fa !important;
-    }
-
-    :global(.dark-theme .duplicate-matches-grid .ag-row.ag-row-selected-custom:hover .ag-cell) {
-        background-color: rgba(59, 130, 246, 0.45) !important;
-        background: rgba(59, 130, 246, 0.45) !important;
-        border: none !important;
-    }
-
-    /* Cell styling */
-    :global(.duplicate-matches-grid .ag-cell) {
-        display: flex !important;
-        align-items: center !important;
         padding: 2px 4px !important;
-        font-size: 13px !important;
-        background-color: transparent !important;
-        background: transparent !important;
-        color: #111827 !important;
-        border: none !important;
     }
 
-    :global(.dark-theme .duplicate-matches-grid .ag-cell) {
-        color: #e5e7eb !important;
-        border: none !important;
+    /* Selected row styling */
+    :global(.duplicate-matches-grid .tabulator-row-selected-custom) {
+        background-color: #dbeafe !important;
+        border-left: 5px solid #3b82f6 !important;
     }
 
-    :global(.duplicate-matches-grid.ag-theme-alpine) {
-        background-color: white !important;
-        background: white !important;
-        color: #111827 !important;
+    :global(.duplicate-matches-grid .tabulator-row-selected-custom .tabulator-cell) {
+        background-color: #dbeafe !important;
     }
 
-    :global(.dark-theme .duplicate-matches-grid.ag-theme-alpine) {
-        background-color: #111827 !important;
-        background: #111827 !important;
-        color: #e5e7eb !important;
+    :global(.dark-theme .duplicate-matches-grid .tabulator-row-selected-custom) {
+        background-color: rgba(59, 130, 246, 0.35) !important;
+        border-left: 5px solid #60a5fa !important;
     }
 
-    /* Ensure no borders on any cells */
-    :global(.duplicate-matches-grid .ag-cell:first-child),
-    :global(.duplicate-matches-grid .ag-cell:last-child),
-    :global(.duplicate-matches-grid .ag-cell) {
-        border: none !important;
+    :global(.dark-theme .duplicate-matches-grid .tabulator-row-selected-custom .tabulator-cell) {
+        background-color: rgba(59, 130, 246, 0.35) !important;
     }
 
-    /* Root container */
-    :global(.duplicate-matches-grid .ag-root-wrapper) {
-        border: 1px solid #e5e7eb !important;
-        border-bottom: none !important;
-        border-radius: 0.5rem 0.5rem 0 0 !important;
-        overflow: hidden !important;
+    :global(.duplicate-matches-grid .tabulator-row-selected-custom:hover) {
+        background-color: #bfdbfe !important;
     }
 
-    :global(.dark-theme .duplicate-matches-grid .ag-root-wrapper) {
-        border-color: #374151 !important;
+    :global(.duplicate-matches-grid .tabulator-row-selected-custom:hover .tabulator-cell) {
+        background-color: #bfdbfe !important;
     }
 
-    /* Column menu styling */
-    :global(.duplicate-matches-grid .ag-menu) {
-        background-color: white !important;
-        border: 1px solid #e5e7eb !important;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06) !important;
+    :global(.dark-theme .duplicate-matches-grid .tabulator-row-selected-custom:hover) {
+        background-color: rgba(59, 130, 246, 0.45) !important;
     }
 
-    :global(.dark-theme .duplicate-matches-grid .ag-menu) {
-        background-color: #1f2937 !important;
-        border-color: #4b5563 !important;
+    :global(.dark-theme .duplicate-matches-grid .tabulator-row-selected-custom:hover .tabulator-cell) {
+        background-color: rgba(59, 130, 246, 0.45) !important;
     }
 
-    :global(.duplicate-matches-grid .ag-menu-list) {
-        background-color: white !important;
-    }
-
-    :global(.dark-theme .duplicate-matches-grid .ag-menu-list) {
-        background-color: #1f2937 !important;
-    }
-
-    :global(.duplicate-matches-grid .ag-menu-option) {
-        color: #111827 !important;
-        background-color: white !important;
-    }
-
-    :global(.dark-theme .duplicate-matches-grid .ag-menu-option) {
-        color: #e5e7eb !important;
-        background-color: #1f2937 !important;
-    }
-
-    :global(.duplicate-matches-grid .ag-menu-option:hover) {
-        background-color: #f3f4f6 !important;
-    }
-
-    :global(.dark-theme .duplicate-matches-grid .ag-menu-option:hover) {
-        background-color: #374151 !important;
-    }
-
-    :global(.duplicate-matches-grid .ag-menu-option-text) {
-        color: #111827 !important;
-    }
-
-    :global(.dark-theme .duplicate-matches-grid .ag-menu-option-text) {
-        color: #e5e7eb !important;
-    }
-
-    :global(.duplicate-matches-grid .ag-menu-separator) {
-        border-top-color: #e5e7eb !important;
-    }
-
-    :global(.dark-theme .duplicate-matches-grid .ag-menu-separator) {
-        border-top-color: #4b5563 !important;
+    /* Remove Tabulator's default pagination footer */
+    :global(.duplicate-matches-grid .tabulator-footer) {
+        display: none !important;
     }
 </style>
-
-

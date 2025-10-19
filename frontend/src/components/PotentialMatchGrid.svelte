@@ -1,7 +1,7 @@
 <script lang="ts">
     import { models } from '../../wailsjs/go/models';
     import { app } from '../../wailsjs/go/models';
-    import DuplicateMatchesAG from './DuplicateMatchesAG.svelte';
+    import DuplicateMatchesTabulator from './DuplicateMatchesTabulator.svelte';
     import FlagButton from './FlagButton.svelte';
     import { onMount } from 'svelte';
 
@@ -201,7 +201,7 @@
 <div class="master-detail-container">
     <!-- Left side: Table -->
     <div class="master-panel">
-        <DuplicateMatchesAG
+        <DuplicateMatchesTabulator
             clusters={useClustering ? clusters : []}
             onClusterClick={handleClusterClickInternal}
             selectedClusterId={selectedClusterId}
