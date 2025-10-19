@@ -14,6 +14,7 @@
     export let onPageChange: (page: number) => void;
     export let onSort: (field: string) => void;
     export let onRowClick: (row: T) => void = () => {};
+    export let selectedRow: T | null = null;
 
     // Create stable stores for data and columns
     let dataStore = writable<T[]>([]);
@@ -121,8 +122,9 @@
                 </thead>
                 <tbody>
                     {#each $rows as row}
+                        {@const isSelected = selectedRow && JSON.stringify(row.original) === JSON.stringify(selectedRow)}
                         <tr
-                            class="table-row"
+                            class="table-row {isSelected ? 'selected' : ''}"
                             on:click={(event) => {
                                 const target = event.target as HTMLElement;
                                 if (target.tagName === 'INPUT' && (target as HTMLInputElement).type === 'checkbox') {
@@ -198,6 +200,7 @@
         border: 1px solid #e5e7eb;
         border-radius: 0.5rem;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        max-width: fit-content;
     }
 
     :global(.dark-theme) .table-container {
@@ -206,7 +209,7 @@
 
     /* Table styling */
     .modern-table {
-        width: 100%;
+        width: auto;
         border-collapse: collapse;
         table-layout: auto;
         background: white;
@@ -247,11 +250,16 @@
         border-right: none;
     }
 
-    .table-header:first-child,
+    .table-header:first-child {
+        width: 100px;
+        text-align: center;
+        padding: 0.5rem 0;
+    }
+
     .table-header:nth-child(2) {
         width: 100px;
         text-align: center;
-        padding: 0.75rem 0.5rem;
+        padding: 0.5rem 0.25rem;
     }
 
     .header-button {
@@ -305,6 +313,24 @@
         background-color: #252525;
     }
 
+    .table-row.selected {
+        background-color: #eff6ff;
+        border-left: 3px solid #3b82f6;
+    }
+
+    :global(.dark-theme) .table-row.selected {
+        background-color: rgba(59, 130, 246, 0.2);
+        border-left-color: #60a5fa;
+    }
+
+    .table-row.selected:hover {
+        background-color: #dbeafe;
+    }
+
+    :global(.dark-theme) .table-row.selected:hover {
+        background-color: rgba(59, 130, 246, 0.3);
+    }
+
     .table-row:last-child {
         border-bottom: none;
     }
@@ -331,11 +357,16 @@
     }
 
     /* Image cells */
-    .table-cell:first-child,
+    .table-cell:first-child {
+        text-align: center;
+        vertical-align: middle;
+        padding: 0;
+    }
+
     .table-cell:nth-child(2) {
         text-align: center;
         vertical-align: middle;
-        padding: 0.5rem;
+        padding: 0.25rem;
     }
 
     .table-cell :global(img) {

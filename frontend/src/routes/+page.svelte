@@ -366,7 +366,8 @@
             clusterDetails = await GetClusterDetails(cluster.cluster_id);
             console.log('Loaded cluster details:', clusterDetails);
             selectedImagesToKeep = [clusterDetails.recommended_id]; // Default to recommendation
-            showClusterDetails = true;
+            // Don't show modal anymore - using master-detail layout instead
+            // showClusterDetails = true;
         } catch (e) {
             console.error('Error loading cluster details:', e);
             toastMessage = 'Failed to load cluster details: ' + (e instanceof Error ? e.message : String(e));
@@ -433,6 +434,50 @@
             if (selectedScan) {
                 await loadScanClusters(selectedScan.id);
             }
+        } catch (e) {
+            console.error('Error archiving cluster:', e);
+            toastMessage = 'Failed to archive duplicates: ' + (e instanceof Error ? e.message : String(e));
+            toastType = 'error';
+            showToast = true;
+        }
+    }
+
+    async function handleArchiveFromGrid(selectedImageIds: number[]) {
+        if (!clusterDetails || selectedImageIds.length === 0) return;
+
+        const clusterID = clusterDetails.cluster_id;
+        const keptCount = selectedImageIds.length;
+        const duplicateCount = clusterDetails.members.length - keptCount;
+
+        // Check if user has opted to skip confirmation
+        const skipConfirm = localStorage.getItem('skipArchiveConfirm') === 'true';
+
+        if (!skipConfirm) {
+            // Update the selected images and show confirmation
+            selectedImagesToKeep = selectedImageIds;
+            showArchiveConfirm = true;
+            return;
+        }
+
+        // If skip confirmation is enabled, proceed directly
+        try {
+            // Archive all images except the selected ones
+            await HandleClusterDecision(clusterID, selectedImageIds[0], 'archive');
+
+            toastMessage = keptCount === 1
+                ? `Successfully archived ${duplicateCount} duplicate image${duplicateCount === 1 ? '' : 's'}!`
+                : `Kept ${keptCount} images and archived ${duplicateCount} duplicate${duplicateCount === 1 ? '' : 's'}!`;
+            toastType = 'success';
+            showToast = true;
+
+            // Refresh clusters without closing detail view
+            if (selectedScan) {
+                await loadScanClusters(selectedScan.id);
+            }
+
+            // Clear cluster details to show the next cluster
+            clusterDetails = null;
+            selectedCluster = null;
         } catch (e) {
             console.error('Error archiving cluster:', e);
             toastMessage = 'Failed to archive duplicates: ' + (e instanceof Error ? e.message : String(e));
@@ -1191,6 +1236,8 @@
                             onMatchClick={handleMatchClick}
                             onClusterClick={handleClusterClick}
                             loading={loadingMatches}
+                            clusterDetails={clusterDetails}
+                            onArchiveCluster={handleArchiveFromGrid}
                         />
                     {:else}
                         <div class="card p-4 bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-700">
