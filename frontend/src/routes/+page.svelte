@@ -1258,28 +1258,8 @@
                     {/if}
                     {/if}
 
-                    <div class="section-header">
-                        <h2>All Images</h2>
-                        <button
-                            class="categorize-button"
-                            on:click={handleClassifyAll}
-                        >
-                            <svg class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <circle cx="12" cy="12" r="10"/>
-                                <path d="M12 16v-4M12 8h.01"/>
-                            </svg>
-                            <span>Categorize All Images</span>
-                        </button>
-                        <button
-                            class="help-button"
-                            on:click={() => showAIGuide = true}
-                            title="Learn about AI categorization"
-                            aria-label="Learn about AI categorization"
-                        >
-                            ?
-                        </button>
-                    </div>
                     <ImagesGridTabulator
+                        onShowAIGuide={() => showAIGuide = true}
                         {images}
                         {currentPage}
                         {pageSize}
