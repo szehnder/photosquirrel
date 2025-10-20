@@ -16,6 +16,7 @@
     export let onImageClick: (image: models.ImageFile) => void = () => {};
     export let onClassifySelected: (imageIds: number[]) => void = () => {};
     export let onReclassifyImage: (imageId: number) => void = () => {};
+    export let onShowAIGuide: () => void = () => {};
 
     let tabulator: Tabulator;
     let tableContainer: HTMLElement;
@@ -104,19 +105,19 @@
         {
             title: 'Select',
             field: 'ID',
-            width: 80,
+            width: 70,
             headerSort: false,
             formatter: (cell) => {
                 const imageId = cell.getValue();
                 const isSelected = selectedImages.has(imageId);
                 return `
                     <div style="display: flex; align-items: center; justify-content: center;">
-                        <button
-                            class="toggle-button ${isSelected ? 'selected' : 'unselected'}"
+                        <input
+                            type="checkbox"
+                            class="row-checkbox"
                             data-image-id="${imageId}"
-                        >
-                            ${isSelected ? '✓' : '○'}
-                        </button>
+                            ${isSelected ? 'checked' : ''}
+                        />
                     </div>
                 `;
             }
@@ -124,11 +125,6 @@
         {
             title: 'Filename',
             field: 'filename',
-            headerSort: true
-        },
-        {
-            title: 'Path',
-            field: 'file_path',
             headerSort: true
         },
         {
@@ -189,49 +185,52 @@
             tabulator = new Tabulator(tableContainer, {
                 data: [],
                 columns: columns,
-                layout: 'fitData',
-                pagination: false,
+                layout: 'fitDataFill',
+                pagination: true,
+                paginationSize: 20,
+                paginationSizeSelector: [10, 20, 50, 100],
                 maxHeight: '600px',
-                selectable: false,
-                rowClick: (e, row) => {
-                    const target = e.target as HTMLElement;
-
-                    // Handle toggle button
-                    if (target.classList.contains('toggle-button')) {
-                        const imageId = parseInt(target.getAttribute('data-image-id') || '0');
-                        if (imageId > 0) {
-                            toggleSelection(imageId);
-                        }
-                        return;
-                    }
-
-                    // Handle reclassify button
-                    if (target.classList.contains('reclassify-btn')) {
-                        const imageId = parseInt(target.getAttribute('data-image-id') || '0');
-                        if (imageId > 0) {
-                            const confirmed = confirm(
-                                'This image is already classified. Do you want to reclassify it? This may overwrite the existing classification.'
-                            );
-                            if (confirmed) {
-                                onReclassifyImage(imageId);
-                            }
-                        }
-                        return;
-                    }
-
-                    // Row click - don't trigger if clicking in select column
-                    const cell = target.closest('.tabulator-cell');
-                    if (cell && cell.getAttribute('tabulator-field') !== 'ID') {
-                        const image = row.getData() as models.ImageFile;
-                        onImageClick(image);
-                    }
-                }
+                selectable: false
             });
 
             tabulator.on('tableBuilt', () => {
                 isInitialized = true;
                 if (filteredImages && filteredImages.length > 0) {
                     tabulator.setData(filteredImages);
+                }
+            });
+
+            tabulator.on('rowClick', (e, row) => {
+                const target = e.target as HTMLElement;
+
+                // Handle checkbox
+                if (target.classList.contains('row-checkbox')) {
+                    const imageId = parseInt(target.getAttribute('data-image-id') || '0');
+                    if (imageId > 0) {
+                        toggleSelection(imageId);
+                    }
+                    return;
+                }
+
+                // Handle reclassify button
+                if (target.classList.contains('reclassify-btn')) {
+                    const imageId = parseInt(target.getAttribute('data-image-id') || '0');
+                    if (imageId > 0) {
+                        const confirmed = confirm(
+                            'This image is already classified. Do you want to reclassify it? This may overwrite the existing classification.'
+                        );
+                        if (confirmed) {
+                            onReclassifyImage(imageId);
+                        }
+                    }
+                    return;
+                }
+
+                // Row click - don't trigger if clicking in select column
+                const cell = target.closest('.tabulator-cell');
+                if (cell && cell.getAttribute('tabulator-field') !== 'ID') {
+                    const image = row.getData() as models.ImageFile;
+                    onImageClick(image);
                 }
             });
 
@@ -252,47 +251,80 @@
     });
 </script>
 
-<div class="space-y-2">
-    <div class="flex justify-between items-center">
-        <div class="flex flex-col gap-1">
-            <h2 class="text-xl font-semibold">Images in Scan</h2>
-            <div class="text-sm text-gray-600 dark:text-gray-400">
-                {classifiedCount} classified • {unclassifiedCount} unclassified • {images.length} total
+<div class="images-section">
+    <!-- Header -->
+    <div class="section-header">
+        <div>
+            <div class="title-row">
+                <h2 class="section-title">All Images in Scan</h2>
+                <button
+                    class="info-button"
+                    on:click={onShowAIGuide}
+                    title="Learn about AI categorization"
+                    aria-label="Learn about AI categorization"
+                >
+                    <svg class="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M12 16v-4M12 8h.01"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="stats-line">
+                <span class="stat-badge stat-success">{classifiedCount} classified</span>
+                <span class="stat-badge stat-warning">{unclassifiedCount} unclassified</span>
+                <span class="stat-badge stat-neutral">{images.length} total</span>
                 {#if showOnlyUnclassified}
-                    (showing {filteredImages.length} unclassified)
+                    <span class="text-sm text-gray-600 dark:text-gray-400 ml-2">
+                        (showing {filteredImages.length})
+                    </span>
                 {/if}
             </div>
         </div>
-        <div class="flex items-center gap-4">
-            <label class="flex items-center gap-2 text-sm">
+    </div>
+
+    <!-- Filter and Actions Bar -->
+    <div class="control-bar">
+        <!-- Filter Section -->
+        <div class="filter-group">
+            <label class="filter-checkbox">
                 <input
                     type="checkbox"
                     bind:checked={showOnlyUnclassified}
                     class="checkbox"
                 />
-                Show only unclassified
+                <span class="filter-label">Show unclassified only</span>
             </label>
+        </div>
+
+        <!-- Selection Actions -->
+        <div class="action-group">
             <button
-                class="btn btn-sm variant-outline-secondary"
+                class="action-button action-button-outline"
                 on:click={handleSelectAll}
             >
                 {selectedCount === filteredImages.length && filteredImages.length > 0 ? 'Deselect All' : 'Select All'}
             </button>
-            {#if selectedCount > 0}
-                <span class="text-sm text-gray-600 dark:text-gray-400">
-                    {selectedCount} of {filteredImages.length} selected
-                </span>
-                <button
-                    class="btn btn-sm variant-filled-primary"
-                    on:click={handleClassifySelected}
-                >
-                    Classify {selectedCount} Image{selectedCount === 1 ? '' : 's'}
-                </button>
-            {:else}
-                <span class="text-sm text-gray-500 italic">
-                    Select images to classify them
-                </span>
-            {/if}
+
+            <div class="selection-status">
+                {#if selectedCount > 0}
+                    <span class="selection-count">
+                        {selectedCount} of {filteredImages.length} selected
+                    </span>
+                    <button
+                        class="action-button action-button-primary"
+                        on:click={handleClassifySelected}
+                    >
+                        <svg class="button-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path>
+                        </svg>
+                        Classify {selectedCount} Image{selectedCount === 1 ? '' : 's'}
+                    </button>
+                {:else}
+                    <span class="selection-hint">
+                        Select images to classify them
+                    </span>
+                {/if}
+            </div>
         </div>
     </div>
 
@@ -300,55 +332,264 @@
 </div>
 
 <style>
-    :global(.checkbox) {
-        width: 16px;
-        height: 16px;
-        cursor: pointer;
+    .images-section {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
     }
 
-    :global(.toggle-button) {
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
-        border: 2px solid #d1d5db;
-        background: white;
-        cursor: pointer;
+    /* Header Section */
+    .section-header {
+        margin-bottom: 0.5rem;
+    }
+
+    .title-row {
         display: flex;
         align-items: center;
+        gap: 0.625rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .section-title {
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: #111827;
+        margin: 0;
+    }
+
+    :global(.dark-theme) .section-title {
+        color: #f9fafb;
+    }
+
+    .info-button {
+        display: inline-flex;
+        align-items: center;
         justify-content: center;
-        font-size: 16px;
-        font-weight: bold;
+        width: 2rem;
+        height: 2rem;
+        padding: 0;
+        background: #3b82f6;
+        border: none;
+        border-radius: 50%;
+        cursor: pointer;
         transition: all 0.2s ease;
+        flex-shrink: 0;
+    }
+
+    .info-button:hover {
+        background: #2563eb;
+        transform: scale(1.05);
+    }
+
+    .info-button:active {
+        transform: scale(0.95);
+    }
+
+    .info-icon {
+        width: 1.125rem;
+        height: 1.125rem;
+        stroke: white;
+        stroke-width: 2.5;
+    }
+
+    .stats-line {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+    }
+
+    .stat-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        font-size: 0.875rem;
+        font-weight: 500;
+        transition: all 0.2s ease;
+    }
+
+    .stat-success {
+        background: #d1fae5;
+        color: #065f46;
+    }
+
+    .stat-warning {
+        background: #fef3c7;
+        color: #92400e;
+    }
+
+    .stat-neutral {
+        background: #e5e7eb;
+        color: #374151;
+    }
+
+    :global(.dark-theme) .stat-success {
+        background: #064e3b;
+        color: #a7f3d0;
+    }
+
+    :global(.dark-theme) .stat-warning {
+        background: #78350f;
+        color: #fde68a;
+    }
+
+    :global(.dark-theme) .stat-neutral {
+        background: #374151;
+        color: #d1d5db;
+    }
+
+    /* Control Bar */
+    .control-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.5rem;
+        padding: 1rem 1.25rem;
+        background: linear-gradient(to bottom, #ffffff, #f9fafb);
+        border: 1px solid #e5e7eb;
+        border-radius: 0.75rem;
+        box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+    }
+
+    :global(.dark-theme) .control-bar {
+        background: linear-gradient(to bottom, #1f2937, #111827);
+        border-color: #374151;
+        box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.3), 0 1px 2px -1px rgba(0, 0, 0, 0.2);
+    }
+
+    /* Filter Group */
+    .filter-group {
+        display: flex;
+        align-items: center;
+    }
+
+    .filter-checkbox {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        cursor: pointer;
         user-select: none;
     }
 
-    :global(.toggle-button:hover) {
-        border-color: #3b82f6;
-        transform: scale(1.1);
+    .filter-label {
+        font-size: 0.9375rem;
+        font-weight: 500;
+        color: #374151;
     }
 
-    :global(.toggle-button.unselected) {
-        color: #9ca3af;
-        border-color: #d1d5db;
+    :global(.dark-theme) .filter-label {
+        color: #d1d5db;
+    }
+
+    :global(.checkbox) {
+        width: 18px;
+        height: 18px;
+        cursor: pointer;
+        accent-color: #3b82f6;
+    }
+
+    :global(.row-checkbox) {
+        width: 18px;
+        height: 18px;
+        cursor: pointer;
+        accent-color: #3b82f6;
+    }
+
+    /* Action Group */
+    .action-group {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    .action-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 1rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        border-radius: 0.5rem;
+        transition: all 0.2s ease;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .action-button-outline {
         background: white;
+        color: #374151;
+        border: 1px solid #d1d5db;
     }
 
-    :global(.toggle-button.selected) {
-        color: white;
-        background: #3b82f6;
-        border-color: #3b82f6;
+    .action-button-outline:hover {
+        background: #f9fafb;
+        border-color: #9ca3af;
     }
 
-    :global(.dark .toggle-button.unselected) {
+    :global(.dark-theme) .action-button-outline {
         background: #374151;
-        border-color: #6b7280;
-        color: #9ca3af;
+        color: #e5e7eb;
+        border-color: #4b5563;
     }
 
-    :global(.dark .toggle-button.selected) {
-        background: #3b82f6;
-        border-color: #3b82f6;
+    :global(.dark-theme) .action-button-outline:hover {
+        background: #4b5563;
+        border-color: #6b7280;
+    }
+
+    .action-button-primary {
+        background: linear-gradient(to bottom, #3b82f6, #2563eb);
         color: white;
+        border: 1px solid #2563eb;
+        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    }
+
+    .action-button-primary:hover {
+        background: linear-gradient(to bottom, #2563eb, #1d4ed8);
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+        transform: translateY(-1px);
+    }
+
+    .action-button-primary:active {
+        transform: translateY(0);
+        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    }
+
+    .button-icon {
+        width: 1rem;
+        height: 1rem;
+    }
+
+    /* Selection Status */
+    .selection-status {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    .selection-count {
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: #374151;
+        padding: 0.375rem 0.75rem;
+        background: #f3f4f6;
+        border-radius: 0.375rem;
+    }
+
+    :global(.dark-theme) .selection-count {
+        color: #e5e7eb;
+        background: #4b5563;
+    }
+
+    .selection-hint {
+        font-size: 0.875rem;
+        color: #9ca3af;
+        font-style: italic;
+    }
+
+    :global(.dark-theme) .selection-hint {
+        color: #6b7280;
     }
 
     /* Tabulator styling */
@@ -363,12 +604,43 @@
         background: #111827;
     }
 
+    :global(.images-grid-tabulator .tabulator-header) {
+        background-color: #f9fafb;
+        border-bottom: 1px solid #e5e7eb;
+    }
+
+    :global(.dark-theme .images-grid-tabulator .tabulator-header) {
+        background-color: #1f2937;
+        border-bottom: 1px solid #374151;
+    }
+
+    :global(.images-grid-tabulator .tabulator-header .tabulator-col) {
+        background-color: transparent;
+        border-right: 1px solid #e5e7eb;
+    }
+
+    :global(.dark-theme .images-grid-tabulator .tabulator-header .tabulator-col) {
+        border-right: 1px solid #374151;
+        color: #e5e7eb;
+    }
+
     :global(.images-grid-tabulator .tabulator-tableholder) {
         background-color: white !important;
     }
 
     :global(.dark-theme .images-grid-tabulator .tabulator-tableholder) {
         background-color: #111827 !important;
+    }
+
+    :global(.images-grid-tabulator .tabulator-row) {
+        background-color: white;
+        border-bottom: 1px solid #f3f4f6;
+    }
+
+    :global(.dark-theme .images-grid-tabulator .tabulator-row) {
+        background-color: #111827;
+        border-bottom: 1px solid #374151;
+        color: #e5e7eb;
     }
 
     :global(.images-grid-tabulator .tabulator-row:hover) {
@@ -378,5 +650,40 @@
 
     :global(.dark-theme .images-grid-tabulator .tabulator-row:hover) {
         background-color: #1f2937 !important;
+    }
+
+    :global(.images-grid-tabulator .tabulator-cell) {
+        border-right: 1px solid #f3f4f6;
+    }
+
+    :global(.dark-theme .images-grid-tabulator .tabulator-cell) {
+        border-right: 1px solid #374151;
+        color: #e5e7eb;
+    }
+
+    :global(.images-grid-tabulator .tabulator-footer) {
+        background-color: #f9fafb;
+        border-top: 1px solid #e5e7eb;
+    }
+
+    :global(.dark-theme .images-grid-tabulator .tabulator-footer) {
+        background-color: #1f2937;
+        border-top: 1px solid #374151;
+        color: #e5e7eb;
+    }
+
+    :global(.dark-theme .images-grid-tabulator .tabulator-page) {
+        color: #e5e7eb;
+        background-color: transparent;
+        border: 1px solid #374151;
+    }
+
+    :global(.dark-theme .images-grid-tabulator .tabulator-page.active) {
+        background-color: #3b82f6;
+        border-color: #3b82f6;
+    }
+
+    :global(.dark-theme .images-grid-tabulator .tabulator-page:hover) {
+        background-color: #374151;
     }
 </style>
