@@ -837,7 +837,7 @@ func (a *App) StartScan(folderPath string, sizeThreshold *int, enableClassificat
 		if enableClassification != nil && *enableClassification {
 			log.Printf("Starting classification for scan pass %d", scanID)
 			if err := a.ClassifyScanImages(scanID); err != nil {
-				log.Printf("Error starting classification: %w", err)
+				log.Printf("Error starting classification: %v", err)
 			}
 		}
 	}()
