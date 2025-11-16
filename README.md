@@ -2,9 +2,11 @@
 
 A desktop application for finding and managing duplicate images using advanced perceptual hashing, AI-powered classification, and intelligent duplicate detection.
 
-![Build Status](https://github.com/your-username/imagehoarder/workflows/CI%2FCD%20Pipeline/badge.svg)
-[![Coverage](https://codecov.io/gh/your-username/imagehoarder/branch/main/graph/badge.svg)](https://codecov.io/gh/your-username/imagehoarder)
-[![Go Report Card](https://goreportcard.com/badge/github.com/your-username/imagehoarder)](https://goreportcard.com/report/github.com/your-username/imagehoarder)
+![Build Status](https://github.com/szehnder/photosquirrel/workflows/CI%2FCD%20Pipeline/badge.svg)
+[![Coverage](https://codecov.io/gh/szehnder/photosquirrel/branch/main/graph/badge.svg)](https://codecov.io/gh/szehnder/photosquirrel)
+[![Go Report Card](https://goreportcard.com/badge/github.com/szehnder/photosquirrel)](https://goreportcard.com/report/github.com/szehnder/photosquirrel)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=photosquirrel&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=photosquirrel)
+[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=photosquirrel&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=photosquirrel)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 ## 🌟 Features
@@ -36,8 +38,8 @@ A desktop application for finding and managing duplicate images using advanced p
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/your-username/imagehoarder.git
-   cd imagehoarder
+   git clone https://github.com/szehnder/photosquirrel.git
+   cd photosquirrel
    ```
 
 2. **Install dependencies**
@@ -331,8 +333,10 @@ sequenceDiagram
 - **[Architecture Guide](docs/ARCHITECTURE.md)**: Detailed system design and patterns
 - **[Classification Setup](CLASSIFICATION_SETUP.md)**: AI provider configuration
 - **[Plugin Development](docs/PLUGINS.md)**: Creating custom plugins
-- **[API Reference](docs/API.md)**: Backend API documentation
 - **[Contributing](CONTRIBUTING.md)**: Development guidelines and standards
+- **[Code of Conduct](CODE_OF_CONDUCT.md)**: Community guidelines
+- **[Security Policy](SECURITY.md)**: Security reporting and best practices
+- **[Changelog](CHANGELOG.md)**: Version history and release notes
 
 ## 🤝 Contributing
 
