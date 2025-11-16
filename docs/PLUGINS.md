@@ -399,7 +399,7 @@ func (p *SuperAIProvider) Shutdown(ctx context.Context) error {
 package main
 
 import (
-    "github.com/your-username/imagehoarder/pkg/plugins"
+    "github.com/szehnder/photosquirrel/pkg/plugins"
 )
 
 func init() {
@@ -609,14 +609,14 @@ version: 1.0.0
 description: SuperAI classification provider
 author: Your Name
 license: MIT
-homepage: https://github.com/your-username/superai-plugin
+homepage: https://github.com/example-user/superai-plugin
 
 dependencies:
-  - imagehoarder: ">=1.0.0"
+  - photosquirrel: ">=1.0.0"
 
 installation:
   binary:
-    url: https://github.com/your-username/superai-plugin/releases/download/v1.0.0/plugin-superai
+    url: https://github.com/example-user/superai-plugin/releases/download/v1.0.0/plugin-superai
     checksum: sha256:abcd1234...
 
 configuration:

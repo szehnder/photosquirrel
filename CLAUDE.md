@@ -94,7 +94,7 @@ SZ_SIZE_THRESHOLD=1024
 
 # Classification (new multi-provider system)
 CLASSIFICATION_PROVIDER=openai|anthropic|google|ollama
-CLASSIFICATION_API_KEY=your-key-here
+CLASSIFICATION_API_KEY=sk-your-api-key-here
 CLASSIFICATION_MODEL=gpt-4o
 ```
 
