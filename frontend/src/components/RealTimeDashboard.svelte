@@ -109,7 +109,6 @@
 
 			ws.onopen = () => {
 				connectionStatus.set('connected');
-				console.log('Dashboard WebSocket connected');
 
 				// Subscribe to relevant message types
 				ws?.send(JSON.stringify({
@@ -143,7 +142,6 @@
 
 			ws.onclose = () => {
 				connectionStatus.set('disconnected');
-				console.log('Dashboard WebSocket disconnected');
 
 				// Attempt to reconnect after 3 seconds
 				setTimeout(() => {
@@ -260,10 +258,8 @@
 
 	function setupChartUpdates() {
 		// This would be replaced with actual chart updates
-		// For now, just log when we would update charts
 		setInterval(() => {
 			// Update chart visualizations
-			console.log('Updating charts with latest data');
 		}, chartUpdateInterval);
 	}
 

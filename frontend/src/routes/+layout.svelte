@@ -99,17 +99,13 @@
     }
 
     function startScan(sizeThreshold?: number, enableClassification?: boolean) {
-        console.log('startScan called with selectedFolder:', selectedFolder, 'sizeThreshold:', sizeThreshold, 'enableClassification:', enableClassification);
         if (selectedFolder) {
-            console.log('Starting scan for folder:', selectedFolder);
             StartScan(selectedFolder, sizeThreshold, enableClassification)
                 .then((result) => {
-                    console.log('Scan started successfully, result:', result);
                     // Refresh the list of scans
                     return GetScanPasses();
                 })
                 .then((scans) => {
-                    console.log('Got updated scan list:', scans);
                     recentScans = scans;
                     // Notify the main page that a scan has started
                     window.dispatchEvent(new CustomEvent('scanStarted'));

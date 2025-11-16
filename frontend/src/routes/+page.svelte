@@ -98,7 +98,6 @@
     }
 
     onMount( () => {
-        console.log('Component mounted, loading scans...');
         try {
             // Check if we're running in Wails
             if (typeof window.go === 'undefined') {
@@ -107,9 +106,7 @@
                 return;
             }
 
-            console.log('Calling GetScanPasses...');
              GetScanPasses().then((scans: models.ScanPass[]) => {
-                console.log('Got scan passes:', scans);
                 loading = false;
                 recentScans = scans;
 
@@ -136,7 +133,6 @@
 
                 // Listen for scan started events from the layout
                 scanStartedHandler = async () => {
-                    console.log('Received scanStarted event, checking for active scan...');
                     // Give the backend a moment to create the scan record
                     await new Promise(resolve => setTimeout(resolve, 100));
                     await checkForActiveScan();
@@ -167,11 +163,9 @@
     let loadingMatches = false;
 
     async function loadScanClusters(scanId: number): Promise<void> {
-        console.log('Loading clusters for scan:', scanId, 'showResolved:', showResolvedDuplicates);
         loadingMatches = true; // Show loading indicator
         try {
             const clusterData = await GetDuplicateClustersWithFilter(scanId, showResolvedDuplicates);
-            console.log('Got clusters:', clusterData);
             clusters = clusterData;
 
             // Also fetch total count (including resolved) if not showing resolved
@@ -191,18 +185,9 @@
     }
 
     function loadScanMatches(scanId: number): Promise<void> {
-        console.log('Loading matches for scan:', scanId, 'showResolved:', showResolvedDuplicates);
         loadingMatches = true; // Show loading indicator immediately
         return GetPotentialMatchesWithFilter(scanId, showResolvedDuplicates)
             .then((newMatches: models.PotentialMatchDetails[]) => {
-                console.log('Got matches:', newMatches);
-                console.log('Match details:', newMatches.map(m => ({
-                    target_id: m.target_id,
-                    match_id: m.match_id,
-                    decision_type: m.decision_type,
-                    selected_image_id: m.selected_image_id,
-                    moved_image_id: m.moved_image_id
-                })));
                 // Sort matches by confidence descending
                 newMatches.sort((a: models.PotentialMatchDetails, b: models.PotentialMatchDetails) => b.confidence - a.confidence);
                 matches = newMatches;
@@ -236,27 +221,10 @@
     }
 
     function loadScanImages(scanId: number): Promise<void> {
-        console.log('Loading images for scan ID:', scanId, 'page:', currentPage, 'pageSize:', pageSize);
         return GetScanImages(scanId, currentPage, pageSize, sortBy, sortOrder)
             .then((response: models.GetScanImagesResponse) => {
-                console.log('Scan Images Response:', {
-                    total: response.total,
-                    page: currentPage,
-                    pageSize: pageSize,
-                    imagesReceived: response.images?.length || 0,
-                    images: response.images?.map((img: models.ImageFile) => ({
-                        id: img.ID,
-                        filename: img.filename,
-                        size: formatFileSize(img.file_size),
-                        path: img.file_path
-                    })) || []
-                });
                 images = response.images || [];
                 totalImages = response.total || 0;
-                console.log('Images state updated:', {
-                    imagesLength: images.length,
-                    totalImages
-                });
             })
             .catch((error: unknown) => {
                 console.error('Error loading scan images:', error);
@@ -273,7 +241,6 @@
 
         // Select new scan
         selectedScan = scan;
-        console.log('Selected scan:', selectedScan);
         localStorage.setItem('selectedScanId', scan.id.toString());
         currentPage = 1; // Reset to first page
         Promise.all([
@@ -360,11 +327,9 @@
     }
 
     async function handleClusterClick(cluster: app.ClusterSummary) {
-        console.log('Loading cluster details for cluster:', cluster.cluster_id);
         selectedCluster = cluster;
         try {
             clusterDetails = await GetClusterDetails(cluster.cluster_id);
-            console.log('Loaded cluster details:', clusterDetails);
             selectedImagesToKeep = [clusterDetails.recommended_id]; // Default to recommendation
             // Don't show modal anymore - using master-detail layout instead
             // showClusterDetails = true;
@@ -560,8 +525,6 @@
             toastMessage = message;
             toastType = 'success';
             showToast = true;
-            
-            console.log('Decision handled successfully:', decision);
         } catch (error) {
             console.error('Error handling decision:', error);
 
@@ -598,8 +561,6 @@
     }
 
     async function handleClassifySelected(imageIds: number[]) {
-        console.log('Classifying selected images:', imageIds);
-
         try {
             // Convert number[] to uint[] for Go
             const uintIds = imageIds.map(id => id as any);
@@ -624,8 +585,6 @@
     }
 
     async function handleReclassifyImage(imageId: number) {
-        console.log('Reclassifying image:', imageId);
-
         try {
             // Use the same function but with a single image
             await ClassifySelectedImages([imageId as any]);
@@ -650,11 +609,9 @@
 
     function handleClassifyAll() {
         if (!selectedScan) return;
-        
-        console.log('Classifying all images in scan pass:', selectedScan.id);
+
         ClassifyScanImages(selectedScan.id)
             .then(() => {
-                console.log('Classification started successfully');
                 toastMessage = `Started classification for all images in scan pass ${selectedScan?.id}`;
                 toastType = 'success';
                 showToast = true;

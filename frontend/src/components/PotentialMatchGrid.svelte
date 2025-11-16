@@ -169,8 +169,6 @@
             accessorKey: 'confidence',
             size: 60,
             cell: info => {
-                console.log('Row data:', info.row.original);
-                console.log('Confidence value:', info.getValue());
                 return `${info.getValue()}%`;
             }
         },
