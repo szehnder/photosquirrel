@@ -51,6 +51,9 @@ cover.out
 # Claude Code
 .claude/
 
+# Backup directories
+untracked-files-bak/
+
 # OS files
 Thumbs.db
 .DS_Store
