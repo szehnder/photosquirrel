@@ -1323,6 +1323,32 @@ func (a *App) SaveSettings(settings models.AppSettings) error {
 	return settingsService.SaveSettings(&settings)
 }
 
+// GetAppSettings is an alias for GetSettings for frontend compatibility
+func (a *App) GetAppSettings() (*models.AppSettings, error) {
+	return a.GetSettings()
+}
+
+// UpdateAppSettings updates specific fields in the app settings
+func (a *App) UpdateAppSettings(updates map[string]interface{}) error {
+	// Get current settings
+	settings, err := a.GetSettings()
+	if err != nil {
+		return err
+	}
+
+	// Apply updates
+	if val, ok := updates["setup_completed"].(bool); ok {
+		settings.SetupCompleted = val
+	}
+	if val, ok := updates["default_flagged_export_path"].(string); ok {
+		settings.DefaultFlaggedExportPath = val
+	}
+	// Add more fields as needed
+
+	// Save updated settings
+	return a.SaveSettings(*settings)
+}
+
 // GetClassificationConfig returns the current classification configuration (with masked API key)
 func (a *App) GetClassificationConfig() (models.ClassificationConfig, error) {
 	settingsService, err := core.NewSettingsService(a.injector)

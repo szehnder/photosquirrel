@@ -33,6 +33,9 @@ type AppSettings struct {
 	// Export Configuration
 	DefaultFlaggedExportPath string `json:"default_flagged_export_path" gorm:"default:./flagged_exports"`
 
+	// Onboarding and Setup
+	SetupCompleted bool `json:"setup_completed" gorm:"default:false"`
+
 	// Additional configuration as JSON for extensibility
 	ExtraConfig            datatypes.JSON `json:"extra_config"`
 }
