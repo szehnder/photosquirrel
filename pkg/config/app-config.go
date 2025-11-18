@@ -81,16 +81,23 @@ type AppConfig struct {
 	Goose struct {
 		DBString string
 	}
-	HashAlgorithm string
-	Queue         QueueConfig
-	Clustering    ClusteringConfig
-	Baseline      BaselineConfig
+	HashAlgorithm    string
+	Queue            QueueConfig
+	Clustering       ClusteringConfig
+	Baseline         BaselineConfig
+	StorageMonitoring StorageMonitorConfig
 }
 
 type BaselineConfig struct {
 	FolderPath         string  `json:"folder_path"`
 	AutoCompare        bool    `json:"auto_compare"`
 	DuplicateThreshold float64 `json:"duplicate_threshold"`
+}
+
+type StorageMonitorConfig struct {
+	Enabled      bool          `json:"enabled"`
+	PollInterval time.Duration `json:"poll_interval"`
+	AutoNotify   bool          `json:"auto_notify"`
 }
 
 type ClusteringConfig struct {
@@ -207,6 +214,11 @@ func LoadConfig() (AppConfig, error) {
 			FolderPath:         getEnvOrDefault("BASELINE_FOLDER_PATH", ""),
 			AutoCompare:        getEnvOrDefaultBool("BASELINE_AUTO_COMPARE", true),
 			DuplicateThreshold: getEnvOrDefaultFloat("BASELINE_DUPLICATE_THRESHOLD", 85.0),
+		},
+		StorageMonitoring: StorageMonitorConfig{
+			Enabled:      getEnvOrDefaultBool("STORAGE_MONITORING_ENABLED", true),
+			PollInterval: time.Duration(getEnvOrDefaultInt("STORAGE_POLL_INTERVAL_SECONDS", 5)) * time.Second,
+			AutoNotify:   getEnvOrDefaultBool("STORAGE_AUTO_NOTIFY", true),
 		},
 	}
 
