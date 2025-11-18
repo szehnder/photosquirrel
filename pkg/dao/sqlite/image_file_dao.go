@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -81,4 +82,26 @@ func (d *ImageFileDAO) FindByScanPassIdAll(scanPassID uint) ([]models.ImageFile,
 
 func (d *ImageFileDAO) Update(image *models.ImageFile) error {
 	return d.db.Save(image).Error
+}
+
+func (d *ImageFileDAO) MarkAsBaseline(ctx context.Context, scanPassID uint) error {
+	return d.db.WithContext(ctx).
+		Model(&models.ImageFile{}).
+		Where("scan_pass_id = ?", scanPassID).
+		Update("is_baseline", true).Error
+}
+
+func (d *ImageFileDAO) GetByHashInFolder(ctx context.Context, hash string, folderPath string) ([]models.ImageFile, error) {
+	var images []models.ImageFile
+
+	// Use LIKE to match folder path prefix
+	err := d.db.WithContext(ctx).
+		Where("image_hash = ? AND file_path LIKE ?", hash, folderPath+"%").
+		Find(&images).Error
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to find images by hash in folder: %w", err)
+	}
+
+	return images, nil
 }

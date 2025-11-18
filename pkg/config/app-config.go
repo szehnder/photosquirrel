@@ -84,6 +84,13 @@ type AppConfig struct {
 	HashAlgorithm string
 	Queue         QueueConfig
 	Clustering    ClusteringConfig
+	Baseline      BaselineConfig
+}
+
+type BaselineConfig struct {
+	FolderPath         string  `json:"folder_path"`
+	AutoCompare        bool    `json:"auto_compare"`
+	DuplicateThreshold float64 `json:"duplicate_threshold"`
 }
 
 type ClusteringConfig struct {
@@ -195,6 +202,11 @@ func LoadConfig() (AppConfig, error) {
 			BackgroundEnabled:     getEnvOrDefaultBool("CLUSTERING_BACKGROUND_ENABLED", true),
 			NotificationThreshold: getEnvOrDefaultFloat("CLUSTERING_NOTIFICATION_THRESHOLD", 0.9),
 			ProcessingMode:        getEnvOrDefault("CLUSTERING_PROCESSING_MODE", "balanced"), // "fast", "balanced", "thorough"
+		},
+		Baseline: BaselineConfig{
+			FolderPath:         getEnvOrDefault("BASELINE_FOLDER_PATH", ""),
+			AutoCompare:        getEnvOrDefaultBool("BASELINE_AUTO_COMPARE", true),
+			DuplicateThreshold: getEnvOrDefaultFloat("BASELINE_DUPLICATE_THRESHOLD", 85.0),
 		},
 	}
 
@@ -455,6 +467,20 @@ func SetupDependencies(useMongoDB bool) (*do.Injector, error) {
 		do.Provide(injector, sqlitedao.NewPotentialMatchDAO)
 		do.Provide(injector, sqlitedao.NewFolderScanHistoryDAO)
 		do.Provide(injector, sqlitedao.NewFlaggedImageDAO)
+
+		// New baseline and import DAOs
+		do.ProvideNamed(injector, "BaselineScanDAO", func(i *do.Injector) (interfaces.BaselineScanDAO, error) {
+			db := do.MustInvoke[*gorm.DB](i)
+			return sqlitedao.NewBaselineScanDAO(db), nil
+		})
+		do.ProvideNamed(injector, "ImportSessionDAO", func(i *do.Injector) (interfaces.ImportSessionDAO, error) {
+			db := do.MustInvoke[*gorm.DB](i)
+			return sqlitedao.NewImportSessionDAO(db), nil
+		})
+		do.ProvideNamed(injector, "ImportDecisionDAO", func(i *do.Injector) (interfaces.ImportDecisionDAO, error) {
+			db := do.MustInvoke[*gorm.DB](i)
+			return sqlitedao.NewImportDecisionDAO(db), nil
+		})
 	case "postgres":
 		// PostgreSQL no longer supported, fall back to SQLite
 		fallthrough
@@ -466,6 +492,20 @@ func SetupDependencies(useMongoDB bool) (*do.Injector, error) {
 		do.Provide(injector, sqlitedao.NewPotentialMatchDAO)
 		do.Provide(injector, sqlitedao.NewFolderScanHistoryDAO)
 		do.Provide(injector, sqlitedao.NewFlaggedImageDAO)
+
+		// New baseline and import DAOs
+		do.ProvideNamed(injector, "BaselineScanDAO", func(i *do.Injector) (interfaces.BaselineScanDAO, error) {
+			db := do.MustInvoke[*gorm.DB](i)
+			return sqlitedao.NewBaselineScanDAO(db), nil
+		})
+		do.ProvideNamed(injector, "ImportSessionDAO", func(i *do.Injector) (interfaces.ImportSessionDAO, error) {
+			db := do.MustInvoke[*gorm.DB](i)
+			return sqlitedao.NewImportSessionDAO(db), nil
+		})
+		do.ProvideNamed(injector, "ImportDecisionDAO", func(i *do.Injector) (interfaces.ImportDecisionDAO, error) {
+			db := do.MustInvoke[*gorm.DB](i)
+			return sqlitedao.NewImportDecisionDAO(db), nil
+		})
 	}
 
 	// Override with useMongoDB parameter for backward compatibility

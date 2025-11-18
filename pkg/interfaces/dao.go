@@ -1,6 +1,8 @@
 package interfaces
 
 import (
+	"context"
+
 	models "github.com/szehnder/imagehoarder/pkg/models"
 )
 
@@ -25,6 +27,8 @@ type ImageFileDAO interface {
 	FindByScanPassId(scanPassID uint, page int, pageSize int, sortBy string, sortOrder string) ([]models.ImageFile, int64, error)
 	FindByScanPassIdAll(scanPassID uint) ([]models.ImageFile, error)
 	Update(image *models.ImageFile) error
+	MarkAsBaseline(ctx context.Context, scanPassID uint) error
+	GetByHashInFolder(ctx context.Context, hash string, folderPath string) ([]models.ImageFile, error)
 }
 
 type FolderScanHistoryDAO interface {
@@ -42,4 +46,30 @@ type FlaggedImageDAO interface {
 	GetFlaggedImage(imageFileID uint) (*models.FlaggedImage, error)
 	GetAllFlaggedImages() ([]models.FlaggedImage, error)
 	IsFlagged(imageFileID uint) (bool, error)
+}
+
+type BaselineScanDAO interface {
+	Create(ctx context.Context, baseline *models.BaselineScan) error
+	GetByID(ctx context.Context, id uint) (*models.BaselineScan, error)
+	GetEnabled(ctx context.Context) (*models.BaselineScan, error)
+	SetEnabled(ctx context.Context, id uint, enabled bool) error
+	List(ctx context.Context) ([]*models.BaselineScan, error)
+	Delete(ctx context.Context, id uint) error
+}
+
+type ImportSessionDAO interface {
+	Create(ctx context.Context, session *models.ImportSession) error
+	GetByID(ctx context.Context, id uint) (*models.ImportSession, error)
+	Update(ctx context.Context, session *models.ImportSession) error
+	List(ctx context.Context, limit int) ([]*models.ImportSession, error)
+	Delete(ctx context.Context, id uint) error
+}
+
+type ImportDecisionDAO interface {
+	Create(ctx context.Context, decision *models.ImportDecision) error
+	CreateBatch(ctx context.Context, decisions []*models.ImportDecision) error
+	GetByID(ctx context.Context, id uint) (*models.ImportDecision, error)
+	GetBySessionID(ctx context.Context, sessionID uint) ([]*models.ImportDecision, error)
+	Update(ctx context.Context, decision *models.ImportDecision) error
+	GetPendingCount(ctx context.Context, sessionID uint) (int, error)
 }

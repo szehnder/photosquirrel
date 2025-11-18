@@ -161,6 +161,71 @@ INNER JOIN image_files t ON pm.target = t.id
 INNER JOIN image_files m ON pm.match = m.id;
 `
 
+// Baseline and import migration for smart import/export
+const baselineAndImportMigrationSchema = `
+-- Baseline and Import tables for duplicate prevention
+
+-- Baseline Scans table
+CREATE TABLE IF NOT EXISTS baseline_scans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    scan_pass_id INTEGER NOT NULL,
+    folder_path TEXT NOT NULL,
+    enabled BOOLEAN DEFAULT 1,
+    FOREIGN KEY (scan_pass_id) REFERENCES scan_passes(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_baseline_scans_enabled ON baseline_scans(enabled);
+CREATE INDEX IF NOT EXISTS idx_baseline_scans_scan_pass ON baseline_scans(scan_pass_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_baseline_scans_folder ON baseline_scans(folder_path) WHERE enabled = 1;
+
+-- Import Sessions table
+CREATE TABLE IF NOT EXISTS import_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    source_path TEXT NOT NULL,
+    scan_pass_id INTEGER,
+    baseline_scan_id INTEGER,
+    status TEXT DEFAULT 'scanning',
+    total_images INTEGER DEFAULT 0,
+    duplicate_count INTEGER DEFAULT 0,
+    unique_count INTEGER DEFAULT 0,
+    imported_count INTEGER DEFAULT 0,
+    FOREIGN KEY (scan_pass_id) REFERENCES scan_passes(id) ON DELETE CASCADE,
+    FOREIGN KEY (baseline_scan_id) REFERENCES baseline_scans(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_import_sessions_scan_pass ON import_sessions(scan_pass_id);
+CREATE INDEX IF NOT EXISTS idx_import_sessions_baseline ON import_sessions(baseline_scan_id);
+CREATE INDEX IF NOT EXISTS idx_import_sessions_status ON import_sessions(status);
+
+-- Import Decisions table
+CREATE TABLE IF NOT EXISTS import_decisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    import_session_id INTEGER NOT NULL,
+    image_file_id INTEGER NOT NULL,
+    decision TEXT DEFAULT 'pending',
+    matched_baseline_image_id INTEGER,
+    confidence REAL DEFAULT 0,
+    notes TEXT,
+    FOREIGN KEY (import_session_id) REFERENCES import_sessions(id) ON DELETE CASCADE,
+    FOREIGN KEY (image_file_id) REFERENCES image_files(id) ON DELETE CASCADE,
+    FOREIGN KEY (matched_baseline_image_id) REFERENCES image_files(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_import_decisions_session ON import_decisions(import_session_id);
+CREATE INDEX IF NOT EXISTS idx_import_decisions_image ON import_decisions(image_file_id);
+CREATE INDEX IF NOT EXISTS idx_import_decisions_decision ON import_decisions(decision);
+CREATE INDEX IF NOT EXISTS idx_import_decisions_matched ON import_decisions(matched_baseline_image_id);
+
+-- Add is_baseline column to image_files table
+ALTER TABLE image_files ADD COLUMN is_baseline BOOLEAN DEFAULT 0;
+CREATE INDEX IF NOT EXISTS idx_image_files_baseline ON image_files(is_baseline) WHERE is_baseline = 1;
+`
+
 // Clustering migration for efficient duplicate detection
 const clusteringMigrationSchema = `
 -- Clustering tables for efficient duplicate detection
@@ -262,20 +327,18 @@ func RunSQLiteMigrations(db *gorm.DB) error {
 		return fmt.Errorf("failed to create migrations table: %w", err)
 	}
 
-	// Check if initial schema has been applied
+	// Apply initial schema
 	if applied, err := isMigrationApplied(sqlDB, "001_initial_schema"); err != nil {
 		return fmt.Errorf("failed to check if initial schema is applied: %w", err)
-	} else if applied {
-		return nil // Schema already applied
-	}
+	} else if !applied {
+		fmt.Println("Applying initial SQLite schema...")
+		if err := applySchemaFromString(sqlDB, initialSQLiteSchema); err != nil {
+			return fmt.Errorf("failed to apply initial schema: %w", err)
+		}
 
-	fmt.Println("Applying initial SQLite schema...")
-	if err := applySchemaFromString(sqlDB, initialSQLiteSchema); err != nil {
-		return fmt.Errorf("failed to apply initial schema: %w", err)
-	}
-
-	if err := markMigrationApplied(sqlDB, "001_initial_schema"); err != nil {
-		return fmt.Errorf("failed to mark initial schema as applied: %w", err)
+		if err := markMigrationApplied(sqlDB, "001_initial_schema"); err != nil {
+			return fmt.Errorf("failed to mark initial schema as applied: %w", err)
+		}
 	}
 
 	// Apply clustering migration
@@ -289,6 +352,20 @@ func RunSQLiteMigrations(db *gorm.DB) error {
 
 		if err := markMigrationApplied(sqlDB, "002_clustering_schema"); err != nil {
 			return fmt.Errorf("failed to mark clustering schema as applied: %w", err)
+		}
+	}
+
+	// Apply baseline and import migration
+	if applied, err := isMigrationApplied(sqlDB, "003_baseline_and_import"); err != nil {
+		return fmt.Errorf("failed to check if baseline and import schema is applied: %w", err)
+	} else if !applied {
+		fmt.Println("Applying baseline and import schema...")
+		if err := applySchemaFromString(sqlDB, baselineAndImportMigrationSchema); err != nil {
+			return fmt.Errorf("failed to apply baseline and import schema: %w", err)
+		}
+
+		if err := markMigrationApplied(sqlDB, "003_baseline_and_import"); err != nil {
+			return fmt.Errorf("failed to mark baseline and import schema as applied: %w", err)
 		}
 	}
 

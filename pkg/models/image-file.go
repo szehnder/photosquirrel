@@ -33,6 +33,7 @@ type ImageFile struct {
 	AspectRatio     *decimal.Decimal `json:"aspect_ratio"`
 	Status          string           `json:"status" gorm:"default:active"`
 	Classification  *string          `json:"classification"`
+	IsBaseline      bool             `gorm:"default:false;index" json:"is_baseline"`
 	IsFlagged       bool             `gorm:"-" json:"is_flagged"` // Computed field, not stored in DB
 }
 
