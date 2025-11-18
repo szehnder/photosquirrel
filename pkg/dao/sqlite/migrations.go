@@ -226,6 +226,45 @@ ALTER TABLE image_files ADD COLUMN is_baseline BOOLEAN DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_image_files_baseline ON image_files(is_baseline) WHERE is_baseline = 1;
 `
 
+// Export history migration for tracking exports and preventing duplicates
+const exportHistoryMigrationSchema = `
+-- Export tracking tables for duplicate prevention
+
+-- Export Sessions table
+CREATE TABLE IF NOT EXISTS export_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    completed_at DATETIME,
+    target_folder TEXT NOT NULL,
+    total_images INTEGER DEFAULT 0,
+    exported_count INTEGER DEFAULT 0,
+    skipped_count INTEGER DEFAULT 0,
+    updated_count INTEGER DEFAULT 0,
+    status TEXT DEFAULT 'pending'
+);
+
+CREATE INDEX IF NOT EXISTS idx_export_sessions_status ON export_sessions(status);
+CREATE INDEX IF NOT EXISTS idx_export_sessions_created ON export_sessions(created_at);
+
+-- Export History table
+CREATE TABLE IF NOT EXISTS export_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    image_file_id INTEGER NOT NULL,
+    export_path TEXT NOT NULL,
+    image_hash TEXT,
+    file_size INTEGER,
+    export_session_id INTEGER,
+    FOREIGN KEY (image_file_id) REFERENCES image_files(id) ON DELETE CASCADE,
+    FOREIGN KEY (export_session_id) REFERENCES export_sessions(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_export_history_image ON export_history(image_file_id);
+CREATE INDEX IF NOT EXISTS idx_export_history_path ON export_history(export_path);
+CREATE INDEX IF NOT EXISTS idx_export_history_hash ON export_history(image_hash);
+CREATE INDEX IF NOT EXISTS idx_export_history_session ON export_history(export_session_id);
+`
+
 // Clustering migration for efficient duplicate detection
 const clusteringMigrationSchema = `
 -- Clustering tables for efficient duplicate detection
@@ -366,6 +405,20 @@ func RunSQLiteMigrations(db *gorm.DB) error {
 
 		if err := markMigrationApplied(sqlDB, "003_baseline_and_import"); err != nil {
 			return fmt.Errorf("failed to mark baseline and import schema as applied: %w", err)
+		}
+	}
+
+	// Apply export history migration
+	if applied, err := isMigrationApplied(sqlDB, "004_export_history"); err != nil {
+		return fmt.Errorf("failed to check if export history schema is applied: %w", err)
+	} else if !applied {
+		fmt.Println("Applying export history schema...")
+		if err := applySchemaFromString(sqlDB, exportHistoryMigrationSchema); err != nil {
+			return fmt.Errorf("failed to apply export history schema: %w", err)
+		}
+
+		if err := markMigrationApplied(sqlDB, "004_export_history"); err != nil {
+			return fmt.Errorf("failed to mark export history schema as applied: %w", err)
 		}
 	}
 

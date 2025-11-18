@@ -2300,6 +2300,53 @@ func (a *App) ExportFlaggedImagesToDefault(includeMetadata bool) ([]services.Exp
 	return a.ExportFlaggedImages(defaultPath, false, includeMetadata)
 }
 
+// PreviewExport shows what would be exported and identifies duplicates
+func (a *App) PreviewExport(imageIDs []uint, targetFolder string) ([]services.ExportPreview, error) {
+	ctx := context.Background()
+	exportService := do.MustInvoke[*services.ExportService](a.injector)
+	return exportService.PreviewExport(ctx, imageIDs, targetFolder)
+}
+
+// ExportImagesWithDeduplication exports images while checking for duplicates
+func (a *App) ExportImagesWithDeduplication(imageIDs []uint, targetFolder string, skipDuplicates bool) (*services.ExportSessionResult, error) {
+	ctx := context.Background()
+	exportService := do.MustInvoke[*services.ExportService](a.injector)
+
+	log.Printf("Exporting %d images to %s (skipDuplicates=%v)", len(imageIDs), targetFolder, skipDuplicates)
+
+	result, err := exportService.ExecuteExportWithDeduplication(ctx, imageIDs, targetFolder, skipDuplicates)
+	if err != nil {
+		log.Printf("Export with deduplication failed: %v", err)
+		return nil, err
+	}
+
+	log.Printf("Export complete: %d exported, %d skipped, %d errors",
+		result.ExportedCount, result.SkippedCount, len(result.Errors))
+
+	return result, nil
+}
+
+// GetExportSession retrieves export session by ID
+func (a *App) GetExportSession(sessionID uint) (*models.ExportSession, error) {
+	ctx := context.Background()
+	exportSessionDAO := do.MustInvokeNamed[interfaces.ExportSessionDAO](a.injector, "ExportSessionDAO")
+	return exportSessionDAO.GetByID(ctx, sessionID)
+}
+
+// GetExportHistory retrieves export history for an image
+func (a *App) GetExportHistory(imageID uint) ([]*models.ExportHistory, error) {
+	ctx := context.Background()
+	exportHistoryDAO := do.MustInvokeNamed[interfaces.ExportHistoryDAO](a.injector, "ExportHistoryDAO")
+	return exportHistoryDAO.GetByImageID(ctx, imageID)
+}
+
+// GetRecentExportSessions retrieves recent export sessions
+func (a *App) GetRecentExportSessions(limit int) ([]*models.ExportSession, error) {
+	ctx := context.Background()
+	exportSessionDAO := do.MustInvokeNamed[interfaces.ExportSessionDAO](a.injector, "ExportSessionDAO")
+	return exportSessionDAO.List(ctx, limit)
+}
+
 // ================================================================================
 // Import Workflow API Methods
 // ================================================================================

@@ -493,6 +493,16 @@ func SetupDependencies(useMongoDB bool) (*do.Injector, error) {
 			db := do.MustInvoke[*gorm.DB](i)
 			return sqlitedao.NewImportDecisionDAO(db), nil
 		})
+
+		// Export tracking DAOs
+		do.ProvideNamed(injector, "ExportSessionDAO", func(i *do.Injector) (interfaces.ExportSessionDAO, error) {
+			db := do.MustInvoke[*gorm.DB](i)
+			return sqlitedao.NewExportSessionDAO(db), nil
+		})
+		do.ProvideNamed(injector, "ExportHistoryDAO", func(i *do.Injector) (interfaces.ExportHistoryDAO, error) {
+			db := do.MustInvoke[*gorm.DB](i)
+			return sqlitedao.NewExportHistoryDAO(db), nil
+		})
 	case "postgres":
 		// PostgreSQL no longer supported, fall back to SQLite
 		fallthrough
@@ -517,6 +527,16 @@ func SetupDependencies(useMongoDB bool) (*do.Injector, error) {
 		do.ProvideNamed(injector, "ImportDecisionDAO", func(i *do.Injector) (interfaces.ImportDecisionDAO, error) {
 			db := do.MustInvoke[*gorm.DB](i)
 			return sqlitedao.NewImportDecisionDAO(db), nil
+		})
+
+		// Export tracking DAOs
+		do.ProvideNamed(injector, "ExportSessionDAO", func(i *do.Injector) (interfaces.ExportSessionDAO, error) {
+			db := do.MustInvoke[*gorm.DB](i)
+			return sqlitedao.NewExportSessionDAO(db), nil
+		})
+		do.ProvideNamed(injector, "ExportHistoryDAO", func(i *do.Injector) (interfaces.ExportHistoryDAO, error) {
+			db := do.MustInvoke[*gorm.DB](i)
+			return sqlitedao.NewExportHistoryDAO(db), nil
 		})
 	}
 

@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,12 +16,18 @@ import (
 )
 
 type ExportService struct {
-	flaggedImageDAO interfaces.FlaggedImageDAO
+	flaggedImageDAO   interfaces.FlaggedImageDAO
+	exportSessionDAO  interfaces.ExportSessionDAO
+	exportHistoryDAO  interfaces.ExportHistoryDAO
+	imageFileDAO      interfaces.ImageFileDAO
 }
 
 func NewExportService(injector *do.Injector) (*ExportService, error) {
 	return &ExportService{
-		flaggedImageDAO: do.MustInvoke[interfaces.FlaggedImageDAO](injector),
+		flaggedImageDAO:  do.MustInvoke[interfaces.FlaggedImageDAO](injector),
+		exportSessionDAO: do.MustInvokeNamed[interfaces.ExportSessionDAO](injector, "ExportSessionDAO"),
+		exportHistoryDAO: do.MustInvokeNamed[interfaces.ExportHistoryDAO](injector, "ExportHistoryDAO"),
+		imageFileDAO:     do.MustInvoke[interfaces.ImageFileDAO](injector),
 	}, nil
 }
 
@@ -37,6 +44,201 @@ type ExportResult struct {
 	ExportedPath string `json:"exported_path"`
 	Success      bool   `json:"success"`
 	Error        string `json:"error,omitempty"`
+}
+
+type ExportPreview struct {
+	ImageFileID    uint   `json:"image_file_id"`
+	FileName       string `json:"file_name"`
+	FilePath       string `json:"file_path"`
+	Hash           string `json:"hash"`
+	Status         string `json:"status"` // "new", "duplicate", "update"
+	ExistingPath   string `json:"existing_path,omitempty"`
+	ExportPath     string `json:"export_path"`
+	SkipReason     string `json:"skip_reason,omitempty"`
+}
+
+type ExportSessionResult struct {
+	SessionID     uint            `json:"session_id"`
+	TotalImages   int             `json:"total_images"`
+	ExportedCount int             `json:"exported_count"`
+	SkippedCount  int             `json:"skipped_count"`
+	UpdatedCount  int             `json:"updated_count"`
+	Errors        []string        `json:"errors"`
+}
+
+// PreviewExport checks what would be exported and identifies duplicates
+func (s *ExportService) PreviewExport(ctx context.Context, imageIDs []uint, targetFolder string) ([]ExportPreview, error) {
+	previews := make([]ExportPreview, 0, len(imageIDs))
+
+	for _, imageID := range imageIDs {
+		imageFile, err := s.imageFileDAO.Find(imageID)
+		if err != nil {
+			log.Printf("Warning: Failed to load image %d: %v", imageID, err)
+			continue
+		}
+
+		preview := ExportPreview{
+			ImageFileID: imageFile.ID,
+			FileName:    imageFile.FileName,
+			FilePath:    imageFile.FilePath,
+			Hash:        imageFile.ImageHash.String(),
+			ExportPath:  s.generateExportPath(imageFile, targetFolder),
+		}
+
+		// Check for duplicates in export history
+		if imageFile.ImageHash.String() != "" && imageFile.ImageHash.String() != "0" {
+			existing, err := s.exportHistoryDAO.FindByHash(ctx, imageFile.ImageHash.String(), targetFolder)
+			if err != nil {
+				log.Printf("Warning: Failed to check export history: %v", err)
+			} else if existing != nil {
+				preview.Status = "duplicate"
+				preview.ExistingPath = existing.ExportPath
+				preview.SkipReason = "Already exported to this folder"
+			} else {
+				preview.Status = "new"
+			}
+		} else {
+			preview.Status = "new"
+		}
+
+		previews = append(previews, preview)
+	}
+
+	return previews, nil
+}
+
+// StartExportSession creates a new export session
+func (s *ExportService) StartExportSession(ctx context.Context, targetFolder string, totalImages int) (*models.ExportSession, error) {
+	session := &models.ExportSession{
+		TargetFolder: targetFolder,
+		TotalImages:  totalImages,
+		Status:       "pending",
+	}
+
+	if err := s.exportSessionDAO.Create(ctx, session); err != nil {
+		return nil, fmt.Errorf("failed to create export session: %w", err)
+	}
+
+	return session, nil
+}
+
+// ExecuteExportWithDeduplication exports images while checking for duplicates
+func (s *ExportService) ExecuteExportWithDeduplication(ctx context.Context, imageIDs []uint, targetFolder string, skipDuplicates bool) (*ExportSessionResult, error) {
+	// Create export session
+	session, err := s.StartExportSession(ctx, targetFolder, len(imageIDs))
+	if err != nil {
+		return nil, err
+	}
+
+	session.Status = "exporting"
+	s.exportSessionDAO.Update(ctx, session)
+
+	result := &ExportSessionResult{
+		SessionID:   session.ID,
+		TotalImages: len(imageIDs),
+		Errors:      make([]string, 0),
+	}
+
+	// Ensure destination exists
+	if err := os.MkdirAll(targetFolder, 0755); err != nil {
+		return nil, fmt.Errorf("failed to create destination: %w", err)
+	}
+
+	// Track export history for this session
+	histories := make([]*models.ExportHistory, 0)
+
+	for _, imageID := range imageIDs {
+		imageFile, err := s.imageFileDAO.Find(imageID)
+		if err != nil {
+			result.Errors = append(result.Errors, fmt.Sprintf("Failed to load image %d: %v", imageID, err))
+			continue
+		}
+
+		// Check for duplicates
+		isDuplicate := false
+		if skipDuplicates && imageFile.ImageHash.String() != "" && imageFile.ImageHash.String() != "0" {
+			existing, err := s.exportHistoryDAO.FindByHash(ctx, imageFile.ImageHash.String(), targetFolder)
+			if err != nil {
+				log.Printf("Warning: Failed to check export history: %v", err)
+			} else if existing != nil {
+				isDuplicate = true
+				result.SkippedCount++
+				log.Printf("Skipping duplicate: %s (already at %s)", imageFile.FileName, existing.ExportPath)
+				continue
+			}
+		}
+
+		// Generate export path
+		exportPath := s.generateExportPath(imageFile, targetFolder)
+
+		// Check if file exists at destination
+		if _, err := os.Stat(exportPath); err == nil {
+			// File exists - check if it's the same
+			if skipDuplicates {
+				result.SkippedCount++
+				log.Printf("Skipping existing file: %s", exportPath)
+				continue
+			}
+			// Get unique filename
+			exportPath = getUniqueFilename(exportPath)
+			result.UpdatedCount++
+		}
+
+		// Copy file
+		if err := s.copyFile(imageFile.FilePath, exportPath); err != nil {
+			result.Errors = append(result.Errors, fmt.Sprintf("Failed to copy %s: %v", imageFile.FileName, err))
+			continue
+		}
+
+		// Record export history
+		history := &models.ExportHistory{
+			ImageFileID:     imageFile.ID,
+			ExportPath:      exportPath,
+			ImageHash:       imageFile.ImageHash.String(),
+			FileSize:        imageFile.FileSize,
+			ExportSessionID: &session.ID,
+		}
+		histories = append(histories, history)
+
+		if !isDuplicate && result.UpdatedCount == 0 {
+			result.ExportedCount++
+		}
+	}
+
+	// Batch save export history
+	if len(histories) > 0 {
+		if err := s.exportHistoryDAO.CreateBatch(ctx, histories); err != nil {
+			log.Printf("Warning: Failed to save export history: %v", err)
+		}
+	}
+
+	// Update session
+	now := time.Now()
+	session.CompletedAt = &now
+	session.Status = "completed"
+	session.ExportedCount = result.ExportedCount
+	session.SkippedCount = result.SkippedCount
+	session.UpdatedCount = result.UpdatedCount
+	s.exportSessionDAO.Update(ctx, session)
+
+	log.Printf("Export complete: %d exported, %d skipped, %d updated, %d errors",
+		result.ExportedCount, result.SkippedCount, result.UpdatedCount, len(result.Errors))
+
+	return result, nil
+}
+
+// generateExportPath creates the destination path for an image
+func (s *ExportService) generateExportPath(imageFile models.ImageFile, targetFolder string) string {
+	// Use date-based organization
+	var datePath string
+	if imageFile.ModifiedAt.Year() > 1970 {
+		datePath = imageFile.ModifiedAt.Format("2006/01-January")
+	} else {
+		datePath = imageFile.CreatedAt.Format("2006/01-January")
+	}
+
+	destDir := filepath.Join(targetFolder, datePath)
+	return filepath.Join(destDir, imageFile.FileName)
 }
 
 func (s *ExportService) ExportFlaggedImages(opts ExportOptions) ([]ExportResult, error) {
@@ -132,6 +334,11 @@ func (s *ExportService) exportSingleImage(flagged models.FlaggedImage, opts Expo
 }
 
 func (s *ExportService) copyFile(src, dst string) error {
+	// Create parent directory if needed
+	if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
+		return err
+	}
+
 	sourceFile, err := os.Open(src)
 	if err != nil {
 		return err
@@ -156,6 +363,23 @@ func (s *ExportService) copyFile(src, dst string) error {
 	}
 
 	return os.Chmod(dst, sourceInfo.Mode())
+}
+
+func getUniqueFilename(path string) string {
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return path
+	}
+
+	dir := filepath.Dir(path)
+	ext := filepath.Ext(path)
+	base := filepath.Base(path[:len(path)-len(ext)])
+
+	for i := 1; ; i++ {
+		newPath := filepath.Join(dir, fmt.Sprintf("%s_%d%s", base, i, ext))
+		if _, err := os.Stat(newPath); os.IsNotExist(err) {
+			return newPath
+		}
+	}
 }
 
 func (s *ExportService) writeMetadata(imagePath string, flagged models.FlaggedImage) error {

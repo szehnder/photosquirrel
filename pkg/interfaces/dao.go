@@ -73,3 +73,20 @@ type ImportDecisionDAO interface {
 	Update(ctx context.Context, decision *models.ImportDecision) error
 	GetPendingCount(ctx context.Context, sessionID uint) (int, error)
 }
+
+type ExportSessionDAO interface {
+	Create(ctx context.Context, session *models.ExportSession) error
+	GetByID(ctx context.Context, id uint) (*models.ExportSession, error)
+	Update(ctx context.Context, session *models.ExportSession) error
+	List(ctx context.Context, limit int) ([]*models.ExportSession, error)
+	Delete(ctx context.Context, id uint) error
+}
+
+type ExportHistoryDAO interface {
+	Create(ctx context.Context, history *models.ExportHistory) error
+	CreateBatch(ctx context.Context, histories []*models.ExportHistory) error
+	GetByImageID(ctx context.Context, imageID uint) ([]*models.ExportHistory, error)
+	GetByExportPath(ctx context.Context, exportPath string) ([]*models.ExportHistory, error)
+	FindByHash(ctx context.Context, hash string, targetFolder string) (*models.ExportHistory, error)
+	Delete(ctx context.Context, id uint) error
+}
