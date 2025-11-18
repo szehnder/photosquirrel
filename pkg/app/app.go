@@ -27,6 +27,7 @@ import (
 	"github.com/szehnder/imagehoarder/pkg/models"
 	"github.com/szehnder/imagehoarder/pkg/queue"
 	"github.com/szehnder/imagehoarder/pkg/services"
+	"github.com/szehnder/imagehoarder/pkg/storage"
 	"github.com/szehnder/imagehoarder/pkg/queue/tasks"
 	old_tasks "github.com/szehnder/imagehoarder/pkg/tasks"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -321,18 +322,51 @@ type App struct {
 	injector                 *do.Injector
 	queueManager             *queue.Manager
 	monitoringServer         *queue.MonitoringServer
+
+	// Import/Export services
+	importService            *services.ImportService
+	deviceMonitorService     *services.DeviceMonitorService
+	baselineScanDAO          interfaces.BaselineScanDAO
+	importSessionDAO         interfaces.ImportSessionDAO
+	importDecisionDAO        interfaces.ImportDecisionDAO
 }
 
 // NewApp creates a new App application struct
 func NewApp(injector *do.Injector) *App {
+	config := do.MustInvoke[*config.AppConfig](injector)
+
+	// Get DAOs
+	imageFileDAO := do.MustInvoke[interfaces.ImageFileDAO](injector)
+	scanPassDAO := do.MustInvoke[interfaces.ScanPassDAO](injector)
+	baselineScanDAO := do.MustInvokeNamed[interfaces.BaselineScanDAO](injector, "BaselineScanDAO")
+	importSessionDAO := do.MustInvokeNamed[interfaces.ImportSessionDAO](injector, "ImportSessionDAO")
+	importDecisionDAO := do.MustInvokeNamed[interfaces.ImportDecisionDAO](injector, "ImportDecisionDAO")
+
+	// Create import service
+	importService := services.NewImportService(
+		importSessionDAO,
+		importDecisionDAO,
+		baselineScanDAO,
+		imageFileDAO,
+		scanPassDAO,
+	)
+
+	// Create device monitor service
+	deviceMonitorService := services.NewDeviceMonitorService(config.StorageMonitoring.PollInterval)
+
 	return &App{
-		config:                   do.MustInvoke[*config.AppConfig](injector),
-		imageFileDAO:             do.MustInvoke[interfaces.ImageFileDAO](injector),
-		scanPassDAO:              do.MustInvoke[interfaces.ScanPassDAO](injector),
+		config:                   config,
+		imageFileDAO:             imageFileDAO,
+		scanPassDAO:              scanPassDAO,
 		potentialMatchDAO:        do.MustInvoke[interfaces.PotentialMatchDAO](injector),
 		potentialMatchDetailsDAO: do.MustInvoke[interfaces.PotentialMatchDetailsDAO](injector),
 		changeDetector:           do.MustInvoke[*core.ChangeDetector](injector),
 		injector:                 injector,
+		importService:            importService,
+		deviceMonitorService:     deviceMonitorService,
+		baselineScanDAO:          baselineScanDAO,
+		importSessionDAO:         importSessionDAO,
+		importDecisionDAO:        importDecisionDAO,
 	}
 }
 
@@ -345,6 +379,23 @@ func (a *App) Startup(ctx context.Context) {
 	// Initialize queue manager if enabled
 	if err := a.initializeQueueManager(ctx); err != nil {
 		log.Printf("Failed to initialize queue manager: %v", err)
+	}
+
+	// Start device monitor service if enabled
+	if a.config.StorageMonitoring.Enabled {
+		if err := a.deviceMonitorService.Start(ctx); err != nil {
+			log.Printf("Failed to start device monitor service: %v", err)
+		} else {
+			log.Println("Device monitor service started")
+
+			// Register event handler for device insertion
+			a.deviceMonitorService.OnDeviceEvent(func(event storage.Event) {
+				if event.Type == storage.EventTypeInserted && event.Device.HasImages {
+					// Emit event to frontend
+					runtime.EventsEmit(a.ctx, "storage:device-inserted", event.Device)
+				}
+			})
+		}
 	}
 }
 
@@ -2247,4 +2298,219 @@ func (a *App) ExportFlaggedImagesToDefault(includeMetadata bool) ([]services.Exp
 	}
 
 	return a.ExportFlaggedImages(defaultPath, false, includeMetadata)
+}
+
+// ================================================================================
+// Import Workflow API Methods
+// ================================================================================
+
+// GetExternalDevices returns list of connected external storage devices
+func (a *App) GetExternalDevices() ([]*storage.Device, error) {
+	return a.deviceMonitorService.ListDevices()
+}
+
+// StartImportFromDevice begins import workflow for an external device
+func (a *App) StartImportFromDevice(devicePath string) (*models.ImportSession, error) {
+	ctx := context.Background()
+	
+	// Start the import session
+	session, err := a.importService.StartImportSession(ctx, devicePath)
+	if err != nil {
+		return nil, err
+	}
+
+	// Start scanning in background
+	go a.processImportScan(ctx, session.ID, devicePath)
+
+	return session, nil
+}
+
+// processImportScan runs the scan and comparison workflow in background
+func (a *App) processImportScan(ctx context.Context, sessionID uint, sourcePath string) {
+	// Start scan
+	scanPass, err := a.startImportScan(ctx, sourcePath)
+	if err != nil {
+		log.Printf("Import scan failed: %v", err)
+		a.updateImportSessionStatus(ctx, sessionID, "error")
+		return
+	}
+
+	// Update session with scan pass ID
+	session, err := a.importSessionDAO.GetByID(ctx, sessionID)
+	if err != nil {
+		log.Printf("Failed to get import session: %v", err)
+		return
+	}
+	session.ScanPassID = &scanPass.ID
+	session.Status = "hashing"
+	a.importSessionDAO.Update(ctx, session)
+
+	// Wait for hash/EXIF processing to complete
+	// This happens via the queue system, so we just need to wait
+	if err := a.waitForScanCompletion(ctx, scanPass.ID); err != nil {
+		log.Printf("Scan completion wait failed: %v", err)
+		a.updateImportSessionStatus(ctx, sessionID, "error")
+		return
+	}
+
+	// Compare with baseline
+	session.Status = "comparing"
+	a.importSessionDAO.Update(ctx, session)
+
+	if err := a.importService.CompareWithBaseline(ctx, sessionID); err != nil {
+		log.Printf("Baseline comparison failed: %v", err)
+		a.updateImportSessionStatus(ctx, sessionID, "error")
+		return
+	}
+
+	// Emit event to frontend that import is ready for review
+	runtime.EventsEmit(a.ctx, "import:ready", sessionID)
+}
+
+func (a *App) startImportScan(ctx context.Context, sourcePath string) (*models.ScanPass, error) {
+	// Create scan pass for import
+	scanPass := &models.ScanPass{
+		Target:  sourcePath,
+		Status:  "running",
+		ScanType: "import",
+	}
+
+	db := do.MustInvoke[*gorm.DB](a.injector)
+	if err := db.Create(scanPass).Error; err != nil {
+		return nil, err
+	}
+
+	// Run finder to discover and process images
+	finderInst := finder.NewFinder(
+		a.config.ConcurrentWorkers,
+		sourcePath,
+		a.config.DistanceThreshold,
+		a.config.HashAlgorithm,
+		a.config.SizeThreshold,
+		db,
+		a.injector,
+	)
+
+	// Start scan with queued processing
+	go func() {
+		if err := finderInst.RunWithQueuedProcessingForScan(scanPass.ID, sourcePath); err != nil {
+			log.Printf("Finder error: %v", err)
+		}
+	}()
+
+	return scanPass, nil
+}
+
+func (a *App) waitForScanCompletion(ctx context.Context, scanPassID uint) error {
+	// Poll until scan is complete
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+
+	timeout := time.After(30 * time.Minute)
+
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-timeout:
+			return fmt.Errorf("scan completion timeout")
+		case <-ticker.C:
+			scanPass, err := a.scanPassDAO.Find(scanPassID)
+			if err != nil {
+				return err
+			}
+
+			// Check if scan is complete
+			if scanPass.Status == "completed" || scanPass.Status == "hashed" {
+				return nil
+			}
+
+			// Check for error status
+			if scanPass.Status == "error" {
+				return fmt.Errorf("scan failed: %s", scanPass.ErrorMsg)
+			}
+		}
+	}
+}
+
+func (a *App) updateImportSessionStatus(ctx context.Context, sessionID uint, status string) {
+	session, err := a.importSessionDAO.GetByID(ctx, sessionID)
+	if err != nil {
+		return
+	}
+	session.Status = status
+	a.importSessionDAO.Update(ctx, session)
+}
+
+// GetImportSession retrieves an import session with its current status
+func (a *App) GetImportSession(sessionID uint) (*models.ImportSession, error) {
+	return a.importSessionDAO.GetByID(context.Background(), sessionID)
+}
+
+// GetImportDecisions retrieves all decisions for an import session
+func (a *App) GetImportDecisions(sessionID uint) ([]*models.ImportDecision, error) {
+	ctx := context.Background()
+	_, decisions, err := a.importService.GetImportSession(ctx, sessionID)
+	return decisions, err
+}
+
+// UpdateImportDecision updates a single import decision
+func (a *App) UpdateImportDecision(decisionID uint, decision string, notes string) error {
+	return a.importService.UpdateImportDecision(context.Background(), decisionID, decision, notes)
+}
+
+// ExecuteImport copies selected images to the target folder
+func (a *App) ExecuteImport(sessionID uint, targetFolder string) (*services.ImportResult, error) {
+	return a.importService.ExecuteImport(context.Background(), sessionID, targetFolder)
+}
+
+// GetBaselineFolder returns the currently configured baseline folder
+func (a *App) GetBaselineFolder() (string, error) {
+	ctx := context.Background()
+	baseline, err := a.baselineScanDAO.GetEnabled(ctx)
+	if err != nil {
+		return "", err
+	}
+	return baseline.FolderPath, nil
+}
+
+// SetBaselineFolder configures a new baseline folder
+func (a *App) SetBaselineFolder(folderPath string) error {
+	ctx := context.Background()
+
+	// Start scan of the baseline folder
+	scanPass, err := a.startImportScan(ctx, folderPath)
+	if err != nil {
+		return err
+	}
+
+	// Wait for scan to complete
+	if err := a.waitForScanCompletion(ctx, scanPass.ID); err != nil {
+		return err
+	}
+
+	// Mark all images as baseline
+	if err := a.imageFileDAO.MarkAsBaseline(ctx, scanPass.ID); err != nil {
+		return err
+	}
+
+	// Disable existing baselines
+	existing, _ := a.baselineScanDAO.GetEnabled(ctx)
+	if existing != nil {
+		a.baselineScanDAO.SetEnabled(ctx, existing.ID, false)
+	}
+
+	// Create new baseline
+	baseline := &models.BaselineScan{
+		ScanPassID: scanPass.ID,
+		FolderPath: folderPath,
+		Enabled:    true,
+	}
+
+	return a.baselineScanDAO.Create(ctx, baseline)
+}
+
+// GetBaselineScan returns information about the active baseline
+func (a *App) GetBaselineScan() (*models.BaselineScan, error) {
+	return a.baselineScanDAO.GetEnabled(context.Background())
 }
