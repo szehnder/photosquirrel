@@ -8,7 +8,9 @@
     import TestRunner from '../components/TestRunner.svelte';
     import FlaggedCountBadge from '../components/FlaggedCountBadge.svelte';
     import FlaggedImagesModal from '../components/FlaggedImagesModal.svelte';
-    import { StartScan, GetScanPasses } from '../../wailsjs/go/app/App.js';
+    import WelcomeWizard from '../components/WelcomeWizard.svelte';
+    import DeviceNotificationManager from '../components/DeviceNotificationManager.svelte';
+    import { StartScan, GetScanPasses, GetAppSettings, UpdateAppSettings } from '../../wailsjs/go/app/App.js';
     import logo from '../assets/symbol.png';
     import headerBg from '../assets/header-background.png';
 
@@ -20,14 +22,27 @@
     let selectedFolder = '';
     let recentScans = [];
     let flaggedCountBadge;
+    let showWelcomeWizard = false;
 
-    onMount(() => {
+    onMount(async () => {
         // Check for saved theme preference or system preference
         const savedTheme = localStorage.getItem('theme');
         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
         isDarkMode = savedTheme ? savedTheme === 'dark' : prefersDark;
         updateTheme();
+
+        // Check if welcome wizard should be shown
+        try {
+            const settings = await GetAppSettings();
+            if (!settings.setup_completed) {
+                showWelcomeWizard = true;
+            }
+        } catch (err) {
+            // Assume first run if settings can't be loaded
+            console.log('Could not load settings, showing welcome wizard');
+            showWelcomeWizard = true;
+        }
 
         // Listen for custom event from home page to open scan modal
         const handleOpenScanModal = () => {
@@ -124,6 +139,15 @@
         } else {
             console.warn('No folder selected for scan');
         }
+    }
+
+    async function handleWizardComplete() {
+        showWelcomeWizard = false;
+        await UpdateAppSettings({ setup_completed: true });
+    }
+
+    function handleWizardSkip() {
+        showWelcomeWizard = false;
     }
 </script>
 
@@ -296,6 +320,17 @@
 {#if showFlaggedModal}
     <FlaggedImagesModal bind:isOpen={showFlaggedModal} />
 {/if}
+
+<!-- Welcome Wizard for first-time setup -->
+{#if showWelcomeWizard}
+    <WelcomeWizard
+        on:complete={handleWizardComplete}
+        on:skip={handleWizardSkip}
+    />
+{/if}
+
+<!-- Device Notification Manager -->
+<DeviceNotificationManager />
 
 <!-- Test Runner (only shows in test mode) -->
 <TestRunner />
