@@ -18,22 +18,17 @@
 
     async function pollOutput() {
         polling = true;
-        console.log('Starting output polling for session:', sessionID);
         while (polling && sessionID) {
             try {
                 const output = await ReadFixedTerminalOutput(sessionID);
                 if (output) {
-                    console.log('Received output length:', output.length);
                     terminal.write(output);
-                } else {
-                    // console.log('No output received');
                 }
             } catch (e) {
                 console.error('Error reading terminal output:', e);
             }
             await new Promise(r => setTimeout(r, 100));
         }
-        console.log('Polling stopped for session:', sessionID);
     }
 
     onMount(async () => {
@@ -54,10 +49,8 @@
         window.addEventListener('resize', () => fitAddon.fit());
 
         if (defaultCommand) {
-            console.log('Starting terminal session for command:', defaultCommand);
             try {
                 sessionID = await StartFixedTerminalSession(defaultCommand);
-                console.log('Terminal session started with ID:', sessionID);
                 pollOutput();
             } catch (error) {
                 console.error('Failed to start terminal session:', error);

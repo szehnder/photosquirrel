@@ -41,6 +41,8 @@
 				thumbnails.set(flagged.image_file_id, thumbnailData);
 			} catch (err) {
 				console.error(`Failed to load thumbnail for image ${flagged.image_file_id}:`, err);
+				// Mark as failed so we can show a placeholder
+				thumbnails.set(flagged.image_file_id, 'error');
 			}
 		});
 		await Promise.all(thumbnailPromises);
@@ -240,12 +242,19 @@
 				<!-- Detail View -->
 				<div class="detail-view">
 					<div class="detail-image-container">
-						{#if thumbnails.get(selectedImageForDetail.image_file_id)}
+						{#if thumbnails.get(selectedImageForDetail.image_file_id) && thumbnails.get(selectedImageForDetail.image_file_id) !== 'error'}
 							<img
 								src={`data:image/jpeg;base64,${thumbnails.get(selectedImageForDetail.image_file_id)}`}
 								alt={selectedImageForDetail.image_file?.filename}
 								class="detail-image"
 							/>
+						{:else if thumbnails.get(selectedImageForDetail.image_file_id) === 'error'}
+							<div class="error-placeholder">
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+									<path d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+								</svg>
+								<span>Image not available</span>
+							</div>
 						{:else}
 							<div class="loading-placeholder">Loading...</div>
 						{/if}
@@ -344,11 +353,18 @@
 							</div>
 
 							<button class="image-preview-btn" onclick={() => showImageDetail(flagged)} aria-label="View image details">
-								{#if thumbnails.get(flagged.image_file_id)}
+								{#if thumbnails.get(flagged.image_file_id) && thumbnails.get(flagged.image_file_id) !== 'error'}
 									<img
 										src={`data:image/jpeg;base64,${thumbnails.get(flagged.image_file_id)}`}
 										alt={flagged.image_file?.filename}
 									/>
+								{:else if thumbnails.get(flagged.image_file_id) === 'error'}
+									<div class="error-placeholder">
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+											<path d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+										</svg>
+										<span>Not available</span>
+									</div>
 								{:else}
 									<div class="loading-placeholder">Loading...</div>
 								{/if}
@@ -926,6 +942,30 @@
 	:global(.dark-theme) .loading,
 	:global(.dark-theme) .loading-placeholder {
 		color: #9ca3af;
+	}
+
+	.error-placeholder {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		padding: 2rem;
+		color: #dc2626;
+		text-align: center;
+	}
+
+	.error-placeholder svg {
+		width: 3rem;
+		height: 3rem;
+	}
+
+	.error-placeholder span {
+		font-size: 0.875rem;
+	}
+
+	:global(.dark-theme) .error-placeholder {
+		color: #ef4444;
 	}
 
 	.btn-primary,

@@ -1,6 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./src/**/*.{html,js,svelte,ts}'],
+  darkMode: ['class', '.dark-theme'], // Use class strategy with .dark-theme selector
   theme: {
     extend: {
       zIndex: {

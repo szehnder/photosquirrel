@@ -47,7 +47,6 @@
       // Load runtime configuration first
       runtimeConfig = await GetRuntimeConfig();
       configLoaded = true;
-      console.log('Runtime configuration loaded:', runtimeConfig);
 
       // Update API and WebSocket URLs based on runtime configuration
       if (runtimeConfig.queue_monitoring_enabled && runtimeConfig.queue_monitoring_port) {
@@ -261,11 +260,20 @@
     background: #f8fafc;
   }
 
+  :global(.dark-theme) .queue-dashboard {
+    background: #111827;
+  }
+
   .dashboard-header {
     background: white;
     border-bottom: 1px solid #e2e8f0;
     padding: 1rem 1.5rem;
     flex-shrink: 0;
+  }
+
+  :global(.dark-theme) .dashboard-header {
+    background: #1f2937;
+    border-bottom: 1px solid #374151;
   }
 
   .dashboard-header.overview-only {
@@ -290,6 +298,10 @@
     font-size: 1.5rem;
     font-weight: 600;
     color: #1a202c;
+  }
+
+  :global(.dark-theme) .header-content h1 {
+    color: #f9fafb;
   }
 
   .connection-status {
@@ -352,6 +364,11 @@
     border-right: 1px solid #e2e8f0;
   }
 
+  :global(.dark-theme) .queue-sidebar {
+    background: #1f2937;
+    border-right: 1px solid #374151;
+  }
+
   .task-view {
     flex: 1;
     display: flex;
@@ -367,6 +384,11 @@
     padding: 0 1rem;
   }
 
+  :global(.dark-theme) .status-tabs {
+    background: #1f2937;
+    border-bottom: 1px solid #374151;
+  }
+
   .tab {
     padding: 0.75rem 1rem;
     border: none;
@@ -379,9 +401,18 @@
     font-weight: 500;
   }
 
+  :global(.dark-theme) .tab {
+    color: #9ca3af;
+  }
+
   .tab:hover {
     color: #334155;
     background: #f8fafc;
+  }
+
+  :global(.dark-theme) .tab:hover {
+    color: #e5e7eb;
+    background: #374151;
   }
 
   .tab.active {
@@ -421,9 +452,17 @@
     background: white;
   }
 
+  :global(.dark-theme) .no-queue-selected {
+    background: #111827;
+  }
+
   .empty-state {
     text-align: center;
     color: #64748b;
+  }
+
+  :global(.dark-theme) .empty-state {
+    color: #9ca3af;
   }
 
   .empty-state h3 {

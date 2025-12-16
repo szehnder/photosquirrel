@@ -3,7 +3,7 @@
     import { models, app } from '../../wailsjs/go/models';
     import { GetScanPasses, GetPotentialMatches, GetPotentialMatchesWithFilter, GetDuplicateClusters, GetDuplicateClustersWithFilter, GetClusterDetails, HandleClusterDecision, DeleteScanPass, GetScanImages, HandleDuplicateDecision, ClassifyScanImages, ClassifySelectedImages, GetActiveScan } from '../../wailsjs/go/app/App';
     import SmallButton from '../components/SmallIconButton.svelte';
-    import ImagesGridAG from '../components/ImagesGridAG.svelte';
+    import ImagesGridTabulator from '../components/ImagesGridTabulator.svelte';
     import ImageComparisonModal from '../components/ImageComparisonModal.svelte';
     import ImageGrid from '../components/PotentialMatchGrid.svelte';
     import PotentialMatchGrid from '../components/PotentialMatchGrid.svelte';
@@ -98,7 +98,6 @@
     }
 
     onMount( () => {
-        console.log('Component mounted, loading scans...');
         try {
             // Check if we're running in Wails
             if (typeof window.go === 'undefined') {
@@ -107,9 +106,7 @@
                 return;
             }
 
-            console.log('Calling GetScanPasses...');
              GetScanPasses().then((scans: models.ScanPass[]) => {
-                console.log('Got scan passes:', scans);
                 loading = false;
                 recentScans = scans;
 
@@ -136,7 +133,6 @@
 
                 // Listen for scan started events from the layout
                 scanStartedHandler = async () => {
-                    console.log('Received scanStarted event, checking for active scan...');
                     // Give the backend a moment to create the scan record
                     await new Promise(resolve => setTimeout(resolve, 100));
                     await checkForActiveScan();
@@ -167,11 +163,9 @@
     let loadingMatches = false;
 
     async function loadScanClusters(scanId: number): Promise<void> {
-        console.log('Loading clusters for scan:', scanId, 'showResolved:', showResolvedDuplicates);
         loadingMatches = true; // Show loading indicator
         try {
             const clusterData = await GetDuplicateClustersWithFilter(scanId, showResolvedDuplicates);
-            console.log('Got clusters:', clusterData);
             clusters = clusterData;
 
             // Also fetch total count (including resolved) if not showing resolved
@@ -191,18 +185,9 @@
     }
 
     function loadScanMatches(scanId: number): Promise<void> {
-        console.log('Loading matches for scan:', scanId, 'showResolved:', showResolvedDuplicates);
         loadingMatches = true; // Show loading indicator immediately
         return GetPotentialMatchesWithFilter(scanId, showResolvedDuplicates)
             .then((newMatches: models.PotentialMatchDetails[]) => {
-                console.log('Got matches:', newMatches);
-                console.log('Match details:', newMatches.map(m => ({
-                    target_id: m.target_id,
-                    match_id: m.match_id,
-                    decision_type: m.decision_type,
-                    selected_image_id: m.selected_image_id,
-                    moved_image_id: m.moved_image_id
-                })));
                 // Sort matches by confidence descending
                 newMatches.sort((a: models.PotentialMatchDetails, b: models.PotentialMatchDetails) => b.confidence - a.confidence);
                 matches = newMatches;
@@ -236,27 +221,10 @@
     }
 
     function loadScanImages(scanId: number): Promise<void> {
-        console.log('Loading images for scan ID:', scanId, 'page:', currentPage, 'pageSize:', pageSize);
         return GetScanImages(scanId, currentPage, pageSize, sortBy, sortOrder)
             .then((response: models.GetScanImagesResponse) => {
-                console.log('Scan Images Response:', {
-                    total: response.total,
-                    page: currentPage,
-                    pageSize: pageSize,
-                    imagesReceived: response.images?.length || 0,
-                    images: response.images?.map((img: models.ImageFile) => ({
-                        id: img.ID,
-                        filename: img.filename,
-                        size: formatFileSize(img.file_size),
-                        path: img.file_path
-                    })) || []
-                });
                 images = response.images || [];
                 totalImages = response.total || 0;
-                console.log('Images state updated:', {
-                    imagesLength: images.length,
-                    totalImages
-                });
             })
             .catch((error: unknown) => {
                 console.error('Error loading scan images:', error);
@@ -273,7 +241,6 @@
 
         // Select new scan
         selectedScan = scan;
-        console.log('Selected scan:', selectedScan);
         localStorage.setItem('selectedScanId', scan.id.toString());
         currentPage = 1; // Reset to first page
         Promise.all([
@@ -360,13 +327,12 @@
     }
 
     async function handleClusterClick(cluster: app.ClusterSummary) {
-        console.log('Loading cluster details for cluster:', cluster.cluster_id);
         selectedCluster = cluster;
         try {
             clusterDetails = await GetClusterDetails(cluster.cluster_id);
-            console.log('Loaded cluster details:', clusterDetails);
             selectedImagesToKeep = [clusterDetails.recommended_id]; // Default to recommendation
-            showClusterDetails = true;
+            // Don't show modal anymore - using master-detail layout instead
+            // showClusterDetails = true;
         } catch (e) {
             console.error('Error loading cluster details:', e);
             toastMessage = 'Failed to load cluster details: ' + (e instanceof Error ? e.message : String(e));
@@ -433,6 +399,50 @@
             if (selectedScan) {
                 await loadScanClusters(selectedScan.id);
             }
+        } catch (e) {
+            console.error('Error archiving cluster:', e);
+            toastMessage = 'Failed to archive duplicates: ' + (e instanceof Error ? e.message : String(e));
+            toastType = 'error';
+            showToast = true;
+        }
+    }
+
+    async function handleArchiveFromGrid(selectedImageIds: number[]) {
+        if (!clusterDetails || selectedImageIds.length === 0) return;
+
+        const clusterID = clusterDetails.cluster_id;
+        const keptCount = selectedImageIds.length;
+        const duplicateCount = clusterDetails.members.length - keptCount;
+
+        // Check if user has opted to skip confirmation
+        const skipConfirm = localStorage.getItem('skipArchiveConfirm') === 'true';
+
+        if (!skipConfirm) {
+            // Update the selected images and show confirmation
+            selectedImagesToKeep = selectedImageIds;
+            showArchiveConfirm = true;
+            return;
+        }
+
+        // If skip confirmation is enabled, proceed directly
+        try {
+            // Archive all images except the selected ones
+            await HandleClusterDecision(clusterID, selectedImageIds[0], 'archive');
+
+            toastMessage = keptCount === 1
+                ? `Successfully archived ${duplicateCount} duplicate image${duplicateCount === 1 ? '' : 's'}!`
+                : `Kept ${keptCount} images and archived ${duplicateCount} duplicate${duplicateCount === 1 ? '' : 's'}!`;
+            toastType = 'success';
+            showToast = true;
+
+            // Refresh clusters without closing detail view
+            if (selectedScan) {
+                await loadScanClusters(selectedScan.id);
+            }
+
+            // Clear cluster details to show the next cluster
+            clusterDetails = null;
+            selectedCluster = null;
         } catch (e) {
             console.error('Error archiving cluster:', e);
             toastMessage = 'Failed to archive duplicates: ' + (e instanceof Error ? e.message : String(e));
@@ -515,8 +525,6 @@
             toastMessage = message;
             toastType = 'success';
             showToast = true;
-            
-            console.log('Decision handled successfully:', decision);
         } catch (error) {
             console.error('Error handling decision:', error);
 
@@ -553,8 +561,6 @@
     }
 
     async function handleClassifySelected(imageIds: number[]) {
-        console.log('Classifying selected images:', imageIds);
-
         try {
             // Convert number[] to uint[] for Go
             const uintIds = imageIds.map(id => id as any);
@@ -579,8 +585,6 @@
     }
 
     async function handleReclassifyImage(imageId: number) {
-        console.log('Reclassifying image:', imageId);
-
         try {
             // Use the same function but with a single image
             await ClassifySelectedImages([imageId as any]);
@@ -605,11 +609,9 @@
 
     function handleClassifyAll() {
         if (!selectedScan) return;
-        
-        console.log('Classifying all images in scan pass:', selectedScan.id);
+
         ClassifyScanImages(selectedScan.id)
             .then(() => {
-                console.log('Classification started successfully');
                 toastMessage = `Started classification for all images in scan pass ${selectedScan?.id}`;
                 toastType = 'success';
                 showToast = true;
@@ -1191,6 +1193,8 @@
                             onMatchClick={handleMatchClick}
                             onClusterClick={handleClusterClick}
                             loading={loadingMatches}
+                            clusterDetails={clusterDetails}
+                            onArchiveCluster={handleArchiveFromGrid}
                         />
                     {:else}
                         <div class="card p-4 bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-700">
@@ -1211,28 +1215,8 @@
                     {/if}
                     {/if}
 
-                    <div class="section-header">
-                        <h2>All Images</h2>
-                        <button
-                            class="categorize-button"
-                            on:click={handleClassifyAll}
-                        >
-                            <svg class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <circle cx="12" cy="12" r="10"/>
-                                <path d="M12 16v-4M12 8h.01"/>
-                            </svg>
-                            <span>Categorize All Images</span>
-                        </button>
-                        <button
-                            class="help-button"
-                            on:click={() => showAIGuide = true}
-                            title="Learn about AI categorization"
-                            aria-label="Learn about AI categorization"
-                        >
-                            ?
-                        </button>
-                    </div>
-                    <ImagesGridAG
+                    <ImagesGridTabulator
+                        onShowAIGuide={() => showAIGuide = true}
                         {images}
                         {currentPage}
                         {pageSize}

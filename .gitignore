@@ -1,14 +1,61 @@
+# Environment files
 /.envrc
+.env
+.env.local
+frontend/.env*
+!frontend/.env.example
+!.env.example
+!.env.classification.example
+
+# Build artifacts
 *.backup
 bin
-.svelte-kit
 build
 dist
-node_modules
-ollama-data
 imagehoarder
 main
+wailsbindings/
+
+# Frontend
+.svelte-kit
+node_modules
+frontend/node_modules
+
+# Data & databases
 data/
-data/*.db*
+*.db
+*.db-shm
+*.db-wal
+ollama-data
+.duplicates/
+.manifest.json
+
+# Logs
 tmp/
 logs/
+*.log
+
+# Coverage & test reports
+*.out
+coverage/
+coverage.out
+cover.out
+.coverage
+
+# IDE & editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Claude Code
+.claude/
+
+# Backup directories
+untracked-files-bak/
+
+# OS files
+Thumbs.db
+.DS_Store

@@ -20,7 +20,7 @@ export CLASSIFICATION_MODEL=gpt-4o
 2. Set environment variables:
 ```bash
 export CLASSIFICATION_PROVIDER=anthropic
-export CLASSIFICATION_API_KEY=your-anthropic-key-here
+export CLASSIFICATION_API_KEY=sk-ant-your-anthropic-key-here
 export CLASSIFICATION_MODEL=claude-3-sonnet-20240229
 ```
 
@@ -30,7 +30,7 @@ export CLASSIFICATION_MODEL=claude-3-sonnet-20240229
 2. Set environment variables:
 ```bash
 export CLASSIFICATION_PROVIDER=google
-export CLASSIFICATION_API_KEY=your-google-api-key-here
+export CLASSIFICATION_API_KEY=AIzaSy-your-google-api-key-here
 export CLASSIFICATION_MODEL=gemini-pro-vision
 ```
 
@@ -71,7 +71,7 @@ Create a `.env` file in your project root:
 ```env
 # Copy from .env.classification.example
 CLASSIFICATION_PROVIDER=openai
-CLASSIFICATION_API_KEY=your-key-here
+CLASSIFICATION_API_KEY=sk-your-api-key-here
 CLASSIFICATION_MODEL=gpt-4o
 CLASSIFICATION_TIMEOUT=30
 CLASSIFICATION_MAX_RETRIES=3
@@ -114,7 +114,7 @@ The system classifies images into these categories:
 ```bash
 # Set your provider configuration first
 export CLASSIFICATION_PROVIDER=openai
-export CLASSIFICATION_API_KEY=your-key-here
+export CLASSIFICATION_API_KEY=sk-your-api-key-here
 
 # Run classification on a scan pass
 ./imagehoarder classify-scan --scan-pass-id 123
@@ -218,7 +218,7 @@ export CLASSIFICATION_MODEL=llava:7b
 ```bash
 # Switch to OpenAI for testing
 export CLASSIFICATION_PROVIDER=openai
-export CLASSIFICATION_API_KEY=your-key-here
+export CLASSIFICATION_API_KEY=sk-your-api-key-here
 # Restart application
 ```
 

@@ -230,6 +230,11 @@
         flex-direction: column;
     }
 
+    :global(.dark-theme) .modal-content {
+        background: #1f2937;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    }
+
     .modal-header {
         display: flex;
         align-items: center;
@@ -239,11 +244,20 @@
         background: linear-gradient(135deg, #f8fafc, #f1f5f9);
     }
 
+    :global(.dark-theme) .modal-header {
+        background: linear-gradient(135deg, #374151, #1f2937);
+        border-bottom: 1px solid #374151;
+    }
+
     .modal-header h2 {
         margin: 0;
         color: #1e293b;
         font-size: 1.25rem;
         font-weight: 600;
+    }
+
+    :global(.dark-theme) .modal-header h2 {
+        color: #f9fafb;
     }
 
     .modal-close {
@@ -261,9 +275,18 @@
         transition: all 0.15s ease;
     }
 
+    :global(.dark-theme) .modal-close {
+        color: #9ca3af;
+    }
+
     .modal-close:hover {
         background: #f1f5f9;
         color: #334155;
+    }
+
+    :global(.dark-theme) .modal-close:hover {
+        background: #374151;
+        color: #e5e7eb;
     }
 
     .modal-body {
@@ -277,6 +300,10 @@
         border-bottom: 1px solid #f1f5f9;
     }
 
+    :global(.dark-theme) .info-section {
+        border-bottom: 1px solid #374151;
+    }
+
     .info-section:last-child {
         border-bottom: none;
     }
@@ -288,16 +315,28 @@
         font-weight: 600;
     }
 
+    :global(.dark-theme) .info-section h3 {
+        color: #f9fafb;
+    }
+
     .info-section p {
         margin: 0 0 1rem 0;
         color: #475569;
         line-height: 1.6;
     }
 
+    :global(.dark-theme) .info-section p {
+        color: #d1d5db;
+    }
+
     .info-section ul {
         margin: 0;
         padding-left: 1.5rem;
         color: #475569;
+    }
+
+    :global(.dark-theme) .info-section ul {
+        color: #d1d5db;
     }
 
     .info-section li {
@@ -310,13 +349,25 @@
         font-weight: 600;
     }
 
+    :global(.dark-theme) .info-section strong {
+        color: #f9fafb;
+    }
+
     .info-section.tip {
         background: linear-gradient(135deg, #f0f9ff, #e0f2fe);
         margin: 0;
         border-radius: 0 0 1rem 1rem;
     }
 
+    :global(.dark-theme) .info-section.tip {
+        background: linear-gradient(135deg, #1e3a5f, #1e293b);
+    }
+
     .info-section.tip h3 {
         color: #0c4a6e;
+    }
+
+    :global(.dark-theme) .info-section.tip h3 {
+        color: #93c5fd;
     }
 </style> 

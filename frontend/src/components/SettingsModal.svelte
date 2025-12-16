@@ -241,14 +241,40 @@
 </script>
 
 <style>
+	.settings-modal-overlay {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background-color: rgba(0, 0, 0, 0.5);
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		z-index: 10000;
+		padding: 1rem;
+	}
+
+	.settings-modal-content {
+		background-color: var(--color-bg-1, #ffffff);
+		border-radius: 0.5rem;
+		box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+		max-width: 42rem;
+		width: 100%;
+		max-height: 90vh;
+		overflow: hidden;
+		display: flex;
+		flex-direction: column;
+	}
+
 	/* Fix select dropdown option visibility in dark mode */
-	:global(.dark) select option {
+	:global(.dark-theme) select option {
 		background-color: rgb(55, 65, 81) !important; /* gray-700 */
 		color: white !important;
 	}
 
-	:global(.dark) select option:checked,
-	:global(.dark) select option:hover {
+	:global(.dark-theme) select option:checked,
+	:global(.dark-theme) select option:hover {
 		background-color: rgb(37, 99, 235) !important; /* blue-600 */
 		color: white !important;
 	}
@@ -256,14 +282,13 @@
 
 {#if isOpen}
 	<div
-		class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4"
-		style="z-index: 10000 !important;"
+		class="settings-modal-overlay"
 		on:click={handleBackdropClick}
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="settings-title"
 	>
-		<div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+		<div class="settings-modal-content">
 			<!-- Header -->
 			<div class="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-600">
 				<h2 id="settings-title" class="text-xl font-semibold text-gray-900 dark:text-white">

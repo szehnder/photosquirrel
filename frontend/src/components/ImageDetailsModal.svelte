@@ -10,10 +10,10 @@ let { image, onClose }: {
     onClose: () => void;
 } = $props();
 
-let thumbnailData: string | null = null;
-let loadingThumbnail = false;
-let thumbnailError = false;
-let showFullSizeModal = false;
+let thumbnailData = $state<string | null>(null);
+let loadingThumbnail = $state(false);
+let thumbnailError = $state(false);
+let showFullSizeModal = $state(false);
 
 function formatDate(dateStr: string): string {
     try {
@@ -33,20 +33,18 @@ function formatClassification(classification: string | null | undefined): string
 }
 
 onMount(() => {
-    // Try to load thumbnail if not already available
-    if (!image.thumbnail || image.thumbnail.length === 0) {
-        loadingThumbnail = true;
-        GetImageThumbnail(image.ID)
-            .then((thumbnail: string) => {
-                thumbnailData = thumbnail;
-                loadingThumbnail = false;
-            })
-            .catch((error: unknown) => {
-                console.error('Failed to load thumbnail:', error);
-                thumbnailError = true;
-                loadingThumbnail = false;
-            });
-    }
+    // Always load thumbnail from disk when modal opens (same as duplicate matches table)
+    loadingThumbnail = true;
+    GetImageThumbnail(image.ID)
+        .then((thumbnail: string) => {
+            thumbnailData = thumbnail;
+            loadingThumbnail = false;
+        })
+        .catch((error: unknown) => {
+            console.error('Failed to load thumbnail for image', image.ID, ':', error);
+            thumbnailError = true;
+            loadingThumbnail = false;
+        });
 });
 </script>
 
@@ -85,27 +83,14 @@ onMount(() => {
         <!-- Content -->
         <div class="modal-body">
             <div class="thumbnail-container">
-                {#if image.thumbnail && image.thumbnail.length > 0}
-                    <img src={`data:image/jpeg;base64,${btoa(String.fromCharCode(...image.thumbnail))}`} alt={image.filename} class="thumbnail-image" />
-                    <button
-                        class="zoom-button"
-                        on:click={() => showFullSizeModal = true}
-                        title="View full size"
-                    >
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path>
-                        </svg>
-                    </button>
-                {:else if thumbnailData}
+                {#if thumbnailData}
                     <img src={`data:image/jpeg;base64,${thumbnailData}`} alt={image.filename} class="thumbnail-image" />
                     <button
                         class="zoom-button"
                         on:click={() => showFullSizeModal = true}
                         title="View full size"
                     >
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path>
-                        </svg>
+                        <span class="zoom-icon">🔍</span>
                     </button>
                 {:else if loadingThumbnail}
                     <div class="thumbnail-placeholder">
@@ -243,9 +228,7 @@ onMount(() => {
 
             <!-- Image viewer -->
             <div class="fullsize-image-container">
-                {#if image.thumbnail && image.thumbnail.length > 0}
-                    <img src={`data:image/jpeg;base64,${btoa(String.fromCharCode(...image.thumbnail))}`} alt={image.filename} class="fullsize-image" />
-                {:else if thumbnailData}
+                {#if thumbnailData}
                     <img src={`data:image/jpeg;base64,${thumbnailData}`} alt={image.filename} class="fullsize-image" />
                 {:else}
                     <div class="thumbnail-placeholder">
@@ -416,24 +399,30 @@ onMount(() => {
         position: absolute;
         bottom: 0.75rem;
         right: 0.75rem;
-        width: 2.5rem;
-        height: 2.5rem;
+        width: 3.5rem;
+        height: 3.5rem;
         background: linear-gradient(135deg, #3b82f6, #2563eb);
         color: white;
         border: none;
-        border-radius: 0.5rem;
+        border-radius: 50%;
         display: flex;
         align-items: center;
         justify-content: center;
         cursor: pointer;
         transition: all 0.2s ease;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .zoom-icon {
+        font-size: 28px;
+        line-height: 1;
+        filter: grayscale(1) brightness(2);
     }
 
     .zoom-button:hover {
         background: linear-gradient(135deg, #2563eb, #1d4ed8);
-        transform: scale(1.05);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        transform: scale(1.1);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
     }
 
     .load-preview-button {
