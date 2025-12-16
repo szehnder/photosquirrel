@@ -27,6 +27,8 @@ data/
 *.db-shm
 *.db-wal
 ollama-data
+.duplicates/
+.manifest.json
 
 # Logs
 tmp/
