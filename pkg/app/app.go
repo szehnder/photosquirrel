@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"log"
 	"os"
@@ -1202,10 +1203,16 @@ func (a *App) GetImageThumbnail(imageID uint) (string, error) {
 		return "", fmt.Errorf("image not found: %w", err)
 	}
 
-	// Generate thumbnail using the core function
+	// If thumbnail exists in database, return it
+	if len(image.Thumbnail) > 0 {
+		return base64.StdEncoding.EncodeToString(image.Thumbnail), nil
+	}
+
+	// Fall back to loading from file if no thumbnail in DB
+	// Note: This loads the full image, which may be slow for large files
 	thumbnail, err := core.LoadImageThumbnail(image.FilePath)
 	if err != nil {
-		return "", fmt.Errorf("failed to generate thumbnail: %w", err)
+		return "", fmt.Errorf("failed to load image: %w", err)
 	}
 
 	return thumbnail, nil
