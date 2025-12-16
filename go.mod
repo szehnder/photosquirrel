@@ -17,7 +17,7 @@ require (
 	github.com/hibiken/asynq v0.25.1
 	github.com/onsi/ginkgo/v2 v2.25.3
 	github.com/onsi/gomega v1.38.2
-	github.com/redis/go-redis/v9 v9.16.0
+	github.com/redis/go-redis/v9 v9.17.2
 	github.com/rwcarlsen/goexif v0.0.0-20190401172101-9e8deecbddbd
 	github.com/samber/do v1.6.0
 	github.com/shirou/gopsutil/v3 v3.24.5
