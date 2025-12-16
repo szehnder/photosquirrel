@@ -19,6 +19,8 @@ export function ClassifyScanImages(arg1:number):Promise<void>;
 
 export function ClassifySelectedImages(arg1:Array<number>):Promise<void>;
 
+export function CleanupOrphanedFlaggedImages():Promise<number>;
+
 export function DeleteScanPass(arg1:number):Promise<void>;
 
 export function EnqueueExifProcessing(arg1:number,arg2:string,arg3:number):Promise<void>;
