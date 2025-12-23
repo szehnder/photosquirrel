@@ -286,12 +286,20 @@
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
   }
 
+  :global(.dark-theme) .modal-content {
+    background: #1f2937;
+  }
+
   .modal-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     padding: 1.5rem 2rem;
     border-bottom: 1px solid #e2e8f0;
+  }
+
+  :global(.dark-theme) .modal-header {
+    border-bottom: 1px solid #374151;
   }
 
   .header-title {
@@ -305,6 +313,10 @@
     font-size: 1.25rem;
     font-weight: 600;
     color: #1a202c;
+  }
+
+  :global(.dark-theme) .header-title h2 {
+    color: #f9fafb;
   }
 
   .task-status-badge {
@@ -332,9 +344,18 @@
     transition: all 0.2s;
   }
 
+  :global(.dark-theme) .close-button {
+    color: #9ca3af;
+  }
+
   .close-button:hover {
     background: #f1f5f9;
     color: #374151;
+  }
+
+  :global(.dark-theme) .close-button:hover {
+    background: #374151;
+    color: #e5e7eb;
   }
 
   .modal-body {
@@ -352,6 +373,11 @@
     color: #64748b;
   }
 
+  :global(.dark-theme) .loading-state,
+  :global(.dark-theme) .error-state {
+    color: #9ca3af;
+  }
+
   .spinner {
     width: 32px;
     height: 32px;
@@ -360,6 +386,11 @@
     border-radius: 50%;
     animation: spin 1s linear infinite;
     margin-bottom: 1rem;
+  }
+
+  :global(.dark-theme) .spinner {
+    border: 3px solid #374151;
+    border-top: 3px solid #3b82f6;
   }
 
   @keyframes spin {
@@ -401,6 +432,10 @@
     color: #1a202c;
   }
 
+  :global(.dark-theme) .details-section h3 {
+    color: #f9fafb;
+  }
+
   .section-header {
     display: flex;
     justify-content: space-between;
@@ -433,6 +468,10 @@
     letter-spacing: 0.05em;
   }
 
+  :global(.dark-theme) .info-item label {
+    color: #9ca3af;
+  }
+
   .value-with-copy {
     display: flex;
     align-items: center;
@@ -448,6 +487,11 @@
     word-break: break-all;
   }
 
+  :global(.dark-theme) .task-id {
+    background: #374151;
+    color: #f3f4f6;
+  }
+
   .task-type {
     background: #eff6ff;
     color: #1d4ed8;
@@ -455,6 +499,11 @@
     border-radius: 0.25rem;
     font-size: 0.875rem;
     font-weight: 500;
+  }
+
+  :global(.dark-theme) .task-type {
+    background: #1e3a8a;
+    color: #bfdbfe;
   }
 
   .priority {
@@ -482,8 +531,18 @@
     transition: all 0.2s;
   }
 
+  :global(.dark-theme) .copy-button {
+    background: #374151;
+    border-color: #4b5563;
+    color: #e5e7eb;
+  }
+
   .copy-button:hover {
     background: #e2e8f0;
+  }
+
+  :global(.dark-theme) .copy-button:hover {
+    background: #4b5563;
   }
 
   .toggle-button {
@@ -494,6 +553,12 @@
     font-size: 0.75rem;
     cursor: pointer;
     transition: all 0.2s;
+  }
+
+  :global(.dark-theme) .toggle-button {
+    background: #374151;
+    border-color: #4b5563;
+    color: #e5e7eb;
   }
 
   .toggle-button.active {
@@ -508,6 +573,10 @@
     background: #fef2f2;
     padding: 1rem;
     border-radius: 0.5rem;
+  }
+
+  :global(.dark-theme) .error-section {
+    background: #7f1d1d;
   }
 
   .error-content {
@@ -546,6 +615,11 @@
     padding: 1rem;
   }
 
+  :global(.dark-theme) .payload-pretty {
+    background: #111827;
+    border-color: #374151;
+  }
+
   .payload-item {
     display: flex;
     flex-direction: column;
@@ -563,11 +637,19 @@
     color: #64748b;
   }
 
+  :global(.dark-theme) .payload-item label {
+    color: #9ca3af;
+  }
+
   .payload-value {
     font-family: monospace;
     font-size: 0.875rem;
     color: #374151;
     word-break: break-word;
+  }
+
+  :global(.dark-theme) .payload-value {
+    color: #d1d5db;
   }
 
   .modal-footer {
@@ -577,6 +659,11 @@
     padding: 1.5rem 2rem;
     border-top: 1px solid #e2e8f0;
     background: #f8fafc;
+  }
+
+  :global(.dark-theme) .modal-footer {
+    border-top: 1px solid #374151;
+    background: #111827;
   }
 
   .action-buttons {
@@ -623,8 +710,18 @@
     transition: all 0.2s;
   }
 
+  :global(.dark-theme) .close-button-secondary {
+    background: #374151;
+    border-color: #4b5563;
+    color: #e5e7eb;
+  }
+
   .close-button-secondary:hover {
     background: #f9fafb;
+  }
+
+  :global(.dark-theme) .close-button-secondary:hover {
+    background: #4b5563;
   }
 
   /* Responsive design */

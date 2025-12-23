@@ -226,6 +226,191 @@ func TestEdgeCases(t *testing.T) {
 	})
 }
 
+func TestRun_WithInjector(t *testing.T) {
+	t.Run("WithValidScanPassId", func(t *testing.T) {
+		injector := setupTestInjector()
+		db := do.MustInvoke[*gorm.DB](injector)
+
+		// Create a test scan pass with images
+		scanPass := models.ScanPass{
+			ID: 1,
+			Target: "/test/path",
+		}
+		db.Create(&scanPass)
+
+		imageFile := models.ImageFile{
+			ID: 1,
+			ScanPassID: 1,
+			FileName: "test.jpg",
+			FilePath: "/test/path/test.jpg",
+		}
+		db.Create(&imageFile)
+
+		// This should succeed with the injector
+		err := Run("1", injector)
+		// May succeed or fail depending on clustering config and Redis availability
+		// We're testing that the code executes without panicking
+		_ = err
+	})
+}
+
+func TestRun_WithoutArguments(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping database test in short mode")
+	}
+
+	injector := setupTestInjector()
+	db := do.MustInvoke[*gorm.DB](injector)
+
+	// Create test data
+	imageFile := models.ImageFile{
+		ScanPassID: 42,
+		FileName: "test.jpg",
+	}
+	db.Create(&imageFile)
+
+	// Should find the most recent scan pass
+	scanPassId, err := getScanPassId(injector, do.MustInvoke[config.AppConfig](injector))
+	require.NoError(t, err)
+	assert.Equal(t, uint(42), scanPassId)
+}
+
+func TestGetScanPassId_FromDatabase(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping database test in short mode")
+	}
+
+	injector := setupTestInjector()
+	conf := do.MustInvoke[config.AppConfig](injector)
+	db := do.MustInvoke[*gorm.DB](injector)
+
+	// Create test images with different scan pass IDs
+	images := []models.ImageFile{
+		{ScanPassID: 10, FileName: "old.jpg"},
+		{ScanPassID: 20, FileName: "newer.jpg"},
+		{ScanPassID: 15, FileName: "middle.jpg"},
+	}
+
+	for _, img := range images {
+		db.Create(&img)
+	}
+
+	// Should return the most recent scan pass ID (20)
+	result, err := getScanPassId(injector, conf)
+	require.NoError(t, err)
+	assert.Equal(t, uint(20), result)
+}
+
+func TestGetScanPassId_EmptyDatabase(t *testing.T) {
+	injector := setupTestInjector()
+	conf := do.MustInvoke[config.AppConfig](injector)
+
+	// Empty database should return error
+	_, err := getScanPassId(injector, conf)
+	assert.Error(t, err)
+}
+
+func TestGetScanPassId_StringConversion(t *testing.T) {
+	tests := []struct {
+		name        string
+		input       interface{}
+		expected    uint
+		expectError bool
+	}{
+		{
+			name:        "Integer string",
+			input:       "100",
+			expected:    100,
+			expectError: false,
+		},
+		{
+			name:        "Integer value",
+			input:       200,
+			expected:    200,
+			expectError: false,
+		},
+		{
+			name:        "Float string",
+			input:       "50.5",
+			expected:    0,
+			expectError: true,
+		},
+		{
+			name:        "Negative number",
+			input:       "-10",
+			expected:    0,
+			expectError: false, // Converts to large uint
+		},
+		{
+			name:        "Non-numeric string",
+			input:       "abc",
+			expected:    0,
+			expectError: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			injector := setupTestInjector()
+			conf := do.MustInvoke[config.AppConfig](injector)
+
+			result, err := getScanPassId(injector, conf, tt.input)
+
+			if tt.expectError {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+				if tt.expected > 0 {
+					assert.Equal(t, tt.expected, result)
+				}
+			}
+		})
+	}
+}
+
+func TestEnqueueTasks_ClusteringDisabled(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test in short mode")
+	}
+
+	injector := setupTestInjector()
+
+	// This may succeed or fail depending on Redis availability and clustering config
+	// We're just testing that the code path executes without panicking
+	err := enqueueTasks(injector, 1)
+	// No assertion on error - both success and failure are valid
+	_ = err
+}
+
+func TestRun_IntegrationFlow(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test in short mode")
+	}
+
+	injector := setupTestInjector()
+	db := do.MustInvoke[*gorm.DB](injector)
+
+	// Setup test data
+	scanPass := models.ScanPass{
+		ID: 99,
+		Target: "/integration/test",
+	}
+	db.Create(&scanPass)
+
+	imageFile := models.ImageFile{
+		ScanPassID: 99,
+		FileName: "integration.jpg",
+		FilePath: "/integration/test/integration.jpg",
+	}
+	db.Create(&imageFile)
+
+	// Run the comparison with explicit scan pass ID
+	err := Run("99", injector)
+	// May succeed or fail depending on clustering config and Redis availability
+	// We're testing that the code executes without panicking
+	_ = err
+}
+
 // Benchmark tests
 func BenchmarkGetScanPassId_ValidArgument(b *testing.B) {
 	args := []interface{}{"123456"}

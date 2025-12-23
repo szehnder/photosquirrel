@@ -301,6 +301,15 @@ func ProcessImage(img models.ImageFile, conf config.AppConfig, db *gorm.DB, resu
 		}
 	}
 
+	// Generate thumbnail for faster loading in UI
+	thumbnail, err := image_handler.GenerateThumbnail(img.FilePath)
+	if err != nil {
+		// Log error but don't fail the whole process if thumbnail generation fails
+		fmt.Printf("Warning: Failed to generate thumbnail for %s: %v\n", img.FilePath, err)
+	} else {
+		img.Thumbnail = thumbnail
+	}
+
 	if err := db.Save(&img).Error; err != nil {
 		resultC <- ProcessImageResult{img.ID, err}
 	}

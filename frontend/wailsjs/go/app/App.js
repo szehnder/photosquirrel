@@ -26,6 +26,10 @@ export function ClassifySelectedImages(arg1) {
   return window['go']['app']['App']['ClassifySelectedImages'](arg1);
 }
 
+export function CleanupOrphanedFlaggedImages() {
+  return window['go']['app']['App']['CleanupOrphanedFlaggedImages']();
+}
+
 export function DeleteScanPass(arg1) {
   return window['go']['app']['App']['DeleteScanPass'](arg1);
 }

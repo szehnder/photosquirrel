@@ -273,6 +273,10 @@
     min-height: 0;
   }
 
+  :global(.dark-theme) .task-list {
+    background: #111827;
+  }
+
   .task-toolbar {
     display: flex;
     align-items: center;
@@ -280,6 +284,10 @@
     padding: 1rem;
     border-bottom: 1px solid #e2e8f0;
     gap: 1rem;
+  }
+
+  :global(.dark-theme) .task-toolbar {
+    border-bottom: 1px solid #374151;
   }
 
   .search-controls {
@@ -297,6 +305,12 @@
     font-size: 0.875rem;
   }
 
+  :global(.dark-theme) .search-input {
+    background: #1f2937;
+    border-color: #374151;
+    color: #f9fafb;
+  }
+
   .search-input:focus {
     outline: none;
     border-color: #3b82f6;
@@ -312,6 +326,12 @@
     background: white;
   }
 
+  :global(.dark-theme) .sort-select {
+    background: #1f2937;
+    border-color: #374151;
+    color: #f9fafb;
+  }
+
   .bulk-actions {
     display: flex;
     align-items: center;
@@ -321,6 +341,10 @@
   .selection-count {
     font-size: 0.875rem;
     color: #64748b;
+  }
+
+  :global(.dark-theme) .selection-count {
+    color: #9ca3af;
   }
 
   .bulk-button {
@@ -335,6 +359,12 @@
   .bulk-button.secondary {
     background: white;
     color: #374151;
+  }
+
+  :global(.dark-theme) .bulk-button.secondary {
+    background: #374151;
+    color: #e5e7eb;
+    border-color: #4b5563;
   }
 
   .bulk-button.primary {
@@ -369,6 +399,10 @@
     color: #64748b;
   }
 
+  :global(.dark-theme) .loading-state {
+    color: #9ca3af;
+  }
+
   .spinner {
     width: 32px;
     height: 32px;
@@ -376,6 +410,11 @@
     border-top: 3px solid #3b82f6;
     border-radius: 50%;
     animation: spin 1s linear infinite;
+  }
+
+  :global(.dark-theme) .spinner {
+    border: 3px solid #374151;
+    border-top: 3px solid #3b82f6;
   }
 
   @keyframes spin {
@@ -390,6 +429,10 @@
     align-items: center;
     justify-content: center;
     color: #64748b;
+  }
+
+  :global(.dark-theme) .empty-state {
+    color: #9ca3af;
   }
 
   .empty-icon {
@@ -435,13 +478,26 @@
     gap: 0.75rem;
   }
 
+  :global(.dark-theme) .task-item {
+    border-bottom: 1px solid #374151;
+  }
+
   .task-item:hover {
     background: #f8fafc;
+  }
+
+  :global(.dark-theme) .task-item:hover {
+    background: #1f2937;
   }
 
   .task-item.selected {
     background: #eff6ff;
     border-color: #bfdbfe;
+  }
+
+  :global(.dark-theme) .task-item.selected {
+    background: #1e3a5f;
+    border-color: #2563eb;
   }
 
   .task-checkbox {
@@ -468,6 +524,10 @@
     font-weight: 500;
   }
 
+  :global(.dark-theme) .task-id {
+    color: #d1d5db;
+  }
+
   .task-status {
     display: flex;
     align-items: center;
@@ -491,12 +551,20 @@
     color: #64748b;
   }
 
+  :global(.dark-theme) .task-info {
+    color: #9ca3af;
+  }
+
   .task-footer {
     display: flex;
     align-items: center;
     justify-content: space-between;
     font-size: 0.75rem;
     color: #9ca3af;
+  }
+
+  :global(.dark-theme) .task-footer {
+    color: #6b7280;
   }
 
   .task-error {
@@ -527,20 +595,40 @@
     font-size: 0.875rem;
   }
 
+  :global(.dark-theme) .action-button {
+    background: #374151;
+  }
+
   .action-button:hover {
     background: #e2e8f0;
+  }
+
+  :global(.dark-theme) .action-button:hover {
+    background: #4b5563;
   }
 
   .action-button.retry:hover {
     background: #dbeafe;
   }
 
+  :global(.dark-theme) .action-button.retry:hover {
+    background: #1e40af;
+  }
+
   .action-button.cancel:hover {
     background: #fef3c7;
   }
 
+  :global(.dark-theme) .action-button.cancel:hover {
+    background: #92400e;
+  }
+
   .action-button.delete:hover {
     background: #fecaca;
+  }
+
+  :global(.dark-theme) .action-button.delete:hover {
+    background: #991b1b;
   }
 
   /* Responsive design */

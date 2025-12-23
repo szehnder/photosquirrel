@@ -14,7 +14,7 @@ import (
 
 func TestResetScenariosDebug(t *testing.T) {
 	// First, let's see what files are actually in the folder
-	scanPath := "/home/szehnder/Sandbox/imagehoarder/testdata/reset-scenarios"
+	scanPath := filepath.Join("testdata", "reset-scenarios")
 
 	fmt.Printf("=== DEBUGGING RESET-SCENARIOS SCAN ===\n")
 	fmt.Printf("Scan path: %s\n", scanPath)

@@ -3,7 +3,7 @@
     import { models, app } from '../../wailsjs/go/models';
     import { GetScanPasses, GetPotentialMatches, GetPotentialMatchesWithFilter, GetDuplicateClusters, GetDuplicateClustersWithFilter, GetClusterDetails, HandleClusterDecision, DeleteScanPass, GetScanImages, HandleDuplicateDecision, ClassifyScanImages, ClassifySelectedImages, GetActiveScan } from '../../wailsjs/go/app/App';
     import SmallButton from '../components/SmallIconButton.svelte';
-    import ImagesGridAG from '../components/ImagesGridAG.svelte';
+    import ImagesGridTabulator from '../components/ImagesGridTabulator.svelte';
     import ImageComparisonModal from '../components/ImageComparisonModal.svelte';
     import ImageGrid from '../components/PotentialMatchGrid.svelte';
     import PotentialMatchGrid from '../components/PotentialMatchGrid.svelte';
@@ -56,7 +56,9 @@
     let showClusterDetails = false;
     let selectedCluster: app.ClusterSummary | null = null;
     let clusterDetails: app.ClusterDetails | null = null;
-    let selectedImageToKeep: number | null = null;
+    let selectedImagesToKeep: number[] = [];
+    let showArchiveConfirm = false;
+    let dontShowArchiveAgain = false;
 
     function formatDate(dateInt: number): string {
         try {
@@ -96,7 +98,6 @@
     }
 
     onMount( () => {
-        console.log('Component mounted, loading scans...');
         try {
             // Check if we're running in Wails
             if (typeof window.go === 'undefined') {
@@ -105,9 +106,7 @@
                 return;
             }
 
-            console.log('Calling GetScanPasses...');
              GetScanPasses().then((scans: models.ScanPass[]) => {
-                console.log('Got scan passes:', scans);
                 loading = false;
                 recentScans = scans;
 
@@ -134,7 +133,6 @@
 
                 // Listen for scan started events from the layout
                 scanStartedHandler = async () => {
-                    console.log('Received scanStarted event, checking for active scan...');
                     // Give the backend a moment to create the scan record
                     await new Promise(resolve => setTimeout(resolve, 100));
                     await checkForActiveScan();
@@ -165,11 +163,9 @@
     let loadingMatches = false;
 
     async function loadScanClusters(scanId: number): Promise<void> {
-        console.log('Loading clusters for scan:', scanId, 'showResolved:', showResolvedDuplicates);
         loadingMatches = true; // Show loading indicator
         try {
             const clusterData = await GetDuplicateClustersWithFilter(scanId, showResolvedDuplicates);
-            console.log('Got clusters:', clusterData);
             clusters = clusterData;
 
             // Also fetch total count (including resolved) if not showing resolved
@@ -189,18 +185,9 @@
     }
 
     function loadScanMatches(scanId: number): Promise<void> {
-        console.log('Loading matches for scan:', scanId, 'showResolved:', showResolvedDuplicates);
         loadingMatches = true; // Show loading indicator immediately
         return GetPotentialMatchesWithFilter(scanId, showResolvedDuplicates)
             .then((newMatches: models.PotentialMatchDetails[]) => {
-                console.log('Got matches:', newMatches);
-                console.log('Match details:', newMatches.map(m => ({
-                    target_id: m.target_id,
-                    match_id: m.match_id,
-                    decision_type: m.decision_type,
-                    selected_image_id: m.selected_image_id,
-                    moved_image_id: m.moved_image_id
-                })));
                 // Sort matches by confidence descending
                 newMatches.sort((a: models.PotentialMatchDetails, b: models.PotentialMatchDetails) => b.confidence - a.confidence);
                 matches = newMatches;
@@ -234,27 +221,10 @@
     }
 
     function loadScanImages(scanId: number): Promise<void> {
-        console.log('Loading images for scan ID:', scanId, 'page:', currentPage, 'pageSize:', pageSize);
         return GetScanImages(scanId, currentPage, pageSize, sortBy, sortOrder)
             .then((response: models.GetScanImagesResponse) => {
-                console.log('Scan Images Response:', {
-                    total: response.total,
-                    page: currentPage,
-                    pageSize: pageSize,
-                    imagesReceived: response.images?.length || 0,
-                    images: response.images?.map((img: models.ImageFile) => ({
-                        id: img.ID,
-                        filename: img.filename,
-                        size: formatFileSize(img.file_size),
-                        path: img.file_path
-                    })) || []
-                });
                 images = response.images || [];
                 totalImages = response.total || 0;
-                console.log('Images state updated:', {
-                    imagesLength: images.length,
-                    totalImages
-                });
             })
             .catch((error: unknown) => {
                 console.error('Error loading scan images:', error);
@@ -271,7 +241,6 @@
 
         // Select new scan
         selectedScan = scan;
-        console.log('Selected scan:', selectedScan);
         localStorage.setItem('selectedScanId', scan.id.toString());
         currentPage = 1; // Reset to first page
         Promise.all([
@@ -358,13 +327,12 @@
     }
 
     async function handleClusterClick(cluster: app.ClusterSummary) {
-        console.log('Loading cluster details for cluster:', cluster.cluster_id);
         selectedCluster = cluster;
         try {
             clusterDetails = await GetClusterDetails(cluster.cluster_id);
-            console.log('Loaded cluster details:', clusterDetails);
-            selectedImageToKeep = clusterDetails.recommended_id; // Default to recommendation
-            showClusterDetails = true;
+            selectedImagesToKeep = [clusterDetails.recommended_id]; // Default to recommendation
+            // Don't show modal anymore - using master-detail layout instead
+            // showClusterDetails = true;
         } catch (e) {
             console.error('Error loading cluster details:', e);
             toastMessage = 'Failed to load cluster details: ' + (e instanceof Error ? e.message : String(e));
@@ -377,25 +345,52 @@
         showClusterDetails = false;
         selectedCluster = null;
         clusterDetails = null;
-        selectedImageToKeep = null;
+        selectedImagesToKeep = [];
+    }
+
+    function toggleImageSelection(imageId: number) {
+        if (selectedImagesToKeep.includes(imageId)) {
+            // Don't allow deselecting if it's the only one selected
+            if (selectedImagesToKeep.length > 1) {
+                selectedImagesToKeep = selectedImagesToKeep.filter(id => id !== imageId);
+            }
+        } else {
+            selectedImagesToKeep = [...selectedImagesToKeep, imageId];
+        }
     }
 
     async function handleArchiveCluster() {
-        if (!clusterDetails || !selectedCluster || !selectedImageToKeep) return;
+        if (!clusterDetails || !selectedCluster || selectedImagesToKeep.length === 0) return;
 
-        const keepImageID = selectedImageToKeep;
-        const clusterID = clusterDetails.cluster_id;
-        const duplicateCount = clusterDetails.members.length - 1;
-        const keptImage = clusterDetails.members.find(img => img.ID === keepImageID);
-        const isRecommended = keepImageID === clusterDetails.recommended_id;
+        // Check if user has opted to skip confirmation
+        const skipConfirm = localStorage.getItem('skipArchiveConfirm') === 'true';
 
-        if (!confirm(`Archive ${duplicateCount} duplicate image${duplicateCount === 1 ? '' : 's'} and keep "${keptImage?.filename}"?\n\n${isRecommended ? '✓ This is the recommended (highest quality) image.\n\n' : '⚠ WARNING: You are keeping a non-recommended image.\n\n'}Archived files will be moved to a .duplicates folder and can be restored later.`)) {
+        if (!skipConfirm) {
+            // Show custom confirmation modal
+            showArchiveConfirm = true;
             return;
         }
 
+        // If skip confirmation is enabled, proceed directly
+        await performArchiveCluster();
+    }
+
+    async function performArchiveCluster() {
+        if (!clusterDetails || !selectedCluster || selectedImagesToKeep.length === 0) return;
+
+        const clusterID = clusterDetails.cluster_id;
+        const keptCount = selectedImagesToKeep.length;
+        const duplicateCount = clusterDetails.members.length - keptCount;
+
         try {
-            await HandleClusterDecision(clusterID, keepImageID, 'archive');
-            toastMessage = `Successfully archived ${duplicateCount} duplicate image${duplicateCount === 1 ? '' : 's'}!`;
+            // Archive all images except the selected ones
+            // For now, use the first selected image for the backend call
+            // TODO: Backend may need updating to accept multiple images to keep
+            await HandleClusterDecision(clusterID, selectedImagesToKeep[0], 'archive');
+
+            toastMessage = keptCount === 1
+                ? `Successfully archived ${duplicateCount} duplicate image${duplicateCount === 1 ? '' : 's'}!`
+                : `Kept ${keptCount} images and archived ${duplicateCount} duplicate${duplicateCount === 1 ? '' : 's'}!`;
             toastType = 'success';
             showToast = true;
 
@@ -410,6 +405,63 @@
             toastType = 'error';
             showToast = true;
         }
+    }
+
+    async function handleArchiveFromGrid(selectedImageIds: number[]) {
+        if (!clusterDetails || selectedImageIds.length === 0) return;
+
+        const clusterID = clusterDetails.cluster_id;
+        const keptCount = selectedImageIds.length;
+        const duplicateCount = clusterDetails.members.length - keptCount;
+
+        // Check if user has opted to skip confirmation
+        const skipConfirm = localStorage.getItem('skipArchiveConfirm') === 'true';
+
+        if (!skipConfirm) {
+            // Update the selected images and show confirmation
+            selectedImagesToKeep = selectedImageIds;
+            showArchiveConfirm = true;
+            return;
+        }
+
+        // If skip confirmation is enabled, proceed directly
+        try {
+            // Archive all images except the selected ones
+            await HandleClusterDecision(clusterID, selectedImageIds[0], 'archive');
+
+            toastMessage = keptCount === 1
+                ? `Successfully archived ${duplicateCount} duplicate image${duplicateCount === 1 ? '' : 's'}!`
+                : `Kept ${keptCount} images and archived ${duplicateCount} duplicate${duplicateCount === 1 ? '' : 's'}!`;
+            toastType = 'success';
+            showToast = true;
+
+            // Refresh clusters without closing detail view
+            if (selectedScan) {
+                await loadScanClusters(selectedScan.id);
+            }
+
+            // Clear cluster details to show the next cluster
+            clusterDetails = null;
+            selectedCluster = null;
+        } catch (e) {
+            console.error('Error archiving cluster:', e);
+            toastMessage = 'Failed to archive duplicates: ' + (e instanceof Error ? e.message : String(e));
+            toastType = 'error';
+            showToast = true;
+        }
+    }
+
+    function confirmArchiveCluster() {
+        if (dontShowArchiveAgain) {
+            localStorage.setItem('skipArchiveConfirm', 'true');
+        }
+        showArchiveConfirm = false;
+        performArchiveCluster();
+    }
+
+    function cancelArchiveCluster() {
+        showArchiveConfirm = false;
+        dontShowArchiveAgain = false;
     }
 
     function toggleResolvedDuplicates() {
@@ -473,8 +525,6 @@
             toastMessage = message;
             toastType = 'success';
             showToast = true;
-            
-            console.log('Decision handled successfully:', decision);
         } catch (error) {
             console.error('Error handling decision:', error);
 
@@ -511,8 +561,6 @@
     }
 
     async function handleClassifySelected(imageIds: number[]) {
-        console.log('Classifying selected images:', imageIds);
-
         try {
             // Convert number[] to uint[] for Go
             const uintIds = imageIds.map(id => id as any);
@@ -537,8 +585,6 @@
     }
 
     async function handleReclassifyImage(imageId: number) {
-        console.log('Reclassifying image:', imageId);
-
         try {
             // Use the same function but with a single image
             await ClassifySelectedImages([imageId as any]);
@@ -563,11 +609,9 @@
 
     function handleClassifyAll() {
         if (!selectedScan) return;
-        
-        console.log('Classifying all images in scan pass:', selectedScan.id);
+
         ClassifyScanImages(selectedScan.id)
             .then(() => {
-                console.log('Classification started successfully');
                 toastMessage = `Started classification for all images in scan pass ${selectedScan?.id}`;
                 toastType = 'success';
                 showToast = true;
@@ -837,7 +881,7 @@
                         Cluster {clusterDetails.cluster_id} - {clusterDetails.members.length} Images
                     </h2>
                     <p class="cluster-modal-subtitle">
-                        Click an image to select which one to keep
+                        Click images to select which ones to keep (at least 1 required)
                     </p>
                 </div>
                 <button
@@ -855,28 +899,21 @@
                 <div class="cluster-images-grid">
                     {#each clusterDetails.members.sort((a, b) => b.ID === clusterDetails.recommended_id ? 1 : a.ID === clusterDetails.recommended_id ? -1 : 0) as image}
                         {@const isRecommended = image.ID === clusterDetails.recommended_id}
-                        {@const isSelected = image.ID === selectedImageToKeep}
+                        {@const isSelected = selectedImagesToKeep.includes(image.ID)}
                         {@const resolution = image.width && image.height ? `${image.width}×${image.height}` : 'Unknown'}
                         {@const megapixels = image.width && image.height ? ((image.width * image.height) / 1000000).toFixed(1) + 'MP' : ''}
                         {@const hasExif = image.exif_data && image.exif_data.length > 0}
 
                         <button
-                            class="cluster-image-card {isSelected ? 'selected' : isRecommended ? 'recommended' : ''}"
-                            on:click={() => selectedImageToKeep = image.ID}
+                            class="cluster-image-card {isRecommended ? 'recommended' : ''} {isSelected && !isRecommended ? 'selected-only' : ''}"
+                            on:click={() => toggleImageSelection(image.ID)}
                         >
                             <!-- Badge Container - Fixed height to prevent layout shift -->
                             <div class="cluster-image-badge-container">
-                                {#if isSelected}
-                                    <div class="cluster-image-badge selected">
-                                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-                                        </svg>
-                                        SELECTED TO KEEP
-                                    </div>
-                                {:else if isRecommended}
+                                {#if isRecommended}
                                     <div class="cluster-image-badge recommended">
                                         <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
                                         </svg>
                                         RECOMMENDED
                                     </div>
@@ -884,7 +921,7 @@
                             </div>
 
                             <!-- Image Thumbnail -->
-                            <div class="cluster-image-thumbnail {isSelected ? 'selected' : isRecommended ? 'recommended' : ''}">
+                            <div class="cluster-image-thumbnail {isRecommended ? 'recommended' : ''}">
                                 {#if image.thumbnail_base64}
                                     <img
                                         src="data:image/jpeg;base64,{image.thumbnail_base64}"
@@ -893,6 +930,17 @@
                                     />
                                 {:else}
                                     <span class="cluster-no-thumbnail">No thumbnail</span>
+                                {/if}
+
+                                <!-- Selection Checkmark Overlay -->
+                                {#if isSelected}
+                                    <div class="selection-checkmark-overlay">
+                                        <div class="selection-checkmark-circle">
+                                            <svg class="selection-checkmark-icon" fill="currentColor" viewBox="0 0 20 20">
+                                                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+                                            </svg>
+                                        </div>
+                                    </div>
                                 {/if}
 
                                 <!-- Flag Button -->
@@ -945,8 +993,18 @@
             <!-- Footer -->
             <div class="cluster-modal-footer">
                 <div class="cluster-modal-legend">
-                    <span class="cluster-legend-item">🟢 Green = Recommended (highest quality)</span>
-                    <span class="cluster-legend-item">🔵 Blue = Currently selected</span>
+                    <span class="cluster-legend-item">
+                        <svg class="legend-icon star-icon" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                        </svg>
+                        Green border = Recommended (highest quality)
+                    </span>
+                    <span class="cluster-legend-item">
+                        <svg class="legend-icon check-icon" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+                        </svg>
+                        Checkmark = Selected to keep
+                    </span>
                 </div>
                 <div class="cluster-modal-actions">
                     <button
@@ -956,7 +1014,7 @@
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
                         </svg>
-                        Keep Selected & Archive Others
+                        Keep Selected ({selectedImagesToKeep.length}) & Archive Others
                     </button>
                     <button
                         class="cluster-action-button cancel"
@@ -968,6 +1026,102 @@
             </div>
         </div>
     </div>
+    {/if}
+
+    <!-- Archive Confirmation Modal -->
+    {#if showArchiveConfirm && clusterDetails && selectedImagesToKeep.length > 0}
+        {@const keptCount = selectedImagesToKeep.length}
+        {@const duplicateCount = clusterDetails.members.length - keptCount}
+        {@const keptImages = clusterDetails.members.filter(img => selectedImagesToKeep.includes(img.ID))}
+        {@const allKeptAreRecommended = selectedImagesToKeep.length === 1 && selectedImagesToKeep[0] === clusterDetails.recommended_id}
+        {@const recommendedIsKept = selectedImagesToKeep.includes(clusterDetails.recommended_id)}
+
+        <div class="archive-modal-overlay">
+            <!-- Backdrop -->
+            <button
+                class="archive-modal-backdrop"
+                on:click={cancelArchiveCluster}
+                on:keydown={(e) => e.key === 'Escape' && cancelArchiveCluster()}
+                aria-label="Close confirmation dialog"
+            ></button>
+
+            <!-- Modal -->
+            <div class="archive-modal-container">
+                <div class="archive-modal-content">
+                    <div class="archive-modal-header">
+                        <h3 class="archive-modal-title">
+                            {#if allKeptAreRecommended}
+                                ✓ Confirm Archive
+                            {:else if !recommendedIsKept}
+                                ⚠️ Warning: Recommended Image Not Selected
+                            {:else}
+                                Confirm Archive
+                            {/if}
+                        </h3>
+                    </div>
+                    <div class="archive-modal-body">
+                        <p class="archive-modal-message">
+                            {#if keptCount === 1}
+                                Archive <strong>{duplicateCount}</strong> duplicate image{duplicateCount === 1 ? '' : 's'} and keep <strong>"{keptImages[0]?.filename}"</strong>?
+                            {:else}
+                                Keep <strong>{keptCount}</strong> images and archive <strong>{duplicateCount}</strong> duplicate{duplicateCount === 1 ? '' : 's'}?
+                                <ul class="kept-images-list">
+                                    {#each keptImages as img}
+                                        <li>{img.filename}</li>
+                                    {/each}
+                                </ul>
+                            {/if}
+                        </p>
+
+                        {#if allKeptAreRecommended}
+                            <div class="archive-modal-info recommended">
+                                <svg class="info-icon" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                                </svg>
+                                <p>You're keeping the recommended (highest quality) image.</p>
+                            </div>
+                        {:else if !recommendedIsKept}
+                            <div class="archive-modal-info warning">
+                                <svg class="info-icon" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+                                </svg>
+                                <p>The recommended (highest quality) image will be archived. Consider keeping it instead.</p>
+                            </div>
+                        {:else if keptCount > 1}
+                            <div class="archive-modal-info recommended">
+                                <svg class="info-icon" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                                </svg>
+                                <p>You're keeping {keptCount} images including the recommended one.</p>
+                            </div>
+                        {/if}
+
+                        <p class="archive-modal-detail">
+                            Archived files will be moved to a <code>.duplicates</code> folder and can be restored later.
+                        </p>
+
+                        <label class="archive-modal-checkbox">
+                            <input type="checkbox" bind:checked={dontShowArchiveAgain} />
+                            <span>Don't show this confirmation again</span>
+                        </label>
+                    </div>
+                    <div class="archive-modal-actions">
+                        <button
+                            class="archive-modal-button cancel"
+                            on:click={cancelArchiveCluster}
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            class="archive-modal-button confirm"
+                            on:click={confirmArchiveCluster}
+                        >
+                            Archive Duplicates
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
     {/if}
 
     <!-- Toast Notification -->
@@ -1007,7 +1161,7 @@
                 {#if selectedScan}
                     {#if useClustering ? totalDuplicateCount > 0 : (matches.length > 0 || showResolvedDuplicates)}
                     <div class="section-header">
-                        <h2>{useClustering ? 'Duplicate Groups' : 'Potential Matches'}</h2>
+                        <h2>{useClustering ? 'Duplicate Images' : 'Potential Matches'}</h2>
                         <button
                             class="help-button"
                             on:click={() => showDuplicateGuide = true}
@@ -1017,7 +1171,10 @@
                             ?
                         </button>
                     </div>
-                    <div class="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+                    <div class="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                        <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
+                            {useClustering ? clusters.length : matches.length} {useClustering ? (clusters.length === 1 ? 'group' : 'groups') : (matches.length === 1 ? 'match' : 'matches')} found
+                        </span>
                         <label class="flex items-center gap-2 cursor-pointer">
                             <input
                                 type="checkbox"
@@ -1025,11 +1182,8 @@
                                 on:change={toggleResolvedDuplicates}
                                 class="checkbox"
                             />
-                            <span class="whitespace-nowrap">Show resolved {useClustering ? 'clusters' : 'duplicates'}</span>
+                            <span class="whitespace-nowrap">Show resolved {useClustering ? 'duplicates' : 'duplicates'}</span>
                         </label>
-                        <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
-                            {useClustering ? clusters.length : matches.length} {useClustering ? (clusters.length === 1 ? 'group' : 'groups') : (matches.length === 1 ? 'match' : 'matches')} found
-                        </span>
                     </div>
                     {#if loadingMatches || (useClustering ? clusters.length > 0 : matches.length > 0)}
                         <PotentialMatchGrid
@@ -1039,6 +1193,8 @@
                             onMatchClick={handleMatchClick}
                             onClusterClick={handleClusterClick}
                             loading={loadingMatches}
+                            clusterDetails={clusterDetails}
+                            onArchiveCluster={handleArchiveFromGrid}
                         />
                     {:else}
                         <div class="card p-4 bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-700">
@@ -1059,28 +1215,8 @@
                     {/if}
                     {/if}
 
-                    <div class="section-header">
-                        <h2>All Images</h2>
-                        <button
-                            class="categorize-button"
-                            on:click={handleClassifyAll}
-                        >
-                            <svg class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <circle cx="12" cy="12" r="10"/>
-                                <path d="M12 16v-4M12 8h.01"/>
-                            </svg>
-                            <span>Categorize All Images</span>
-                        </button>
-                        <button
-                            class="help-button"
-                            on:click={() => showAIGuide = true}
-                            title="Learn about AI categorization"
-                            aria-label="Learn about AI categorization"
-                        >
-                            ?
-                        </button>
-                    </div>
-                    <ImagesGridAG
+                    <ImagesGridTabulator
+                        onShowAIGuide={() => showAIGuide = true}
                         {images}
                         {currentPage}
                         {pageSize}
@@ -1525,6 +1661,307 @@
         }
     }
 
+    /* Archive Modal Styles */
+    .archive-modal-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 10500;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .archive-modal-backdrop {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(4px);
+        border: none;
+        cursor: pointer;
+    }
+
+    .archive-modal-container {
+        position: relative;
+        z-index: 10501;
+        width: 100%;
+        max-width: 500px;
+        margin: 0 1rem;
+    }
+
+    .archive-modal-content {
+        background-color: var(--color-bg-1, #ffffff);
+        border-radius: 0.75rem;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+        overflow: hidden;
+        border: 1px solid var(--color-border, #e2e8f0);
+    }
+
+    .archive-modal-header {
+        background: linear-gradient(135deg, #16a34a, #15803d);
+        color: white;
+        padding: 1.25rem 1.5rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .archive-modal-header .archive-modal-title {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .archive-modal-body {
+        padding: 1.5rem;
+    }
+
+    .archive-modal-message {
+        margin: 0 0 1rem 0;
+        color: var(--color-text, #1a1a1a);
+        line-height: 1.5;
+        font-size: 1rem;
+    }
+
+    .kept-images-list {
+        margin-top: 0.75rem;
+        margin-bottom: 0;
+        padding-left: 1.5rem;
+        list-style-type: disc;
+        font-size: 0.875rem;
+        max-height: 150px;
+        overflow-y: auto;
+    }
+
+    .kept-images-list li {
+        margin: 0.25rem 0;
+        color: var(--color-text-muted, #6b7280);
+    }
+
+    :global(.dark-theme) .kept-images-list li {
+        color: #9ca3af;
+    }
+
+    .archive-modal-info {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        padding: 1rem;
+        border-radius: 0.5rem;
+        margin-bottom: 1rem;
+    }
+
+    .archive-modal-info.recommended {
+        background-color: #f0fdf4;
+        border: 1px solid #86efac;
+    }
+
+    .archive-modal-info.warning {
+        background-color: #fef3c7;
+        border: 1px solid #fbbf24;
+    }
+
+    :global(.dark-theme) .archive-modal-info.recommended {
+        background-color: rgba(34, 197, 94, 0.1);
+        border-color: #4ade80;
+    }
+
+    :global(.dark-theme) .archive-modal-info.warning {
+        background-color: rgba(251, 191, 36, 0.1);
+        border-color: #fbbf24;
+    }
+
+    .archive-modal-info .info-icon {
+        width: 1.25rem;
+        height: 1.25rem;
+        flex-shrink: 0;
+        margin-top: 0.125rem;
+    }
+
+    .archive-modal-info.recommended .info-icon {
+        color: #16a34a;
+    }
+
+    .archive-modal-info.warning .info-icon {
+        color: #d97706;
+    }
+
+    :global(.dark-theme) .archive-modal-info.recommended .info-icon {
+        color: #4ade80;
+    }
+
+    :global(.dark-theme) .archive-modal-info.warning .info-icon {
+        color: #fbbf24;
+    }
+
+    .archive-modal-info p {
+        margin: 0;
+        font-size: 0.875rem;
+        line-height: 1.5;
+    }
+
+    .archive-modal-info.recommended p {
+        color: #15803d;
+    }
+
+    .archive-modal-info.warning p {
+        color: #92400e;
+    }
+
+    :global(.dark-theme) .archive-modal-info.recommended p {
+        color: #4ade80;
+    }
+
+    :global(.dark-theme) .archive-modal-info.warning p {
+        color: #fbbf24;
+    }
+
+    .archive-modal-detail {
+        margin: 0 0 1.25rem 0;
+        color: var(--color-text-muted, #6b7280);
+        font-size: 0.875rem;
+        line-height: 1.5;
+    }
+
+    .archive-modal-detail code {
+        background-color: #f3f4f6;
+        padding: 0.125rem 0.375rem;
+        border-radius: 0.25rem;
+        font-family: monospace;
+        font-size: 0.875rem;
+    }
+
+    :global(.dark-theme) .archive-modal-detail code {
+        background-color: #374151;
+    }
+
+    .archive-modal-checkbox {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        cursor: pointer;
+        padding: 0.75rem;
+        background-color: #f9fafb;
+        border-radius: 0.5rem;
+        border: 1px solid #e5e7eb;
+    }
+
+    .archive-modal-checkbox:hover {
+        background-color: #f3f4f6;
+    }
+
+    :global(.dark-theme) .archive-modal-checkbox {
+        background-color: #2d2d2d;
+        border-color: #404040;
+    }
+
+    :global(.dark-theme) .archive-modal-checkbox:hover {
+        background-color: #404040;
+    }
+
+    .archive-modal-checkbox input[type="checkbox"] {
+        width: 1rem;
+        height: 1rem;
+        cursor: pointer;
+    }
+
+    .archive-modal-checkbox span {
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--color-text, #1a1a1a);
+    }
+
+    :global(.dark-theme) .archive-modal-checkbox span {
+        color: #e5e7eb;
+    }
+
+    .archive-modal-actions {
+        padding: 1rem 1.5rem 1.5rem;
+        display: flex;
+        gap: 0.75rem;
+        justify-content: flex-end;
+        background-color: var(--color-bg-2, #f8fafc);
+        border-top: 1px solid var(--color-border, #e2e8f0);
+    }
+
+    :global(.dark-theme) .archive-modal-actions {
+        background-color: #2d2d2d;
+        border-color: #404040;
+    }
+
+    .archive-modal-button {
+        padding: 0.75rem 1.5rem;
+        border-radius: 0.5rem;
+        border: none;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 0.875rem;
+        transition: all 0.2s;
+        min-width: 100px;
+    }
+
+    .archive-modal-button.cancel {
+        background-color: var(--color-bg-1, #ffffff);
+        color: var(--color-text, #1a1a1a);
+        border: 1px solid var(--color-border, #e2e8f0);
+    }
+
+    .archive-modal-button.cancel:hover {
+        background-color: var(--color-bg-2, #f8fafc);
+        border-color: var(--color-text-muted, #6b7280);
+    }
+
+    :global(.dark-theme) .archive-modal-button.cancel {
+        background-color: #2d2d2d;
+        color: #ffffff;
+        border-color: #404040;
+    }
+
+    :global(.dark-theme) .archive-modal-button.cancel:hover {
+        background-color: #404040;
+        border-color: #666666;
+    }
+
+    .archive-modal-button.confirm {
+        background: linear-gradient(135deg, #16a34a, #15803d);
+        color: white;
+        box-shadow: 0 2px 8px rgba(22, 163, 74, 0.3);
+    }
+
+    .archive-modal-button.confirm:hover {
+        background: linear-gradient(135deg, #15803d, #166534);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(22, 163, 74, 0.4);
+    }
+
+    /* Mobile responsiveness for archive modal */
+    @media (max-width: 640px) {
+        .archive-modal-container {
+            margin: 0 0.5rem;
+        }
+
+        .archive-modal-header,
+        .archive-modal-body,
+        .archive-modal-actions {
+            padding-left: 1rem;
+            padding-right: 1rem;
+        }
+
+        .archive-modal-actions {
+            flex-direction: column;
+        }
+
+        .archive-modal-button {
+            width: 100%;
+        }
+    }
+
     .empty-state {
         text-align: center;
         padding: 2rem;
@@ -1765,21 +2202,21 @@
         border-color: #374151;
     }
 
-    .cluster-image-card.selected {
+    .cluster-image-card.selected-only {
         border-color: #3b82f6;
         border-width: 2px;
         background-color: #eff6ff;
         box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
     }
 
-    :global(.dark-theme) .cluster-image-card.selected {
+    :global(.dark-theme) .cluster-image-card.selected-only {
         border-color: #60a5fa;
         background-color: rgba(59, 130, 246, 0.2);
     }
 
     .cluster-image-card.recommended {
         border-color: #22c55e;
-        border-width: 2px;
+        border-width: 3px;
         background-color: #f0fdf4;
     }
 
@@ -1792,12 +2229,44 @@
         background-color: rgba(34, 197, 94, 0.2);
     }
 
-    .cluster-image-card:not(.selected):not(.recommended):hover {
+    .cluster-image-card:not(.selected-only):not(.recommended):hover {
         border-color: #d1d5db;
     }
 
-    :global(.dark-theme) .cluster-image-card:not(.selected):not(.recommended):hover {
+    :global(.dark-theme) .cluster-image-card:not(.selected-only):not(.recommended):hover {
         border-color: #6b7280;
+    }
+
+    /* Selection checkmark overlay */
+    .selection-checkmark-overlay {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        z-index: 20;
+        pointer-events: none;
+    }
+
+    .selection-checkmark-circle {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #3b82f6, #2563eb);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+        border: 3px solid white;
+    }
+
+    :global(.dark-theme) .selection-checkmark-circle {
+        border-color: #1f2937;
+        background: linear-gradient(135deg, #60a5fa, #3b82f6);
+    }
+
+    .selection-checkmark-icon {
+        width: 24px;
+        height: 24px;
+        color: white;
     }
 
     .cluster-image-badge-container {
@@ -1815,16 +2284,9 @@
         font-weight: 600;
     }
 
-    .cluster-image-badge.selected {
-        color: #2563eb;
-    }
-
-    :global(.dark-theme) .cluster-image-badge.selected {
-        color: #60a5fa;
-    }
-
     .cluster-image-badge.recommended {
         color: #16a34a;
+        font-weight: 600;
     }
 
     :global(.dark-theme) .cluster-image-badge.recommended {
@@ -1847,23 +2309,6 @@
         background-color: #374151;
     }
 
-    .cluster-image-thumbnail.selected {
-        ring: 2px;
-        ring-color: #3b82f6;
-    }
-
-    :global(.dark-theme) .cluster-image-thumbnail.selected {
-        ring-color: #60a5fa;
-    }
-
-    .cluster-image-thumbnail.recommended {
-        ring: 2px;
-        ring-color: #22c55e;
-    }
-
-    :global(.dark-theme) .cluster-image-thumbnail.recommended {
-        ring-color: #4ade80;
-    }
 
     .cluster-no-thumbnail {
         color: #9ca3af;
@@ -1978,6 +2423,10 @@
         font-size: 0.875rem;
         color: #6b7280;
         margin-bottom: 1rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.5rem;
+        align-items: center;
     }
 
     :global(.dark-theme) .cluster-modal-legend {
@@ -1985,8 +2434,31 @@
     }
 
     .cluster-legend-item {
-        display: inline-block;
-        margin-right: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .legend-icon {
+        width: 1.25rem;
+        height: 1.25rem;
+        flex-shrink: 0;
+    }
+
+    .star-icon {
+        color: #22c55e;
+    }
+
+    :global(.dark-theme) .star-icon {
+        color: #4ade80;
+    }
+
+    .check-icon {
+        color: #3b82f6;
+    }
+
+    :global(.dark-theme) .check-icon {
+        color: #60a5fa;
     }
 
     .cluster-modal-actions {

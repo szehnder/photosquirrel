@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"log"
 	"os"
@@ -888,7 +889,7 @@ func (a *App) StartScan(folderPath string, sizeThreshold *int, enableClassificat
 		if enableClassification != nil && *enableClassification {
 			log.Printf("Starting classification for scan pass %d", scanID)
 			if err := a.ClassifyScanImages(scanID); err != nil {
-				log.Printf("Error starting classification: %w", err)
+				log.Printf("Error starting classification: %v", err)
 			}
 		}
 	}()
@@ -1253,10 +1254,16 @@ func (a *App) GetImageThumbnail(imageID uint) (string, error) {
 		return "", fmt.Errorf("image not found: %w", err)
 	}
 
-	// Generate thumbnail using the core function
+	// If thumbnail exists in database, return it
+	if len(image.Thumbnail) > 0 {
+		return base64.StdEncoding.EncodeToString(image.Thumbnail), nil
+	}
+
+	// Fall back to loading from file if no thumbnail in DB
+	// Note: This loads the full image, which may be slow for large files
 	thumbnail, err := core.LoadImageThumbnail(image.FilePath)
 	if err != nil {
-		return "", fmt.Errorf("failed to generate thumbnail: %w", err)
+		return "", fmt.Errorf("failed to load image: %w", err)
 	}
 
 	return thumbnail, nil
@@ -2205,6 +2212,7 @@ func (a *App) UpdateFlaggedImageTags(imageFileID uint, tags []string) error {
 }
 
 // GetFlaggedImages retrieves all flagged images with full details
+// Filters out images whose files no longer exist on disk
 func (a *App) GetFlaggedImages() ([]models.FlaggedImage, error) {
 	dao := do.MustInvoke[interfaces.FlaggedImageDAO](a.injector)
 
@@ -2214,20 +2222,69 @@ func (a *App) GetFlaggedImages() ([]models.FlaggedImage, error) {
 		return nil, err
 	}
 
-	log.Printf("Retrieved %d flagged images", len(flagged))
-	return flagged, nil
+	// Filter out images that no longer exist on disk
+	validFlagged := make([]models.FlaggedImage, 0, len(flagged))
+	for _, flag := range flagged {
+		if flag.ImageFile.FilePath != "" {
+			if _, err := os.Stat(flag.ImageFile.FilePath); err == nil {
+				validFlagged = append(validFlagged, flag)
+			} else {
+				log.Printf("Skipping flagged image %d: file not found at %s", flag.ImageFileID, flag.ImageFile.FilePath)
+			}
+		}
+	}
+
+	log.Printf("Retrieved %d flagged images (%d valid, %d orphaned)", len(flagged), len(validFlagged), len(flagged)-len(validFlagged))
+	return validFlagged, nil
 }
 
 // GetFlaggedImagesCount returns the count of flagged images
+// Only counts images whose files still exist on disk
 func (a *App) GetFlaggedImagesCount() (int, error) {
-	dao := do.MustInvoke[interfaces.FlaggedImageDAO](a.injector)
-
-	flagged, err := dao.GetAllFlaggedImages()
+	flagged, err := a.GetFlaggedImages()
 	if err != nil {
 		return 0, err
 	}
 
 	return len(flagged), nil
+}
+
+// CleanupOrphanedFlaggedImages removes flagged image records for files that no longer exist
+// Returns the number of orphaned records removed
+func (a *App) CleanupOrphanedFlaggedImages() (int, error) {
+	dao := do.MustInvoke[interfaces.FlaggedImageDAO](a.injector)
+
+	flagged, err := dao.GetAllFlaggedImages()
+	if err != nil {
+		log.Printf("Failed to get flagged images: %v", err)
+		return 0, err
+	}
+
+	orphanedCount := 0
+	for _, flag := range flagged {
+		if flag.ImageFile.FilePath == "" {
+			// No file path - remove it
+			if err := dao.UnflagImage(flag.ImageFileID); err != nil {
+				log.Printf("Warning: Failed to remove orphaned flagged image %d: %v", flag.ImageFileID, err)
+			} else {
+				orphanedCount++
+			}
+			continue
+		}
+
+		// Check if file exists
+		if _, err := os.Stat(flag.ImageFile.FilePath); os.IsNotExist(err) {
+			if err := dao.UnflagImage(flag.ImageFileID); err != nil {
+				log.Printf("Warning: Failed to remove orphaned flagged image %d: %v", flag.ImageFileID, err)
+			} else {
+				log.Printf("Removed orphaned flagged image %d (file not found: %s)", flag.ImageFileID, flag.ImageFile.FilePath)
+				orphanedCount++
+			}
+		}
+	}
+
+	log.Printf("Cleanup complete: removed %d orphaned flagged image records", orphanedCount)
+	return orphanedCount, nil
 }
 
 // IsFlagged checks if an image is flagged
