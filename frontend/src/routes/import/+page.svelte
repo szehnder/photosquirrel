@@ -370,6 +370,7 @@
 		justify-content: center;
 		min-height: 400px;
 		padding: 2rem;
+		color: #333;
 	}
 
 	.spinner {
@@ -399,6 +400,7 @@
 	.import-header {
 		padding: 1.5rem;
 		background: white;
+		color: #333;
 		border-bottom: 1px solid #e0e0e0;
 		display: flex;
 		justify-content: space-between;
@@ -454,6 +456,7 @@
 	.tab-nav {
 		display: flex;
 		background: white;
+		color: #333;
 		border-bottom: 2px solid #e0e0e0;
 		gap: 0.5rem;
 		padding: 0 1.5rem;
@@ -483,6 +486,7 @@
 	.toolbar {
 		padding: 0.75rem 1.5rem;
 		background: white;
+		color: #333;
 		border-bottom: 1px solid #e0e0e0;
 		display: flex;
 		gap: 0.5rem;
@@ -509,6 +513,7 @@
 		border-top: 1px solid #e0e0e0;
 		padding: 1rem 1.5rem;
 		background: white;
+		color: #333;
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
@@ -604,12 +609,29 @@
 		background: #1a1a1a;
 	}
 
+	:global(.dark-theme) .loading-container,
+	:global(.dark-theme) .error-container {
+		color: #e0e0e0;
+	}
+
+	:global(.dark-theme) .spinner {
+		border-color: #404040;
+		border-top-color: #64b5f6;
+	}
+
+	:global(.dark-theme) .error-banner {
+		background: #3d1f1f;
+		border-color: #5c2e2e;
+		color: #ef9a9a;
+	}
+
 	:global(.dark-theme) .import-header,
 	:global(.dark-theme) .tab-nav,
 	:global(.dark-theme) .toolbar,
 	:global(.dark-theme) .import-footer {
 		background: #2d2d2d;
 		border-color: #404040;
+		color: #e0e0e0;
 	}
 
 	:global(.dark-theme) .import-header h2 {

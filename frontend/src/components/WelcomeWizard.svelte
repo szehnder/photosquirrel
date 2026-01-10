@@ -134,6 +134,7 @@
 
 	.wizard-modal {
 		background: white;
+		color: #333;
 		border-radius: 12px;
 		padding: 32px;
 		max-width: 600px;
@@ -218,7 +219,55 @@
 	.scanning {
 		margin-top: 16px;
 		padding: 16px;
-		background: #f5f5f5;
+		background: #fff9c4;
 		border-radius: 4px;
+		color: #333;
+	}
+
+	/* Dark theme support */
+	:global(.dark-theme) .wizard-modal {
+		background: #2d2d2d;
+		color: #e0e0e0;
+		box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+	}
+
+	:global(.dark-theme) .wizard-step h2 {
+		color: #e0e0e0;
+	}
+
+	:global(.dark-theme) .wizard-step p {
+		color: #d0d0d0;
+	}
+
+	:global(.dark-theme) .wizard-step li {
+		color: #d0d0d0;
+	}
+
+	:global(.dark-theme) .selected-folder {
+		background: #404040;
+		color: #e0e0e0;
+	}
+
+	:global(.dark-theme) .selected-folder code {
+		color: #a0d0ff;
+	}
+
+	:global(.dark-theme) .note {
+		color: #aaa;
+	}
+
+	:global(.dark-theme) .btn-secondary {
+		background: #404040;
+		color: #e0e0e0;
+		border-color: #555;
+	}
+
+	:global(.dark-theme) .btn-secondary:hover {
+		background: #505050;
+	}
+
+	:global(.dark-theme) .scanning {
+		background: #4a4522;
+		color: #fff9c4;
 	}
 </style>

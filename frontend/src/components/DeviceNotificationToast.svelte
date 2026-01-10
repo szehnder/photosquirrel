@@ -46,6 +46,7 @@
 <style>
 	.toast {
 		background: white;
+		color: #333;
 		border-radius: 8px;
 		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 		padding: 16px;
@@ -116,5 +117,28 @@
 			transform: translateY(0);
 			opacity: 1;
 		}
+	}
+
+	/* Dark theme support */
+	:global(.dark-theme) .toast {
+		background: #2d2d2d;
+		color: #e0e0e0;
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+	}
+
+	:global(.dark-theme) .toast-content h4 {
+		color: #e0e0e0;
+	}
+
+	:global(.dark-theme) .toast-content p {
+		color: #aaa;
+	}
+
+	:global(.dark-theme) .btn-icon {
+		color: #aaa;
+	}
+
+	:global(.dark-theme) .btn-icon:hover {
+		color: #e0e0e0;
 	}
 </style>
