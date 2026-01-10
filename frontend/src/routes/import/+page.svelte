@@ -659,6 +659,7 @@
 
 	.results-modal {
 		background: white;
+		color: #333;
 		border-radius: 8px;
 		padding: 2rem;
 		max-width: 500px;
@@ -707,6 +708,7 @@
 	.stat-label {
 		font-size: 0.875rem;
 		color: #666;
+		font-weight: 600;
 	}
 
 	.error-list {
@@ -742,6 +744,7 @@
 	/* Dark theme for modal */
 	:global(.dark-theme) .results-modal {
 		background: #2d2d2d;
+		color: #e0e0e0;
 	}
 
 	:global(.dark-theme) .results-modal h2 {
@@ -750,9 +753,39 @@
 
 	:global(.dark-theme) .result-stat {
 		background: #404040;
+		color: #e0e0e0;
+	}
+
+	:global(.dark-theme) .result-stat.success {
+		background: #2e5c3a;
+		color: #a5d6a7;
+	}
+
+	:global(.dark-theme) .result-stat.skipped {
+		background: #4a4522;
+		color: #fff59d;
+	}
+
+	:global(.dark-theme) .result-stat.error {
+		background: #5c2e2e;
+		color: #ef9a9a;
 	}
 
 	:global(.dark-theme) .stat-label {
-		color: #999;
+		color: #bbb;
+	}
+
+	:global(.dark-theme) .error-list {
+		background: #3d1f1f;
+		border-color: #5c2e2e;
+		color: #ef9a9a;
+	}
+
+	:global(.dark-theme) .error-list h3 {
+		color: #ef9a9a;
+	}
+
+	:global(.dark-theme) .error-list li {
+		color: #ffcdd2;
 	}
 </style>
