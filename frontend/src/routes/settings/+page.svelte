@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { GetBaselineFolder, SetBaselineFolder, GetBaselineScan, SelectDirectory } from '../../../wailsjs/go/app/App';
+	import { GetBaselineFolder, SetBaselineFolder, GetBaselineScan, OpenDirectoryDialog } from '../../../wailsjs/go/app/App';
 
 	let baselineFolder = '';
 	let baselineScan: any = null;
@@ -31,7 +31,7 @@
 
 	async function handleSelectFolder() {
 		try {
-			const folder = await SelectDirectory();
+			const folder = await OpenDirectoryDialog();
 			if (folder) {
 				await setBaseline(folder);
 			}

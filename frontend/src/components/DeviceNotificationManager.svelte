@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { EventsOn, EventsOff } from '../wailsjs/runtime/runtime';
+	import { EventsOn, EventsOff } from '../../wailsjs/runtime/runtime';
 	import DeviceNotificationToast from './DeviceNotificationToast.svelte';
 
 	let devices: any[] = [];

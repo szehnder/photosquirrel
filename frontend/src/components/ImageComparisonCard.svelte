@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
-	import { BrowserOpenURL } from '../wailsjs/runtime/runtime';
+	import { BrowserOpenURL } from '../../wailsjs/runtime/runtime';
 
 	export let decision: any;
 	export let selected: boolean = false;

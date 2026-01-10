@@ -394,6 +394,8 @@ func (a *App) Startup(ctx context.Context) {
 				if event.Type == storage.EventTypeInserted && event.Device.HasImages {
 					// Emit event to frontend
 					runtime.EventsEmit(a.ctx, "storage:device-inserted", event.Device)
+				} else if event.Type == storage.EventTypeRemoved {
+					runtime.EventsEmit(a.ctx, "storage:device-removed", event.Device)
 				}
 			})
 		}
@@ -1805,6 +1807,15 @@ func (a *App) Shutdown(ctx context.Context) {
 		}
 	}
 
+	// Stop device monitor service
+	if a.deviceMonitorService != nil && a.config.StorageMonitoring.Enabled {
+		if err := a.deviceMonitorService.Stop(); err != nil {
+			log.Printf("Error stopping device monitor service: %v", err)
+		} else {
+			log.Println("Device monitor service stopped")
+		}
+	}
+
 	// Stop terminal sessions
 	sessionLock.Lock()
 	for sessionID, session := range sessions {
@@ -2462,6 +2473,10 @@ func (a *App) processImportScan(ctx context.Context, sessionID uint, sourcePath 
 	if err != nil {
 		log.Printf("Import scan failed: %v", err)
 		a.updateImportSessionStatus(ctx, sessionID, "error")
+		runtime.EventsEmit(a.ctx, "import:error", map[string]interface{}{
+			"session_id": sessionID,
+			"error":      err.Error(),
+		})
 		return
 	}
 
@@ -2474,27 +2489,47 @@ func (a *App) processImportScan(ctx context.Context, sessionID uint, sourcePath 
 	session.ScanPassID = &scanPass.ID
 	session.Status = "hashing"
 	a.importSessionDAO.Update(ctx, session)
+	runtime.EventsEmit(a.ctx, "import:progress", map[string]interface{}{
+		"session_id": sessionID,
+		"status":     "hashing",
+		"message":    "Generating image hashes...",
+	})
 
 	// Wait for hash/EXIF processing to complete
 	// This happens via the queue system, so we just need to wait
 	if err := a.waitForScanCompletion(ctx, scanPass.ID); err != nil {
 		log.Printf("Scan completion wait failed: %v", err)
 		a.updateImportSessionStatus(ctx, sessionID, "error")
+		runtime.EventsEmit(a.ctx, "import:error", map[string]interface{}{
+			"session_id": sessionID,
+			"error":      err.Error(),
+		})
 		return
 	}
 
 	// Compare with baseline
 	session.Status = "comparing"
 	a.importSessionDAO.Update(ctx, session)
+	runtime.EventsEmit(a.ctx, "import:progress", map[string]interface{}{
+		"session_id": sessionID,
+		"status":     "comparing",
+		"message":    "Comparing with baseline library...",
+	})
 
 	if err := a.importService.CompareWithBaseline(ctx, sessionID); err != nil {
 		log.Printf("Baseline comparison failed: %v", err)
 		a.updateImportSessionStatus(ctx, sessionID, "error")
+		runtime.EventsEmit(a.ctx, "import:error", map[string]interface{}{
+			"session_id": sessionID,
+			"error":      err.Error(),
+		})
 		return
 	}
 
 	// Emit event to frontend that import is ready for review
-	runtime.EventsEmit(a.ctx, "import:ready", sessionID)
+	runtime.EventsEmit(a.ctx, "import:ready", map[string]interface{}{
+		"session_id": sessionID,
+	})
 }
 
 func (a *App) startImportScan(ctx context.Context, sourcePath string) (*models.ScanPass, error) {
@@ -2511,20 +2546,21 @@ func (a *App) startImportScan(ctx context.Context, sourcePath string) (*models.S
 	}
 
 	// Run finder to discover and process images
-	finderInst := finder.NewFinder(
-		a.config.ConcurrentWorkers,
-		sourcePath,
-		a.config.DistanceThreshold,
-		a.config.HashAlgorithm,
-		a.config.SizeThreshold,
-		db,
-		a.injector,
-	)
-
-	// Start scan with queued processing
+	sizeThreshold := a.config.SizeThreshold
 	go func() {
-		if err := finderInst.RunWithQueuedProcessingForScan(scanPass.ID, sourcePath); err != nil {
+		queueFuncs := finder.QueuedProcessingFunctions{
+			EnqueueHashProcessing:       a.EnqueueHashProcessing,
+			EnqueueExifProcessing:       a.EnqueueExifProcessing,
+			EnqueueComparisonProcessing: a.EnqueueImageComparison,
+		}
+
+		if err := finder.RunWithQueuedProcessingForScan(scanPass.ID, sourcePath, &sizeThreshold, queueFuncs, a.injector); err != nil {
 			log.Printf("Finder error: %v", err)
+			// Mark scan as failed
+			scanPass.Status = "failed"
+			scanPass.ErrorMsg = err.Error()
+			scanPass.FinishedTime = time.Now()
+			db.Save(scanPass)
 		}
 	}()
 

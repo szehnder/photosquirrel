@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
-	import { SetBaselineFolder, SelectDirectory } from '../wailsjs/go/app/App';
+	import { SetBaselineFolder, OpenDirectoryDialog } from '../../wailsjs/go/app/App';
 
 	const dispatch = createEventDispatcher();
 
@@ -9,7 +9,7 @@
 	let isScanning = false;
 
 	async function handleSelectFolder() {
-		const folder = await SelectDirectory();
+		const folder = await OpenDirectoryDialog();
 		if (folder) {
 			baselineFolder = folder;
 		}

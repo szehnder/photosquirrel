@@ -365,23 +365,6 @@ func (s *ExportService) copyFile(src, dst string) error {
 	return os.Chmod(dst, sourceInfo.Mode())
 }
 
-func getUniqueFilename(path string) string {
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		return path
-	}
-
-	dir := filepath.Dir(path)
-	ext := filepath.Ext(path)
-	base := filepath.Base(path[:len(path)-len(ext)])
-
-	for i := 1; ; i++ {
-		newPath := filepath.Join(dir, fmt.Sprintf("%s_%d%s", base, i, ext))
-		if _, err := os.Stat(newPath); os.IsNotExist(err) {
-			return newPath
-		}
-	}
-}
-
 func (s *ExportService) writeMetadata(imagePath string, flagged models.FlaggedImage) error {
 	metadataPath := imagePath + ".metadata.json"
 

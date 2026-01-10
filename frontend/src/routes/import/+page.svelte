@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import {
@@ -10,6 +10,7 @@
 		ExecuteImport,
 		GetBaselineFolder
 	} from '../../../wailsjs/go/app/App';
+	import { EventsOn, EventsOff } from '../../../wailsjs/runtime/runtime';
 	import ImageComparisonCard from '../../components/ImageComparisonCard.svelte';
 
 	let session: any = null;
@@ -20,6 +21,9 @@
 	let loading = true;
 	let error = '';
 	let selectedDecisions = new Set<number>();
+	let loadingMessage = 'Loading import session...';
+	let showImportResults = false;
+	let importResult: any = null;
 
 	// Filtered decision lists
 	$: uniqueDecisions = decisions.filter(
@@ -31,6 +35,11 @@
 	$: exactDuplicates = decisions.filter((d) => d.confidence === 100);
 
 	onMount(async () => {
+		// Listen for import progress events
+		EventsOn('import:progress', handleImportProgress);
+		EventsOn('import:ready', handleImportReady);
+		EventsOn('import:error', handleImportError);
+
 		// Get device path from URL query params
 		const devicePath = $page.url.searchParams.get('device');
 		const sessionId = $page.url.searchParams.get('session');
@@ -48,6 +57,12 @@
 
 		// Load baseline folder for target
 		await loadBaselineFolder();
+	});
+
+	onDestroy(() => {
+		EventsOff('import:progress');
+		EventsOff('import:ready');
+		EventsOff('import:error');
 	});
 
 	async function startImportSession(devicePath: string) {
@@ -97,6 +112,31 @@
 		} catch (err) {
 			// No baseline configured
 			console.log('No baseline folder configured');
+		}
+	}
+
+	function handleImportProgress(data: any) {
+		if (session && data.session_id === session.id) {
+			session.status = data.status;
+			if (data.message) {
+				loadingMessage = data.message;
+			}
+			session = session; // Trigger Svelte reactivity
+		}
+	}
+
+	function handleImportReady(data: any) {
+		if (session && data.session_id === session.id) {
+			session.status = 'ready';
+			loadingMessage = 'Ready for review!';
+			loadDecisions(session.id);
+		}
+	}
+
+	function handleImportError(data: any) {
+		if (session && data.session_id === session.id) {
+			error = data.error || 'Import failed';
+			loading = false;
 		}
 	}
 
@@ -153,12 +193,8 @@
 			}
 
 			const result = await ExecuteImport(session.id, targetFolder);
-			alert(
-				`Import complete!\n\nImported: ${result.imported_count}\nSkipped: ${result.skipped_count}\nErrors: ${result.errors?.length || 0}`
-			);
-
-			// Navigate back to home
-			goto('/');
+			importResult = result;
+			showImportResults = true; // Show modal instead of alert
 		} catch (err) {
 			error = 'Import failed: ' + err;
 		} finally {
@@ -177,7 +213,12 @@
 	{#if loading}
 		<div class="loading-container">
 			<div class="spinner"></div>
-			<p>Loading import session...</p>
+			<p>{loadingMessage}</p>
+			{#if session}
+				<small class="status-detail" style="margin-top: 0.5rem; color: #666;">
+					Status: {session.status}
+				</small>
+			{/if}
 		</div>
 	{:else if error && !session}
 		<div class="error-container">
@@ -263,6 +304,53 @@
 				</button>
 			</div>
 		</footer>
+	{/if}
+
+	{#if showImportResults && importResult}
+		<div class="modal-overlay" on:click={() => goto('/')}>
+			<div class="results-modal" on:click|stopPropagation>
+				<h2>✓ Import Complete!</h2>
+
+				<div class="results-summary">
+					<div class="result-stat success">
+						<div class="stat-value">{importResult.imported_count}</div>
+						<div class="stat-label">Imported</div>
+					</div>
+
+					<div class="result-stat skipped">
+						<div class="stat-value">{importResult.skipped_count}</div>
+						<div class="stat-label">Skipped (Duplicates)</div>
+					</div>
+
+					{#if importResult.errors && importResult.errors.length > 0}
+						<div class="result-stat error">
+							<div class="stat-value">{importResult.errors.length}</div>
+							<div class="stat-label">Errors</div>
+						</div>
+					{/if}
+				</div>
+
+				{#if importResult.errors && importResult.errors.length > 0}
+					<div class="error-list">
+						<h3>Errors:</h3>
+						<ul>
+							{#each importResult.errors as error}
+								<li>{error}</li>
+							{/each}
+						</ul>
+					</div>
+				{/if}
+
+				<div class="modal-actions">
+					<button on:click={() => goto('/settings')} class="btn-secondary">
+						View Baseline Folder
+					</button>
+					<button on:click={() => goto('/')} class="btn-primary">
+						Done
+					</button>
+				</div>
+			</div>
+		</div>
 	{/if}
 </div>
 
@@ -553,5 +641,118 @@
 	:global(.dark-theme) .btn-secondary:hover,
 	:global(.dark-theme) .btn-secondary-small:hover {
 		background: #404040;
+	}
+
+	/* Import Results Modal */
+	.modal-overlay {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background: rgba(0, 0, 0, 0.5);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 1000;
+	}
+
+	.results-modal {
+		background: white;
+		border-radius: 8px;
+		padding: 2rem;
+		max-width: 500px;
+		width: 90%;
+		box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+	}
+
+	.results-modal h2 {
+		margin: 0 0 1.5rem 0;
+		color: #2e7d32;
+		font-size: 1.75rem;
+	}
+
+	.results-summary {
+		display: flex;
+		gap: 1rem;
+		margin-bottom: 1.5rem;
+	}
+
+	.result-stat {
+		flex: 1;
+		text-align: center;
+		padding: 1rem;
+		border-radius: 8px;
+		background: #f5f5f5;
+	}
+
+	.result-stat.success {
+		background: #c8e6c9;
+	}
+
+	.result-stat.skipped {
+		background: #fff9c4;
+	}
+
+	.result-stat.error {
+		background: #ffcdd2;
+	}
+
+	.stat-value {
+		font-size: 2rem;
+		font-weight: 700;
+		margin-bottom: 0.25rem;
+	}
+
+	.stat-label {
+		font-size: 0.875rem;
+		color: #666;
+	}
+
+	.error-list {
+		margin-bottom: 1.5rem;
+		padding: 1rem;
+		background: #fee;
+		border: 1px solid #fcc;
+		border-radius: 4px;
+	}
+
+	.error-list h3 {
+		margin: 0 0 0.5rem 0;
+		font-size: 1rem;
+		color: #c33;
+	}
+
+	.error-list ul {
+		margin: 0;
+		padding-left: 1.5rem;
+	}
+
+	.error-list li {
+		color: #c33;
+		font-size: 0.875rem;
+	}
+
+	.modal-actions {
+		display: flex;
+		gap: 0.75rem;
+		justify-content: flex-end;
+	}
+
+	/* Dark theme for modal */
+	:global(.dark-theme) .results-modal {
+		background: #2d2d2d;
+	}
+
+	:global(.dark-theme) .results-modal h2 {
+		color: #81c784;
+	}
+
+	:global(.dark-theme) .result-stat {
+		background: #404040;
+	}
+
+	:global(.dark-theme) .stat-label {
+		color: #999;
 	}
 </style>
