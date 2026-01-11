@@ -50,6 +50,10 @@ export function EnqueueImageComparison(arg1, arg2, arg3, arg4) {
   return window['go']['app']['App']['EnqueueImageComparison'](arg1, arg2, arg3, arg4);
 }
 
+export function ExecuteImport(arg1, arg2) {
+  return window['go']['app']['App']['ExecuteImport'](arg1, arg2);
+}
+
 export function ExecuteTerminalCommand(arg1) {
   return window['go']['app']['App']['ExecuteTerminalCommand'](arg1);
 }
@@ -62,12 +66,28 @@ export function ExportFlaggedImagesToDefault(arg1) {
   return window['go']['app']['App']['ExportFlaggedImagesToDefault'](arg1);
 }
 
+export function ExportImagesWithDeduplication(arg1, arg2, arg3) {
+  return window['go']['app']['App']['ExportImagesWithDeduplication'](arg1, arg2, arg3);
+}
+
 export function FlagImage(arg1, arg2, arg3) {
   return window['go']['app']['App']['FlagImage'](arg1, arg2, arg3);
 }
 
 export function GetActiveScan() {
   return window['go']['app']['App']['GetActiveScan']();
+}
+
+export function GetAppSettings() {
+  return window['go']['app']['App']['GetAppSettings']();
+}
+
+export function GetBaselineFolder() {
+  return window['go']['app']['App']['GetBaselineFolder']();
+}
+
+export function GetBaselineScan() {
+  return window['go']['app']['App']['GetBaselineScan']();
 }
 
 export function GetClassificationConfig() {
@@ -110,6 +130,18 @@ export function GetDuplicateClustersWithFilter(arg1, arg2) {
   return window['go']['app']['App']['GetDuplicateClustersWithFilter'](arg1, arg2);
 }
 
+export function GetExportHistory(arg1) {
+  return window['go']['app']['App']['GetExportHistory'](arg1);
+}
+
+export function GetExportSession(arg1) {
+  return window['go']['app']['App']['GetExportSession'](arg1);
+}
+
+export function GetExternalDevices() {
+  return window['go']['app']['App']['GetExternalDevices']();
+}
+
 export function GetFlaggedImageDetails(arg1) {
   return window['go']['app']['App']['GetFlaggedImageDetails'](arg1);
 }
@@ -130,6 +162,14 @@ export function GetImageThumbnail(arg1) {
   return window['go']['app']['App']['GetImageThumbnail'](arg1);
 }
 
+export function GetImportDecisions(arg1) {
+  return window['go']['app']['App']['GetImportDecisions'](arg1);
+}
+
+export function GetImportSession(arg1) {
+  return window['go']['app']['App']['GetImportSession'](arg1);
+}
+
 export function GetOrderedQueueInfo() {
   return window['go']['app']['App']['GetOrderedQueueInfo']();
 }
@@ -148,6 +188,10 @@ export function GetQueueMetrics() {
 
 export function GetQueueStatus() {
   return window['go']['app']['App']['GetQueueStatus']();
+}
+
+export function GetRecentExportSessions(arg1) {
+  return window['go']['app']['App']['GetRecentExportSessions'](arg1);
 }
 
 export function GetRecommendedCPUCommand() {
@@ -210,6 +254,10 @@ export function PerformDataReset(arg1) {
   return window['go']['app']['App']['PerformDataReset'](arg1);
 }
 
+export function PreviewExport(arg1, arg2) {
+  return window['go']['app']['App']['PreviewExport'](arg1, arg2);
+}
+
 export function ReadFixedTerminalOutput(arg1) {
   return window['go']['app']['App']['ReadFixedTerminalOutput'](arg1);
 }
@@ -230,6 +278,10 @@ export function SendFixedTerminalInput(arg1, arg2) {
   return window['go']['app']['App']['SendFixedTerminalInput'](arg1, arg2);
 }
 
+export function SetBaselineFolder(arg1) {
+  return window['go']['app']['App']['SetBaselineFolder'](arg1);
+}
+
 export function SetDefaultExportPath(arg1) {
   return window['go']['app']['App']['SetDefaultExportPath'](arg1);
 }
@@ -244,6 +296,10 @@ export function Shutdown(arg1) {
 
 export function StartFixedTerminalSession(arg1) {
   return window['go']['app']['App']['StartFixedTerminalSession'](arg1);
+}
+
+export function StartImportFromDevice(arg1) {
+  return window['go']['app']['App']['StartImportFromDevice'](arg1);
 }
 
 export function StartIncrementalScan(arg1, arg2) {
@@ -270,10 +326,18 @@ export function UnflagImage(arg1) {
   return window['go']['app']['App']['UnflagImage'](arg1);
 }
 
+export function UpdateAppSettings(arg1) {
+  return window['go']['app']['App']['UpdateAppSettings'](arg1);
+}
+
 export function UpdateFlaggedImageNotes(arg1, arg2) {
   return window['go']['app']['App']['UpdateFlaggedImageNotes'](arg1, arg2);
 }
 
 export function UpdateFlaggedImageTags(arg1, arg2) {
   return window['go']['app']['App']['UpdateFlaggedImageTags'](arg1, arg2);
+}
+
+export function UpdateImportDecision(arg1, arg2, arg3) {
+  return window['go']['app']['App']['UpdateImportDecision'](arg1, arg2, arg3);
 }

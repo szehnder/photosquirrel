@@ -4,6 +4,7 @@ import {services} from '../models';
 import {models} from '../models';
 import {app} from '../models';
 import {database} from '../models';
+import {storage} from '../models';
 import {queue} from '../models';
 import {context} from '../models';
 
@@ -31,15 +32,25 @@ export function EnqueueImageClassification(arg1:number,arg2:number,arg3:string,a
 
 export function EnqueueImageComparison(arg1:number,arg2:number,arg3:string,arg4:number):Promise<void>;
 
+export function ExecuteImport(arg1:number,arg2:string):Promise<services.ImportResult>;
+
 export function ExecuteTerminalCommand(arg1:string):Promise<string>;
 
 export function ExportFlaggedImages(arg1:string,arg2:boolean,arg3:boolean):Promise<Array<services.ExportResult>>;
 
 export function ExportFlaggedImagesToDefault(arg1:boolean):Promise<Array<services.ExportResult>>;
 
+export function ExportImagesWithDeduplication(arg1:Array<number>,arg2:string,arg3:boolean):Promise<services.ExportSessionResult>;
+
 export function FlagImage(arg1:number,arg2:string,arg3:Array<string>):Promise<models.FlaggedImage>;
 
 export function GetActiveScan():Promise<models.ScanPass>;
+
+export function GetAppSettings():Promise<models.AppSettings>;
+
+export function GetBaselineFolder():Promise<string>;
+
+export function GetBaselineScan():Promise<models.BaselineScan>;
 
 export function GetClassificationConfig():Promise<models.ClassificationConfig>;
 
@@ -61,6 +72,12 @@ export function GetDuplicateClusters(arg1:number):Promise<Array<app.ClusterSumma
 
 export function GetDuplicateClustersWithFilter(arg1:number,arg2:boolean):Promise<Array<app.ClusterSummary>>;
 
+export function GetExportHistory(arg1:number):Promise<Array<models.ExportHistory>>;
+
+export function GetExportSession(arg1:number):Promise<models.ExportSession>;
+
+export function GetExternalDevices():Promise<Array<storage.Device>>;
+
 export function GetFlaggedImageDetails(arg1:number):Promise<models.FlaggedImage>;
 
 export function GetFlaggedImages():Promise<Array<models.FlaggedImage>>;
@@ -71,6 +88,10 @@ export function GetImageClassification(arg1:number):Promise<string>;
 
 export function GetImageThumbnail(arg1:number):Promise<string>;
 
+export function GetImportDecisions(arg1:number):Promise<Array<models.ImportDecision>>;
+
+export function GetImportSession(arg1:number):Promise<models.ImportSession>;
+
 export function GetOrderedQueueInfo():Promise<Array<app.QueueInfo>>;
 
 export function GetPotentialMatches(arg1:number):Promise<Array<models.PotentialMatchDetails>>;
@@ -80,6 +101,8 @@ export function GetPotentialMatchesWithFilter(arg1:number,arg2:boolean):Promise<
 export function GetQueueMetrics():Promise<Record<string, queue.QueueMetrics>>;
 
 export function GetQueueStatus():Promise<Record<string, boolean>>;
+
+export function GetRecentExportSessions(arg1:number):Promise<Array<models.ExportSession>>;
 
 export function GetRecommendedCPUCommand():Promise<string>;
 
@@ -111,6 +134,8 @@ export function OpenDirectoryDialog():Promise<string>;
 
 export function PerformDataReset(arg1:database.ResetOptions):Promise<void>;
 
+export function PreviewExport(arg1:Array<number>,arg2:string):Promise<Array<services.ExportPreview>>;
+
 export function ReadFixedTerminalOutput(arg1:string):Promise<string>;
 
 export function SaveClassificationConfig(arg1:models.ClassificationConfig):Promise<void>;
@@ -121,6 +146,8 @@ export function ScaleQueueWorkers(arg1:string,arg2:number):Promise<void>;
 
 export function SendFixedTerminalInput(arg1:string,arg2:string):Promise<void>;
 
+export function SetBaselineFolder(arg1:string):Promise<void>;
+
 export function SetDefaultExportPath(arg1:string):Promise<void>;
 
 export function SetQueueWorkerCount(arg1:string,arg2:number):Promise<void>;
@@ -128,6 +155,8 @@ export function SetQueueWorkerCount(arg1:string,arg2:number):Promise<void>;
 export function Shutdown(arg1:context.Context):Promise<void>;
 
 export function StartFixedTerminalSession(arg1:string):Promise<string>;
+
+export function StartImportFromDevice(arg1:string):Promise<models.ImportSession>;
 
 export function StartIncrementalScan(arg1:string,arg2:models.ScanOptions):Promise<void>;
 
@@ -141,6 +170,10 @@ export function TestClassificationConnection():Promise<void>;
 
 export function UnflagImage(arg1:number):Promise<void>;
 
+export function UpdateAppSettings(arg1:Record<string, any>):Promise<void>;
+
 export function UpdateFlaggedImageNotes(arg1:number,arg2:string):Promise<void>;
 
 export function UpdateFlaggedImageTags(arg1:number,arg2:Array<string>):Promise<void>;
+
+export function UpdateImportDecision(arg1:number,arg2:string,arg3:string):Promise<void>;

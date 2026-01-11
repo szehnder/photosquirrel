@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
+	import { browser } from '$app/environment';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import {
@@ -36,9 +37,11 @@
 
 	onMount(async () => {
 		// Listen for import progress events
-		EventsOn('import:progress', handleImportProgress);
-		EventsOn('import:ready', handleImportReady);
-		EventsOn('import:error', handleImportError);
+		if (browser) {
+			EventsOn('import:progress', handleImportProgress);
+			EventsOn('import:ready', handleImportReady);
+			EventsOn('import:error', handleImportError);
+		}
 
 		// Get device path from URL query params
 		const devicePath = $page.url.searchParams.get('device');
@@ -60,9 +63,11 @@
 	});
 
 	onDestroy(() => {
-		EventsOff('import:progress');
-		EventsOff('import:ready');
-		EventsOff('import:error');
+		if (browser) {
+			EventsOff('import:progress');
+			EventsOff('import:ready');
+			EventsOff('import:error');
+		}
 	});
 
 	async function startImportSession(devicePath: string) {

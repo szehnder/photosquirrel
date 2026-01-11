@@ -1,18 +1,23 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
+	import { browser } from '$app/environment';
 	import { EventsOn, EventsOff } from '../../wailsjs/runtime/runtime';
 	import DeviceNotificationToast from './DeviceNotificationToast.svelte';
 
 	let devices: any[] = [];
 
 	onMount(() => {
-		EventsOn('storage:device-inserted', handleDeviceInserted);
-		EventsOn('storage:device-removed', handleDeviceRemoved);
+		if (browser) {
+			EventsOn('storage:device-inserted', handleDeviceInserted);
+			EventsOn('storage:device-removed', handleDeviceRemoved);
+		}
 	});
 
 	onDestroy(() => {
-		EventsOff('storage:device-inserted');
-		EventsOff('storage:device-removed');
+		if (browser) {
+			EventsOff('storage:device-inserted');
+			EventsOff('storage:device-removed');
+		}
 	});
 
 	function handleDeviceInserted(device: any) {
