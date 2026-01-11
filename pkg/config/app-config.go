@@ -408,6 +408,11 @@ func SetupSQLiteDB(injector *do.Injector) (*gorm.DB, error) {
 	sqlDB.SetMaxOpenConns(1)
 	sqlDB.SetMaxIdleConns(1)
 
+	// Initialize SQLite schema (creates tables and applies migrations)
+	if err := sqlitedao.InitializeSQLiteSchema(db); err != nil {
+		return nil, fmt.Errorf("failed to initialize SQLite schema: %w", err)
+	}
+
 	// Initialize migration system and run migrations
 	dataPath := filepath.Dir(c.SQLite.DatabasePath)
 	migrationManager, err := database.NewMigrationManager(db, dataPath)

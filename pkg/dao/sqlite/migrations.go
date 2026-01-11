@@ -427,7 +427,7 @@ func RunSQLiteMigrations(db *gorm.DB) error {
 
 func createMigrationsTable(db *sql.DB) error {
 	query := `
-		CREATE TABLE IF NOT EXISTS schema_migrations (
+		CREATE TABLE IF NOT EXISTS dao_schema_migrations (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			filename TEXT UNIQUE NOT NULL,
 			applied_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -439,7 +439,7 @@ func createMigrationsTable(db *sql.DB) error {
 
 func isMigrationApplied(db *sql.DB, filename string) (bool, error) {
 	var count int
-	err := db.QueryRow("SELECT COUNT(*) FROM schema_migrations WHERE filename = ?", filename).Scan(&count)
+	err := db.QueryRow("SELECT COUNT(*) FROM dao_schema_migrations WHERE filename = ?", filename).Scan(&count)
 	if err != nil {
 		return false, err
 	}
@@ -495,6 +495,6 @@ func applySchemaFromString(db *sql.DB, schema string) error {
 }
 
 func markMigrationApplied(db *sql.DB, filename string) error {
-	_, err := db.Exec("INSERT INTO schema_migrations (filename) VALUES (?)", filename)
+	_, err := db.Exec("INSERT INTO dao_schema_migrations (filename) VALUES (?)", filename)
 	return err
 }
