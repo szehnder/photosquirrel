@@ -335,6 +335,9 @@
             // showClusterDetails = true;
         } catch (e) {
             console.error('Error loading cluster details:', e);
+            // Clear selection on error (cluster might have been deleted)
+            selectedCluster = null;
+            clusterDetails = null;
             toastMessage = 'Failed to load cluster details: ' + (e instanceof Error ? e.message : String(e));
             toastType = 'error';
             showToast = true;
@@ -435,14 +438,14 @@
             toastType = 'success';
             showToast = true;
 
-            // Refresh clusters without closing detail view
+            // Clear cluster details BEFORE reloading to prevent race conditions
+            clusterDetails = null;
+            selectedCluster = null;
+
+            // Refresh clusters
             if (selectedScan) {
                 await loadScanClusters(selectedScan.id);
             }
-
-            // Clear cluster details to show the next cluster
-            clusterDetails = null;
-            selectedCluster = null;
         } catch (e) {
             console.error('Error archiving cluster:', e);
             toastMessage = 'Failed to archive duplicates: ' + (e instanceof Error ? e.message : String(e));
