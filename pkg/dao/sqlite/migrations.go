@@ -226,6 +226,26 @@ ALTER TABLE image_files ADD COLUMN is_baseline BOOLEAN DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_image_files_baseline ON image_files(is_baseline) WHERE is_baseline = 1;
 `
 
+// App settings migration for application configuration
+const appSettingsMigrationSchema = `
+-- App Settings table for application configuration
+CREATE TABLE IF NOT EXISTS app_settings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    concurrent_workers INTEGER DEFAULT 4,
+    distance_threshold INTEGER DEFAULT 5,
+    size_threshold INTEGER DEFAULT 100000,
+    hash_algorithm TEXT DEFAULT 'average',
+    log_level TEXT DEFAULT 'info',
+    log_path TEXT DEFAULT 'logs',
+    default_flagged_export_path TEXT DEFAULT './flagged_exports'
+);
+
+-- Insert default settings if none exist
+INSERT OR IGNORE INTO app_settings (id) VALUES (1);
+`
+
 // Export history migration for tracking exports and preventing duplicates
 const exportHistoryMigrationSchema = `
 -- Export tracking tables for duplicate prevention
@@ -419,6 +439,20 @@ func RunSQLiteMigrations(db *gorm.DB) error {
 
 		if err := markMigrationApplied(sqlDB, "004_export_history"); err != nil {
 			return fmt.Errorf("failed to mark export history schema as applied: %w", err)
+		}
+	}
+
+	// Apply app settings migration
+	if applied, err := isMigrationApplied(sqlDB, "005_app_settings"); err != nil {
+		return fmt.Errorf("failed to check if app settings schema is applied: %w", err)
+	} else if !applied {
+		fmt.Println("Applying app settings schema...")
+		if err := applySchemaFromString(sqlDB, appSettingsMigrationSchema); err != nil {
+			return fmt.Errorf("failed to apply app settings schema: %w", err)
+		}
+
+		if err := markMigrationApplied(sqlDB, "005_app_settings"); err != nil {
+			return fmt.Errorf("failed to mark app settings schema as applied: %w", err)
 		}
 	}
 
