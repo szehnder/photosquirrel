@@ -99,6 +99,20 @@ func runQueuedProcessingForScan(scanID uint, folder string, sizeThreshold *int, 
 		}
 	}
 
+	// Handle empty scan - no images found
+	if len(images) == 0 {
+		scan.Status = "completed"
+		scan.CurrentStep = "Completed (no images found)"
+		finishedTime := time.Now()
+		scan.FinishedTime = finishedTime
+		scan.Duration = int64(finishedTime.Sub(scan.StartTime).Seconds())
+		if err := db.Save(&scan).Error; err != nil {
+			return fmt.Errorf("Error updating scan pass: %w", err)
+		}
+		fmt.Printf("Scan completed with no images found in folder: %s\n", folder)
+		return nil
+	}
+
 	// Check if we're in test mode - either queues disabled in config or queue manager not initialized
 	fmt.Printf("DEBUG: Queue.Enabled = %v\n", conf.Queue.Enabled)
 	isTestMode := !conf.Queue.Enabled
