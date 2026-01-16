@@ -107,9 +107,13 @@ func (d *FlaggedImageDAO) GetFlaggedImage(imageFileID uint) (*models.FlaggedImag
 }
 
 // GetAllFlaggedImages retrieves all flagged images with their associated image files
+// Only returns images that have NOT been imported to baseline yet
 func (d *FlaggedImageDAO) GetAllFlaggedImages() ([]models.FlaggedImage, error) {
 	var flagged []models.FlaggedImage
-	if err := d.db.Preload("ImageFile").Order("flagged_at DESC").Find(&flagged).Error; err != nil {
+	if err := d.db.Preload("ImageFile").
+		Where("imported_to_baseline_at IS NULL").
+		Order("flagged_at DESC").
+		Find(&flagged).Error; err != nil {
 		return nil, fmt.Errorf("failed to get all flagged images: %w", err)
 	}
 	return flagged, nil

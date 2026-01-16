@@ -159,10 +159,16 @@
 		try {
 			const result = await ImportFlaggedImagesToBaseline();
 
+			// Build success message
+			let message = `Successfully imported ${result.imported_count} image${result.imported_count !== 1 ? 's' : ''} to baseline`;
+			if (result.skipped_count > 0) {
+				message += ` (${result.skipped_count} already imported)`;
+			}
+
 			// Show success toast
 			window.dispatchEvent(new CustomEvent('showToast', {
 				detail: {
-					message: `Successfully imported ${result.imported_count} image${result.imported_count !== 1 ? 's' : ''} to baseline`,
+					message: message,
 					type: 'success'
 				}
 			}));
@@ -178,7 +184,7 @@
 				}));
 			}
 
-			// Reload flagged images list
+			// Reload flagged images list to remove imported ones
 			await loadFlaggedImages();
 			selectedImages = new Set();
 		} catch (err) {
