@@ -10,6 +10,7 @@
     import FlaggedImagesModal from '../components/FlaggedImagesModal.svelte';
     import WelcomeWizard from '../components/WelcomeWizard.svelte';
     import DeviceNotificationManager from '../components/DeviceNotificationManager.svelte';
+    import Toast from '../components/Toast.svelte';
     import { StartScan, GetScanPasses, GetAppSettings, UpdateAppSettings } from '../../wailsjs/go/app/App.js';
     import logo from '../assets/symbol.png';
     import headerBg from '../assets/header-background.png';
@@ -23,6 +24,11 @@
     let recentScans = [];
     let flaggedCountBadge;
     let showWelcomeWizard = false;
+
+    // Toast state
+    let toastMessage = '';
+    let toastType: 'success' | 'error' | 'info' = 'success';
+    let showToast = false;
 
     onMount(async () => {
         // Check for saved theme preference or system preference
@@ -50,12 +56,21 @@
         };
         window.addEventListener('openScanModal', handleOpenScanModal);
 
+        // Listen for toast events
+        const handleShowToast = (event: CustomEvent) => {
+            toastMessage = event.detail.message;
+            toastType = event.detail.type || 'success';
+            showToast = true;
+        };
+        window.addEventListener('showToast', handleShowToast as EventListener);
+
         // Add click outside listener for dropdown
         document.addEventListener('click', handleClickOutside);
 
         // Cleanup event listeners on unmount
         return () => {
             window.removeEventListener('openScanModal', handleOpenScanModal);
+            window.removeEventListener('showToast', handleShowToast as EventListener);
             document.removeEventListener('click', handleClickOutside);
         };
     });
@@ -330,6 +345,9 @@
 
 <!-- Test Runner (only shows in test mode) -->
 <TestRunner />
+
+<!-- Global Toast Notifications -->
+<Toast bind:show={showToast} message={toastMessage} type={toastType} />
 
 <style>
     :global(:root) {
