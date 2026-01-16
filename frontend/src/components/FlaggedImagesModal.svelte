@@ -1,17 +1,16 @@
 <script lang="ts">
-	import { GetFlaggedImages, UpdateFlaggedImageNotes, GetImageThumbnail, FlagImage } from '../../wailsjs/go/app/App';
+	import { GetFlaggedImages, UpdateFlaggedImageNotes, GetImageThumbnail, FlagImage, ImportFlaggedImagesToBaseline, GetBaselineFolder } from '../../wailsjs/go/app/App';
 	import { models } from '../../wailsjs/go/models';
 	import FlagButton from './FlagButton.svelte';
-	import ExportDialog from './ExportDialog.svelte';
 
 	let { isOpen = $bindable(false) } = $props();
 
 	let flaggedImages = $state<models.FlaggedImage[]>([]);
 	let isLoading = $state(false);
 	let selectedImages = $state<Set<number>>(new Set());
-	let showExportDialog = $state(false);
 	let editingNotes = $state<Map<number, string>>(new Map());
 	let thumbnails = $state<Map<number, string>>(new Map());
+	let baselineConfigured = $state(false);
 
 	// Detail view state
 	let selectedImageForDetail = $state<models.FlaggedImage | null>(null);
@@ -28,7 +27,7 @@
 			flaggedImages = await GetFlaggedImages();
 			await loadThumbnails();
 		} catch (err) {
-			console.error('Failed to load favorited images:', err);
+			console.error('Failed to load favorite images:', err);
 		} finally {
 			isLoading = false;
 		}
@@ -79,7 +78,7 @@
 		}
 	}
 
-	function handleUnfavorited(event: CustomEvent) {
+	function handleUnfavorite(event: CustomEvent) {
 		const { imageFileId } = event.detail;
 
 		// Store the removed image for undo
@@ -145,23 +144,54 @@
 		}
 	}
 
-	function openExportDialog() {
-		showExportDialog = true;
-	}
+	async function importToBaseline() {
+		if (!baselineConfigured) {
+			window.dispatchEvent(new CustomEvent('showToast', {
+				detail: {
+					message: 'Baseline folder not configured. Set up in Settings.',
+					type: 'error'
+				}
+			}));
+			return;
+		}
 
-	function handleExportComplete(event: CustomEvent) {
-		showExportDialog = false;
-		const { successCount, exportPath } = event.detail;
+		isLoading = true;
+		try {
+			const result = await ImportFlaggedImagesToBaseline();
 
-		loadFlaggedImages();
-		selectedImages = new Set();
+			// Show success toast
+			window.dispatchEvent(new CustomEvent('showToast', {
+				detail: {
+					message: `Successfully imported ${result.imported_count} image${result.imported_count !== 1 ? 's' : ''} to baseline`,
+					type: 'success'
+				}
+			}));
 
-		window.dispatchEvent(new CustomEvent('showToast', {
-			detail: {
-				message: `Successfully exported ${successCount} image${successCount !== 1 ? 's' : ''} to ${exportPath}`,
-				type: 'success'
+			// Show errors if any
+			if (result.errors && result.errors.length > 0) {
+				console.error('Import errors:', result.errors);
+				window.dispatchEvent(new CustomEvent('showToast', {
+					detail: {
+						message: `Import completed with ${result.errors.length} error(s). Check console for details.`,
+						type: 'warning'
+					}
+				}));
 			}
-		}));
+
+			// Reload flagged images list
+			await loadFlaggedImages();
+			selectedImages = new Set();
+		} catch (err) {
+			console.error('Import failed:', err);
+			window.dispatchEvent(new CustomEvent('showToast', {
+				detail: {
+					message: `Import failed: ${err}`,
+					type: 'error'
+				}
+			}));
+		} finally {
+			isLoading = false;
+		}
 	}
 
 	function handleClose() {
@@ -187,12 +217,22 @@
 		return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
 	}
 
-	// Load images when modal opens
+	// Load images and check baseline when modal opens
 	$effect(() => {
 		if (isOpen) {
 			loadFlaggedImages();
+			checkBaselineConfiguration();
 		}
 	});
+
+	async function checkBaselineConfiguration() {
+		try {
+			const folder = await GetBaselineFolder();
+			baselineConfigured = !!folder;
+		} catch (err) {
+			baselineConfigured = false;
+		}
+	}
 </script>
 
 {#if isOpen}
@@ -214,12 +254,23 @@
 
 				<button
 					class="btn-primary"
-					onclick={openExportDialog}
-					disabled={flaggedImages.length === 0}
+					onclick={importToBaseline}
+					disabled={flaggedImages.length === 0 || !baselineConfigured || isLoading}
 				>
-					Export Images ({selectedImages.size > 0 ? selectedImages.size : 'All'})
+					<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+						<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+						<polyline points="7 10 12 15 17 10" />
+						<line x1="12" y1="15" x2="12" y2="3" />
+					</svg>
+					Import to Baseline ({flaggedImages.length})
 				</button>
 			</div>
+
+			{#if !baselineConfigured}
+			<div class="warning-banner">
+				⚠️ Baseline folder not configured. Set up in Settings to import flagged images.
+			</div>
+			{/if}
 		{:else}
 			<!-- Detail View Header -->
 			<div class="modal-header detail-header">
@@ -265,7 +316,7 @@
 								imageFileId={selectedImageForDetail.image_file_id}
 								initialFlagged={true}
 								size="lg"
-								on:unfavorited={handleUnfavorited}
+								on:unfavorited={handleUnfavorite}
 							/>
 						</div>
 					</div>
@@ -299,7 +350,7 @@
 								</div>
 								<div class="info-item">
 									<span class="info-label">Added to Favorites:</span>
-									<span class="info-value favorited-date">
+									<span class="info-value favorite-date">
 										{new Date(selectedImageForDetail.flagged_at).toLocaleString()}
 									</span>
 								</div>
@@ -347,7 +398,7 @@
 										imageFileId={flagged.image_file_id}
 										initialFlagged={true}
 										size="md"
-										on:unfavorited={handleUnfavorited}
+										on:unfavorited={handleUnfavorite}
 									/>
 								</div>
 							</div>
@@ -420,14 +471,6 @@
 		{/if}
 	</div>
 </div>
-{/if}
-
-{#if showExportDialog}
-	<ExportDialog
-		bind:isOpen={showExportDialog}
-		selectedImageIds={selectedImages.size > 0 ? Array.from(selectedImages) : null}
-		on:complete={handleExportComplete}
-	/>
 {/if}
 
 <style>
@@ -555,6 +598,31 @@
 
 	:global(.dark-theme) .selection-count {
 		color: #9ca3af;
+	}
+
+	.warning-banner {
+		padding: 1rem 1.5rem;
+		background-color: #fef3c7;
+		color: #92400e;
+		border-bottom: 1px solid #fbbf24;
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-weight: 500;
+	}
+
+	:global(.dark-theme) .warning-banner {
+		background-color: #78350f;
+		color: #fef3c7;
+		border-bottom-color: #b45309;
+	}
+
+	.icon {
+		width: 1rem;
+		height: 1rem;
+		display: inline-block;
+		vertical-align: middle;
+		margin-right: 0.25rem;
 	}
 
 	.modal-body {
@@ -849,7 +917,7 @@
 		color: #9ca3af;
 	}
 
-	.favorited-date {
+	.favorite-date {
 		color: #fbbf24;
 		font-weight: 500;
 	}

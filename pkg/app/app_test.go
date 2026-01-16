@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -133,6 +135,24 @@ func (m *mockImageFileDAO) Update(image *models.ImageFile) error {
 	return nil
 }
 
+func (m *mockImageFileDAO) MarkAsBaseline(ctx context.Context, scanPassID uint) error {
+	return nil
+}
+
+func (m *mockImageFileDAO) GetByHashInFolder(ctx context.Context, hash string, folderPath string) ([]models.ImageFile, error) {
+	if m.findError != nil {
+		return nil, m.findError
+	}
+	var result []models.ImageFile
+	for _, img := range m.images {
+		// Compare hash as string and check if file path starts with folder path
+		if img.ImageHash.String() == hash && strings.HasPrefix(img.FilePath, folderPath) {
+			result = append(result, img)
+		}
+	}
+	return result, nil
+}
+
 type mockFolderScanHistoryDAO struct {
 	history   *models.FolderScanHistory
 	findError error
@@ -153,6 +173,269 @@ func (m *mockFolderScanHistoryDAO) CreateOrUpdate(history *models.FolderScanHist
 func (m *mockFolderScanHistoryDAO) Delete(folderPath string) error {
 	m.history = nil
 	return nil
+}
+
+type mockBaselineScanDAO struct {
+	scans     []*models.BaselineScan
+	findError error
+}
+
+func (m *mockBaselineScanDAO) Create(ctx context.Context, baseline *models.BaselineScan) error {
+	m.scans = append(m.scans, baseline)
+	return nil
+}
+
+func (m *mockBaselineScanDAO) GetByID(ctx context.Context, id uint) (*models.BaselineScan, error) {
+	if m.findError != nil {
+		return nil, m.findError
+	}
+	for _, scan := range m.scans {
+		if scan.ID == id {
+			return scan, nil
+		}
+	}
+	return nil, gorm.ErrRecordNotFound
+}
+
+func (m *mockBaselineScanDAO) GetEnabled(ctx context.Context) (*models.BaselineScan, error) {
+	if m.findError != nil {
+		return nil, m.findError
+	}
+	for _, scan := range m.scans {
+		if scan.Enabled {
+			return scan, nil
+		}
+	}
+	return nil, gorm.ErrRecordNotFound
+}
+
+func (m *mockBaselineScanDAO) SetEnabled(ctx context.Context, id uint, enabled bool) error {
+	for _, scan := range m.scans {
+		if scan.ID == id {
+			scan.Enabled = enabled
+			return nil
+		}
+	}
+	return gorm.ErrRecordNotFound
+}
+
+func (m *mockBaselineScanDAO) List(ctx context.Context) ([]*models.BaselineScan, error) {
+	if m.findError != nil {
+		return nil, m.findError
+	}
+	return m.scans, nil
+}
+
+func (m *mockBaselineScanDAO) Delete(ctx context.Context, id uint) error {
+	for i, scan := range m.scans {
+		if scan.ID == id {
+			m.scans = append(m.scans[:i], m.scans[i+1:]...)
+			return nil
+		}
+	}
+	return gorm.ErrRecordNotFound
+}
+
+type mockImportSessionDAO struct {
+	sessions  []*models.ImportSession
+	findError error
+}
+
+func (m *mockImportSessionDAO) Create(ctx context.Context, session *models.ImportSession) error {
+	m.sessions = append(m.sessions, session)
+	return nil
+}
+
+func (m *mockImportSessionDAO) GetByID(ctx context.Context, id uint) (*models.ImportSession, error) {
+	if m.findError != nil {
+		return nil, m.findError
+	}
+	for _, session := range m.sessions {
+		if session.ID == id {
+			return session, nil
+		}
+	}
+	return nil, gorm.ErrRecordNotFound
+}
+
+func (m *mockImportSessionDAO) Update(ctx context.Context, session *models.ImportSession) error {
+	for i, s := range m.sessions {
+		if s.ID == session.ID {
+			m.sessions[i] = session
+			return nil
+		}
+	}
+	return gorm.ErrRecordNotFound
+}
+
+func (m *mockImportSessionDAO) List(ctx context.Context, limit int) ([]*models.ImportSession, error) {
+	if m.findError != nil {
+		return nil, m.findError
+	}
+	return m.sessions, nil
+}
+
+func (m *mockImportSessionDAO) Delete(ctx context.Context, id uint) error {
+	for i, session := range m.sessions {
+		if session.ID == id {
+			m.sessions = append(m.sessions[:i], m.sessions[i+1:]...)
+			return nil
+		}
+	}
+	return gorm.ErrRecordNotFound
+}
+
+type mockImportDecisionDAO struct {
+	decisions []*models.ImportDecision
+	findError error
+}
+
+func (m *mockImportDecisionDAO) Create(ctx context.Context, decision *models.ImportDecision) error {
+	m.decisions = append(m.decisions, decision)
+	return nil
+}
+
+func (m *mockImportDecisionDAO) CreateBatch(ctx context.Context, decisions []*models.ImportDecision) error {
+	m.decisions = append(m.decisions, decisions...)
+	return nil
+}
+
+func (m *mockImportDecisionDAO) GetByID(ctx context.Context, id uint) (*models.ImportDecision, error) {
+	if m.findError != nil {
+		return nil, m.findError
+	}
+	for _, decision := range m.decisions {
+		if decision.ID == id {
+			return decision, nil
+		}
+	}
+	return nil, gorm.ErrRecordNotFound
+}
+
+func (m *mockImportDecisionDAO) GetBySessionID(ctx context.Context, sessionID uint) ([]*models.ImportDecision, error) {
+	if m.findError != nil {
+		return nil, m.findError
+	}
+	var result []*models.ImportDecision
+	for _, decision := range m.decisions {
+		if decision.ImportSessionID == sessionID {
+			result = append(result, decision)
+		}
+	}
+	return result, nil
+}
+
+func (m *mockImportDecisionDAO) Update(ctx context.Context, decision *models.ImportDecision) error {
+	for i, d := range m.decisions {
+		if d.ID == decision.ID {
+			m.decisions[i] = decision
+			return nil
+		}
+	}
+	return gorm.ErrRecordNotFound
+}
+
+func (m *mockImportDecisionDAO) GetPendingCount(ctx context.Context, sessionID uint) (int, error) {
+	if m.findError != nil {
+		return 0, m.findError
+	}
+	count := 0
+	for _, decision := range m.decisions {
+		if decision.ImportSessionID == sessionID && decision.Decision == "pending" {
+			count++
+		}
+	}
+	return count, nil
+}
+
+type mockFlaggedImageDAO struct {
+	flaggedImages map[uint]*models.FlaggedImage
+	findError     error
+}
+
+func (m *mockFlaggedImageDAO) FlagImage(imageFileID uint, notes string, tags []string) (*models.FlaggedImage, error) {
+	if m.flaggedImages == nil {
+		m.flaggedImages = make(map[uint]*models.FlaggedImage)
+	}
+	// Convert tags slice to JSON string
+	tagsJSON := "[]"
+	if len(tags) > 0 {
+		bytes, _ := json.Marshal(tags)
+		tagsJSON = string(bytes)
+	}
+	flagged := &models.FlaggedImage{
+		ImageFileID: imageFileID,
+		Notes:       notes,
+		Tags:        tagsJSON,
+	}
+	m.flaggedImages[imageFileID] = flagged
+	return flagged, nil
+}
+
+func (m *mockFlaggedImageDAO) UnflagImage(imageFileID uint) error {
+	delete(m.flaggedImages, imageFileID)
+	return nil
+}
+
+func (m *mockFlaggedImageDAO) UpdateFlaggedImageNotes(imageFileID uint, notes string) error {
+	if img, ok := m.flaggedImages[imageFileID]; ok {
+		img.Notes = notes
+		return nil
+	}
+	return gorm.ErrRecordNotFound
+}
+
+func (m *mockFlaggedImageDAO) UpdateFlaggedImageTags(imageFileID uint, tags []string) error {
+	if img, ok := m.flaggedImages[imageFileID]; ok {
+		// Convert tags slice to JSON string
+		bytes, _ := json.Marshal(tags)
+		img.Tags = string(bytes)
+		return nil
+	}
+	return gorm.ErrRecordNotFound
+}
+
+func (m *mockFlaggedImageDAO) MarkAsImportedToBaseline(imageFileID uint, baselinePath string) error {
+	if img, ok := m.flaggedImages[imageFileID]; ok {
+		now := time.Now()
+		img.ImportedToBaselineAt = &now
+		img.BaselineImportPath = baselinePath
+		return nil
+	}
+	return gorm.ErrRecordNotFound
+}
+
+func (m *mockFlaggedImageDAO) MarkAsExported(imageFileID uint, exportPath string) error {
+	return m.MarkAsImportedToBaseline(imageFileID, exportPath)
+}
+
+func (m *mockFlaggedImageDAO) GetFlaggedImage(imageFileID uint) (*models.FlaggedImage, error) {
+	if m.findError != nil {
+		return nil, m.findError
+	}
+	if img, ok := m.flaggedImages[imageFileID]; ok {
+		return img, nil
+	}
+	return nil, gorm.ErrRecordNotFound
+}
+
+func (m *mockFlaggedImageDAO) GetAllFlaggedImages() ([]models.FlaggedImage, error) {
+	if m.findError != nil {
+		return nil, m.findError
+	}
+	var result []models.FlaggedImage
+	for _, img := range m.flaggedImages {
+		result = append(result, *img)
+	}
+	return result, nil
+}
+
+func (m *mockFlaggedImageDAO) IsFlagged(imageFileID uint) (bool, error) {
+	if m.findError != nil {
+		return false, m.findError
+	}
+	_, ok := m.flaggedImages[imageFileID]
+	return ok, nil
 }
 
 // setupTestApp creates a test App with mock dependencies
@@ -198,6 +481,26 @@ func setupTestApp(t *testing.T) (*App, *do.Injector) {
 
 	folderScanHistoryDAO := &mockFolderScanHistoryDAO{}
 	do.ProvideValue[interfaces.FolderScanHistoryDAO](injector, folderScanHistoryDAO)
+
+	baselineScanDAO := &mockBaselineScanDAO{
+		scans: []*models.BaselineScan{},
+	}
+	do.ProvideNamedValue[interfaces.BaselineScanDAO](injector, "BaselineScanDAO", baselineScanDAO)
+
+	importSessionDAO := &mockImportSessionDAO{
+		sessions: []*models.ImportSession{},
+	}
+	do.ProvideNamedValue[interfaces.ImportSessionDAO](injector, "ImportSessionDAO", importSessionDAO)
+
+	importDecisionDAO := &mockImportDecisionDAO{
+		decisions: []*models.ImportDecision{},
+	}
+	do.ProvideNamedValue[interfaces.ImportDecisionDAO](injector, "ImportDecisionDAO", importDecisionDAO)
+
+	flaggedImageDAO := &mockFlaggedImageDAO{
+		flaggedImages: make(map[uint]*models.FlaggedImage),
+	}
+	do.ProvideValue[interfaces.FlaggedImageDAO](injector, flaggedImageDAO)
 
 	// Provide change detector
 	changeDetector, err := core.NewChangeDetector(injector)

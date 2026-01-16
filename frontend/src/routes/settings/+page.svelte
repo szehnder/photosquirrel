@@ -118,8 +118,8 @@
 			</div>
 
 			<p class="help-text">
-				Your baseline folder is your "clean" photo library. Photo Squirrel will
-				protect this folder from duplicates during imports and exports.
+				Your baseline folder is your clean, organized photo library. Photo Squirrel helps
+				you import new photos while avoiding duplicates and organizing them by date.
 			</p>
 
 			{#if loading}

@@ -166,26 +166,6 @@
             action: () => dispatch('command', { type: 'classify-all' })
         },
 
-        // Export commands
-        {
-            id: 'export-selected',
-            title: 'Export Selected',
-            description: 'Export selected images',
-            icon: '📤',
-            category: 'Export',
-            keywords: ['export', 'save', 'copy', 'backup'],
-            action: () => dispatch('command', { type: 'export-selected' })
-        },
-        {
-            id: 'export-report',
-            title: 'Export Report',
-            description: 'Generate and export scan report',
-            icon: '📊',
-            category: 'Export',
-            keywords: ['export', 'report', 'statistics', 'summary'],
-            action: () => dispatch('command', { type: 'export-report' })
-        },
-
         // Settings commands
         {
             id: 'open-settings',

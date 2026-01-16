@@ -2315,6 +2315,10 @@ func (a *App) GetFlaggedImageDetails(imageFileID uint) (*models.FlaggedImage, er
 // Export Settings API methods
 
 // GetDefaultExportPath returns the configured default export path
+//
+// Deprecated: This method is part of the legacy export workflow. New code should use
+// ImportFlaggedImagesToBaseline() which organizes images by date in the baseline folder.
+// This method is maintained for backward compatibility only.
 func (a *App) GetDefaultExportPath() (string, error) {
 	settingsService, err := core.NewSettingsService(a.injector)
 	if err != nil {
@@ -2365,6 +2369,10 @@ func (a *App) SetDefaultExportPath(path string) error {
 }
 
 // ExportFlaggedImages exports all flagged images to the specified destination
+//
+// Deprecated: This method is part of the legacy export workflow. New code should use
+// ImportFlaggedImagesToBaseline() which organizes images by date in the baseline folder
+// and prevents duplicates. This method is maintained for backward compatibility only.
 func (a *App) ExportFlaggedImages(destinationPath string, preserveStructure bool, includeMetadata bool) ([]services.ExportResult, error) {
 	exportService := do.MustInvoke[*services.ExportService](a.injector)
 
@@ -2387,6 +2395,10 @@ func (a *App) ExportFlaggedImages(destinationPath string, preserveStructure bool
 }
 
 // ExportFlaggedImagesToDefault exports to the default configured path
+//
+// Deprecated: This method is part of the legacy export workflow. New code should use
+// ImportFlaggedImagesToBaseline() which organizes images by date in the baseline folder
+// and prevents duplicates. This method is maintained for backward compatibility only.
 func (a *App) ExportFlaggedImagesToDefault(includeMetadata bool) ([]services.ExportResult, error) {
 	defaultPath, err := a.GetDefaultExportPath()
 	if err != nil {

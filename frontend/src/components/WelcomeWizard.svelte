@@ -105,7 +105,7 @@
 				</p>
 				<ul>
 					<li>Prevent duplicate imports when you insert SD cards or external drives</li>
-					<li>Warn you before creating duplicates during exports</li>
+					<li>Organize your photos by date using EXIF metadata</li>
 					<li>Help you maintain a clean, organized photo library</li>
 				</ul>
 				<div class="actions">
