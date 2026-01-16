@@ -126,6 +126,8 @@ export function HandleDuplicateDecision(arg1:number,arg2:string):Promise<void>;
 
 export function IgnorePotentialMatch(arg1:number):Promise<void>;
 
+export function ImportFlaggedImagesToBaseline():Promise<services.ImportResult>;
+
 export function IsFlagged(arg1:number):Promise<boolean>;
 
 export function OpenAsyncMon():Promise<void>;

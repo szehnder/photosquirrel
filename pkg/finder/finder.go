@@ -236,6 +236,40 @@ func extractEXIFData(path string) ([]byte, error) {
 	return x.MarshalJSON()
 }
 
+// extractDateTimeOriginal extracts the photo capture date from EXIF DateTimeOriginal
+func extractDateTimeOriginal(path string) (*time.Time, error) {
+	adjustedPath := path
+	if _, err := os.Stat("/host"); err == nil {
+		if !strings.HasPrefix(path, "/host") {
+			adjustedPath = "/host" + path
+		}
+	}
+
+	imageFile, err := os.Open(adjustedPath)
+	if err != nil {
+		return nil, err
+	}
+	defer imageFile.Close()
+
+	x, err := exif.Decode(imageFile)
+	if err != nil {
+		return nil, err
+	}
+
+	// DateTime() returns DateTimeOriginal (when photo was taken), not DateTime (when photo was modified)
+	dt, err := x.DateTime()
+	if err != nil {
+		return nil, fmt.Errorf("no datetime in exif: %w", err)
+	}
+
+	// Sanity check: reject dates before 1980 (likely invalid)
+	if dt.Year() < 1980 {
+		return nil, fmt.Errorf("invalid exif date: %s", dt.String())
+	}
+
+	return &dt, nil
+}
+
 type MyWalker struct {
 	ExifData map[string]interface{}
 }
@@ -284,6 +318,12 @@ func ProcessImage(img models.ImageFile, conf config.AppConfig, db *gorm.DB, resu
 		errMsg := err.Error()
 		img.ExifError = &errMsg
 	}
+
+	// Extract photo capture date from EXIF DateTimeOriginal
+	if photoCapturedAt, err := extractDateTimeOriginal(img.FilePath); err == nil {
+		img.PhotoCapturedAt = photoCapturedAt
+	}
+	// Note: Don't treat EXIF date extraction failure as an error - many images legitimately have no EXIF
 
 	// Extract image dimensions using optimized loading
 	width, height, err := extractImageDimensionsOptimized(img.FilePath, img.FileSize)

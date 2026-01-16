@@ -42,7 +42,8 @@ type FlaggedImageDAO interface {
 	UnflagImage(imageFileID uint) error
 	UpdateFlaggedImageNotes(imageFileID uint, notes string) error
 	UpdateFlaggedImageTags(imageFileID uint, tags []string) error
-	MarkAsExported(imageFileID uint, exportPath string) error
+	MarkAsImportedToBaseline(imageFileID uint, baselinePath string) error
+	MarkAsExported(imageFileID uint, exportPath string) error // Deprecated - use MarkAsImportedToBaseline
 	GetFlaggedImage(imageFileID uint) (*models.FlaggedImage, error)
 	GetAllFlaggedImages() ([]models.FlaggedImage, error)
 	IsFlagged(imageFileID uint) (bool, error)

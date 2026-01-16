@@ -247,7 +247,7 @@
 		left: 0;
 		right: 0;
 		bottom: 0;
-		background-color: rgba(0, 0, 0, 0.5);
+		background-color: rgba(0, 0, 0, 0.6);
 		display: flex;
 		justify-content: center;
 		align-items: center;
@@ -257,14 +257,81 @@
 
 	.settings-modal-content {
 		background-color: var(--color-bg-1, #ffffff);
-		border-radius: 0.5rem;
-		box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+		border-radius: 0.75rem;
+		box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
 		max-width: 42rem;
 		width: 100%;
 		max-height: 90vh;
 		overflow: hidden;
 		display: flex;
 		flex-direction: column;
+		border: 1px solid #e5e7eb;
+	}
+
+	.settings-modal-content :global(.modal-header) {
+		padding: 1.5rem 2rem;
+		border-bottom: 1px solid #e5e7eb;
+	}
+
+	.settings-modal-content :global(.modal-body) {
+		padding: 2rem;
+		overflow-y: auto;
+		flex: 1;
+	}
+
+	.settings-modal-content :global(.modal-footer) {
+		padding: 1.5rem 2rem;
+		border-top: 1px solid #e5e7eb;
+	}
+
+	.settings-modal-content :global(.section) {
+		margin-bottom: 2.5rem;
+	}
+
+	.settings-modal-content :global(.section:last-child) {
+		margin-bottom: 0;
+	}
+
+	.settings-modal-content :global(.section-header) {
+		margin-bottom: 1rem;
+	}
+
+	.settings-modal-content :global(.section-description) {
+		margin-bottom: 1.5rem;
+	}
+
+	.settings-modal-content :global(.form-group) {
+		margin-bottom: 1.5rem;
+	}
+
+	.settings-modal-content :global(.form-group:last-child) {
+		margin-bottom: 0;
+	}
+
+	.settings-modal-content :global(.form-label) {
+		display: block;
+		margin-bottom: 0.5rem;
+	}
+
+	.settings-modal-content :global(.section-divider) {
+		padding-top: 2.5rem;
+		margin-top: 0.5rem;
+		border-top: 1px solid #e5e7eb;
+	}
+
+	/* Dark theme support */
+	:global(.dark-theme) .settings-modal-content {
+		background-color: #1f2937;
+		border-color: #374151;
+	}
+
+	:global(.dark-theme) .settings-modal-content :global(.modal-header),
+	:global(.dark-theme) .settings-modal-content :global(.modal-footer) {
+		border-color: #374151;
+	}
+
+	:global(.dark-theme) .settings-modal-content :global(.section-divider) {
+		border-color: #374151;
 	}
 
 	/* Fix select dropdown option visibility in dark mode */
@@ -290,7 +357,7 @@
 	>
 		<div class="settings-modal-content">
 			<!-- Header -->
-			<div class="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-600">
+			<div class="modal-header flex items-center justify-between">
 				<h2 id="settings-title" class="text-xl font-semibold text-gray-900 dark:text-white">
 					Settings
 				</h2>
@@ -306,7 +373,7 @@
 			</div>
 
 			<!-- Content -->
-			<div class="p-6 overflow-y-auto flex-1">
+			<div class="modal-body">
 				{#if loading}
 					<div class="flex items-center justify-center py-8">
 						<div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
@@ -325,112 +392,111 @@
 					</div>
 				{:else}
 					<!-- Classification Settings -->
-					<div class="space-y-6">
-						<div>
-							<h3 class="text-lg font-medium text-gray-900 dark:text-white mb-4">
+					<div class="section">
+						<div class="section-header">
+							<h3 class="text-lg font-medium text-gray-900 dark:text-white">
 								🤖 AI Image Categorization
 							</h3>
-							<p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
-								Choose how images are automatically sorted into categories like photos, screenshots, logos, etc.
-							</p>
+						</div>
+						<p class="section-description text-sm text-gray-600 dark:text-gray-400">
+							Choose how images are automatically sorted into categories like photos, screenshots, logos, etc.
+						</p>
 
-							<!-- Provider Selection -->
-							<div class="grid grid-cols-1 gap-4">
-								<div>
-									<label for="provider" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-										AI Service
-									</label>
-									<select
-										id="provider"
-										bind:value={provider}
-										on:change={handleProviderChange}
-										class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-									>
-										{#each availableProviders as providerOption}
-											<option value={providerOption}>{providerOption}</option>
-										{/each}
-									</select>
-								</div>
+						<!-- Provider Selection -->
+						<div class="form-group">
+							<label for="provider" class="form-label text-sm font-medium text-gray-700 dark:text-gray-300">
+								AI Service
+							</label>
+							<select
+								id="provider"
+								bind:value={provider}
+								on:change={handleProviderChange}
+								class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+							>
+								{#each availableProviders as providerOption}
+									<option value={providerOption}>{providerOption}</option>
+								{/each}
+							</select>
+						</div>
 
-								<!-- API Key (hidden for Ollama) -->
-								{#if provider !== 'ollama'}
-									<div>
-										<label for="apiKey" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-											API Key
-										</label>
-										<input
-											id="apiKey"
-											type="password"
-											bind:value={apiKey}
-											placeholder="Enter your API key"
-											class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-400"
-										/>
-									</div>
-								{/if}
+						<!-- API Key (hidden for Ollama) -->
+						{#if provider !== 'ollama'}
+							<div class="form-group">
+								<label for="apiKey" class="form-label text-sm font-medium text-gray-700 dark:text-gray-300">
+									API Key
+								</label>
+								<input
+									id="apiKey"
+									type="password"
+									bind:value={apiKey}
+									placeholder="Enter your API key"
+									class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-400"
+								/>
+							</div>
+						{/if}
 
-								<!-- Base URL (mainly for Ollama) -->
-								{#if provider === 'ollama'}
-									<div>
-										<label for="baseUrl" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-											Base URL
-										</label>
-										<input
-											id="baseUrl"
-											type="url"
-											bind:value={baseUrl}
-											placeholder="http://localhost:11434"
-											class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-400"
-										/>
-									</div>
-								{/if}
+						<!-- Base URL (mainly for Ollama) -->
+						{#if provider === 'ollama'}
+							<div class="form-group">
+								<label for="baseUrl" class="form-label text-sm font-medium text-gray-700 dark:text-gray-300">
+									Base URL
+								</label>
+								<input
+									id="baseUrl"
+									type="url"
+									bind:value={baseUrl}
+									placeholder="http://localhost:11434"
+									class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-400"
+								/>
+							</div>
+						{/if}
 
-								<!-- Model Selection -->
-								<div>
-									<label for="model" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-										Model
-									</label>
-									<select
-										id="model"
-										bind:value={model}
-										class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-									>
-										{#each availableModels as modelOption}
-											<option value={modelOption}>{modelOption}</option>
-										{/each}
-									</select>
-								</div>
+						<!-- Model Selection -->
+						<div class="form-group">
+							<label for="model" class="form-label text-sm font-medium text-gray-700 dark:text-gray-300">
+								Model
+							</label>
+							<select
+								id="model"
+								bind:value={model}
+								class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+							>
+								{#each availableModels as modelOption}
+									<option value={modelOption}>{modelOption}</option>
+								{/each}
+							</select>
+						</div>
 
-								<!-- Advanced Settings -->
-								<div class="grid grid-cols-2 gap-4">
-									<div>
-										<label for="maxRetries" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-											Max Retries
-										</label>
-										<input
-											id="maxRetries"
-											type="number"
-											bind:value={maxRetries}
-											min="1"
-											max="10"
-											class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 text-gray-900 dark:text-white"
-										/>
-									</div>
-									<div>
-										<label for="timeout" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-											Timeout (seconds)
-										</label>
-										<input
-											id="timeout"
-											type="number"
-											bind:value={timeout}
-											min="10"
-											max="300"
-											class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 text-gray-900 dark:text-white"
-										/>
-									</div>
-								</div>
+						<!-- Advanced Settings -->
+						<div class="form-group grid grid-cols-2 gap-4">
+							<div>
+								<label for="maxRetries" class="form-label text-sm font-medium text-gray-700 dark:text-gray-300">
+									Max Retries
+								</label>
+								<input
+									id="maxRetries"
+									type="number"
+									bind:value={maxRetries}
+									min="1"
+									max="10"
+									class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 text-gray-900 dark:text-white"
+								/>
+							</div>
+							<div>
+								<label for="timeout" class="form-label text-sm font-medium text-gray-700 dark:text-gray-300">
+									Timeout (seconds)
+								</label>
+								<input
+									id="timeout"
+									type="number"
+									bind:value={timeout}
+									min="10"
+									max="300"
+									class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 text-gray-900 dark:text-white"
+								/>
 							</div>
 						</div>
+					</div>
 
 						<!-- Test Result -->
 						{#if testResult}
@@ -452,63 +518,66 @@
 							</div>
 						{/if}
 
-						<!-- Export Settings Section -->
-						<div class="pt-6 border-t border-gray-200 dark:border-gray-600">
-							<h3 class="text-lg font-medium text-gray-900 dark:text-white mb-4">
+					<!-- Export Settings Section -->
+					<div class="section section-divider">
+						<div class="section-header">
+							<h3 class="text-lg font-medium text-gray-900 dark:text-white">
 								📂 Export Settings
 							</h3>
-							<p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
-								Configure where flagged images are exported when you save them.
-							</p>
-
-							<div>
-								<label for="exportPath" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-									Default Export Folder
-								</label>
-								<div class="flex space-x-2">
-									<input
-										id="exportPath"
-										type="text"
-										bind:value={defaultExportPath}
-										placeholder="./flagged_exports"
-										class="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-400"
-									/>
-									<button
-										on:click={handleBrowseExportPath}
-										class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
-									>
-										Browse...
-									</button>
-								</div>
-								<p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-									Path where flagged images will be copied. Can be absolute or relative to the application directory.
-								</p>
-							</div>
 						</div>
+						<p class="section-description text-sm text-gray-600 dark:text-gray-400">
+							Configure where flagged images are exported when you save them.
+						</p>
 
-						<!-- Data Management Section -->
-						<div class="pt-6 border-t border-gray-200 dark:border-gray-600">
-							<h3 class="text-lg font-medium text-gray-900 dark:text-white mb-4">
+						<div class="form-group">
+							<label for="exportPath" class="form-label text-sm font-medium text-gray-700 dark:text-gray-300">
+								Default Export Folder
+							</label>
+							<div class="flex space-x-2">
+								<input
+									id="exportPath"
+									type="text"
+									bind:value={defaultExportPath}
+									placeholder="./flagged_exports"
+									class="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-400"
+								/>
+								<button
+									on:click={handleBrowseExportPath}
+									class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
+								>
+									Browse...
+								</button>
+							</div>
+							<p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+								Path where flagged images will be copied. Can be absolute or relative to the application directory.
+							</p>
+						</div>
+					</div>
+
+					<!-- Data Management Section -->
+					<div class="section section-divider">
+						<div class="section-header">
+							<h3 class="text-lg font-medium text-gray-900 dark:text-white">
 								🗑️ Data Management
 							</h3>
-							<p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
-								Reset application data to start fresh. This will remove all scan results, duplicates, and queue data.
-							</p>
-
-							<button
-								on:click={handleResetData}
-								disabled={loading || saving || testing}
-								class="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 border border-red-600 dark:border-red-400 rounded-md hover:bg-red-50 dark:hover:bg-red-900/20 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-							>
-								Reset All Data
-							</button>
 						</div>
+						<p class="section-description text-sm text-gray-600 dark:text-gray-400">
+							Reset application data to start fresh. This will remove all scan results, duplicates, and queue data.
+						</p>
+
+						<button
+							on:click={handleResetData}
+							disabled={loading || saving || testing}
+							class="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 border border-red-600 dark:border-red-400 rounded-md hover:bg-red-50 dark:hover:bg-red-900/20 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+						>
+							Reset All Data
+						</button>
 					</div>
 				{/if}
 			</div>
 
 			<!-- Footer -->
-			<div class="flex items-center justify-between p-6 border-t border-gray-200 dark:border-gray-600">
+			<div class="modal-footer flex items-center justify-between">
 				<button
 					on:click={handleTestConnection}
 					disabled={testing || loading}

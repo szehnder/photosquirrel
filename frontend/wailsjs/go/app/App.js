@@ -238,6 +238,10 @@ export function IgnorePotentialMatch(arg1) {
   return window['go']['app']['App']['IgnorePotentialMatch'](arg1);
 }
 
+export function ImportFlaggedImagesToBaseline() {
+  return window['go']['app']['App']['ImportFlaggedImagesToBaseline']();
+}
+
 export function IsFlagged(arg1) {
   return window['go']['app']['App']['IsFlagged'](arg1);
 }

@@ -246,6 +246,21 @@ CREATE TABLE IF NOT EXISTS app_settings (
 INSERT OR IGNORE INTO app_settings (id) VALUES (1);
 `
 
+// Migration to add missing columns to app_settings table
+const addAppSettingsColumnsMigration = `
+-- Add log_level column if it doesn't exist
+ALTER TABLE app_settings ADD COLUMN log_level TEXT DEFAULT 'info';
+
+-- Add log_path column if it doesn't exist
+ALTER TABLE app_settings ADD COLUMN log_path TEXT DEFAULT 'logs';
+
+-- Add setup_completed column if it doesn't exist
+ALTER TABLE app_settings ADD COLUMN setup_completed BOOLEAN DEFAULT 0;
+
+-- Add baseline_folder column for smart import feature
+ALTER TABLE app_settings ADD COLUMN baseline_folder TEXT DEFAULT '';
+`
+
 // Export history migration for tracking exports and preventing duplicates
 const exportHistoryMigrationSchema = `
 -- Export tracking tables for duplicate prevention
@@ -456,6 +471,53 @@ func RunSQLiteMigrations(db *gorm.DB) error {
 		}
 	}
 
+	// Apply app settings columns migration (handles adding missing columns)
+	if applied, err := isMigrationApplied(sqlDB, "006_add_app_settings_columns"); err != nil {
+		return fmt.Errorf("failed to check if app settings columns migration is applied: %w", err)
+	} else if !applied {
+		fmt.Println("Applying app settings columns migration...")
+		if err := addMissingAppSettingsColumns(sqlDB); err != nil {
+			return fmt.Errorf("failed to add missing app settings columns: %w", err)
+		}
+
+		if err := markMigrationApplied(sqlDB, "006_add_app_settings_columns"); err != nil {
+			return fmt.Errorf("failed to mark app settings columns migration as applied: %w", err)
+		}
+	}
+
+	// Apply photo_captured_at column migration for EXIF-based date organization
+	if applied, err := isMigrationApplied(sqlDB, "007_add_photo_captured_at"); err != nil {
+		return fmt.Errorf("failed to check if photo_captured_at column migration is applied: %w", err)
+	} else if !applied {
+		fmt.Println("Applying photo_captured_at column migration...")
+		if err := applySchemaFromString(sqlDB, addPhotoCapturedAtColumnMigration); err != nil {
+			return fmt.Errorf("failed to add photo_captured_at column: %w", err)
+		}
+
+		if err := markMigrationApplied(sqlDB, "007_add_photo_captured_at"); err != nil {
+			return fmt.Errorf("failed to mark photo_captured_at column migration as applied: %w", err)
+		}
+	}
+
+	// Apply flagged images migration for baseline import workflow
+	if applied, err := isMigrationApplied(sqlDB, "008_flagged_images"); err != nil {
+		return fmt.Errorf("failed to check if flagged images schema is applied: %w", err)
+	} else if !applied {
+		fmt.Println("Applying flagged images schema...")
+		if err := applySchemaFromString(sqlDB, flaggedImagesMigrationSchema); err != nil {
+			return fmt.Errorf("failed to apply flagged images schema: %w", err)
+		}
+
+		// Rename old columns if they exist
+		if err := renameFlaggedImagesColumns(sqlDB); err != nil {
+			return fmt.Errorf("failed to rename flagged images columns: %w", err)
+		}
+
+		if err := markMigrationApplied(sqlDB, "008_flagged_images"); err != nil {
+			return fmt.Errorf("failed to mark flagged images schema as applied: %w", err)
+		}
+	}
+
 	return nil
 }
 
@@ -531,4 +593,145 @@ func applySchemaFromString(db *sql.DB, schema string) error {
 func markMigrationApplied(db *sql.DB, filename string) error {
 	_, err := db.Exec("INSERT INTO dao_schema_migrations (filename) VALUES (?)", filename)
 	return err
+}
+
+// Migration to add photo_captured_at column for EXIF date organization
+const addPhotoCapturedAtColumnMigration = `
+-- Add photo_captured_at column to image_files for EXIF-based date organization
+ALTER TABLE image_files ADD COLUMN photo_captured_at DATETIME;
+`
+
+// Flagged images migration to transform from export to baseline import workflow
+const flaggedImagesMigrationSchema = `
+-- Flagged Images table for marking images to import to baseline
+CREATE TABLE IF NOT EXISTS flagged_images (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    image_file_id INTEGER NOT NULL UNIQUE,
+    flagged_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    notes TEXT,
+    tags TEXT,
+    imported_to_baseline_at DATETIME DEFAULT NULL,
+    baseline_import_path TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (image_file_id) REFERENCES image_files(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_flagged_images_image_file ON flagged_images(image_file_id);
+`
+
+// renameFlaggedImagesColumns renames old export columns to new baseline import columns
+func renameFlaggedImagesColumns(db *sql.DB) error {
+	// Check if flagged_images table exists
+	var tableExists bool
+	err := db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='flagged_images'").Scan(&tableExists)
+	if err != nil || !tableExists {
+		// Table doesn't exist, nothing to rename
+		return nil
+	}
+
+	// Get existing columns
+	rows, err := db.Query("PRAGMA table_info(flagged_images)")
+	if err != nil {
+		return fmt.Errorf("failed to get flagged_images table info: %w", err)
+	}
+	defer rows.Close()
+
+	existingColumns := make(map[string]bool)
+	for rows.Next() {
+		var cid int
+		var name, dataType string
+		var notNull, pk int
+		var dfltValue interface{}
+		if err := rows.Scan(&cid, &name, &dataType, &notNull, &dfltValue, &pk); err != nil {
+			return fmt.Errorf("failed to scan column info: %w", err)
+		}
+		existingColumns[name] = true
+	}
+
+	// If old column names exist, we need to rename the table and recreate
+	if existingColumns["exported_at"] || existingColumns["export_path"] {
+		fmt.Println("  Migrating flagged_images from old column names...")
+
+		// SQLite doesn't support RENAME COLUMN before 3.25.0, so we use the table recreation method
+		_, err = db.Exec(`
+			-- Create new table with correct column names
+			CREATE TABLE flagged_images_new (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				image_file_id INTEGER NOT NULL UNIQUE,
+				flagged_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+				notes TEXT,
+				tags TEXT,
+				imported_to_baseline_at DATETIME DEFAULT NULL,
+				baseline_import_path TEXT,
+				created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+				updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+				FOREIGN KEY (image_file_id) REFERENCES image_files(id) ON DELETE CASCADE
+			);
+
+			-- Copy data from old table (map old column names to new)
+			INSERT INTO flagged_images_new (id, image_file_id, flagged_at, notes, tags, imported_to_baseline_at, baseline_import_path, created_at, updated_at)
+			SELECT id, image_file_id, flagged_at, notes, tags, exported_at, export_path, created_at, updated_at
+			FROM flagged_images;
+
+			-- Drop old table
+			DROP TABLE flagged_images;
+
+			-- Rename new table to original name
+			ALTER TABLE flagged_images_new RENAME TO flagged_images;
+
+			-- Recreate indexes
+			CREATE INDEX IF NOT EXISTS idx_flagged_images_image_file ON flagged_images(image_file_id);
+		`)
+		if err != nil {
+			return fmt.Errorf("failed to migrate flagged_images columns: %w", err)
+		}
+	}
+
+	return nil
+}
+
+// addMissingAppSettingsColumns adds missing columns to app_settings table
+// This handles the case where the table was created by GORM auto-migration
+// before all fields were added to the model
+func addMissingAppSettingsColumns(db *sql.DB) error {
+	// Define columns to add with their SQL definitions
+	columnsToAdd := map[string]string{
+		"log_level":        "TEXT DEFAULT 'info'",
+		"log_path":         "TEXT DEFAULT 'logs'",
+		"setup_completed":  "BOOLEAN DEFAULT 0",
+		"baseline_folder":  "TEXT DEFAULT ''",
+	}
+
+	// Get existing columns
+	rows, err := db.Query("PRAGMA table_info(app_settings)")
+	if err != nil {
+		return fmt.Errorf("failed to get table info: %w", err)
+	}
+	defer rows.Close()
+
+	existingColumns := make(map[string]bool)
+	for rows.Next() {
+		var cid int
+		var name, dataType string
+		var notNull, pk int
+		var dfltValue interface{}
+		if err := rows.Scan(&cid, &name, &dataType, &notNull, &dfltValue, &pk); err != nil {
+			return fmt.Errorf("failed to scan column info: %w", err)
+		}
+		existingColumns[name] = true
+	}
+
+	// Add missing columns
+	for columnName, columnDef := range columnsToAdd {
+		if !existingColumns[columnName] {
+			stmt := fmt.Sprintf("ALTER TABLE app_settings ADD COLUMN %s %s", columnName, columnDef)
+			fmt.Printf("  Adding column: %s\n", columnName)
+			if _, err := db.Exec(stmt); err != nil {
+				return fmt.Errorf("failed to add column %s: %w", columnName, err)
+			}
+		}
+	}
+
+	return nil
 }

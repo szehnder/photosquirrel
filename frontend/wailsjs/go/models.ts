@@ -250,6 +250,7 @@ export namespace models {
 	    log_level: string;
 	    log_path: string;
 	    default_flagged_export_path: string;
+	    baseline_folder: string;
 	    setup_completed: boolean;
 	    extra_config: number[];
 	
@@ -274,6 +275,7 @@ export namespace models {
 	        this.log_level = source["log_level"];
 	        this.log_path = source["log_path"];
 	        this.default_flagged_export_path = source["default_flagged_export_path"];
+	        this.baseline_folder = source["baseline_folder"];
 	        this.setup_completed = source["setup_completed"];
 	        this.extra_config = source["extra_config"];
 	    }
@@ -312,6 +314,8 @@ export namespace models {
 	    hash_error?: string;
 	    // Go type: time
 	    modified_at: any;
+	    // Go type: time
+	    photo_captured_at?: any;
 	    extension: string;
 	    scan_pass_id: number;
 	    decode_error?: string;
@@ -344,6 +348,7 @@ export namespace models {
 	        this.hash_kind = source["hash_kind"];
 	        this.hash_error = source["hash_error"];
 	        this.modified_at = this.convertValues(source["modified_at"], null);
+	        this.photo_captured_at = this.convertValues(source["photo_captured_at"], null);
 	        this.extension = source["extension"];
 	        this.scan_pass_id = source["scan_pass_id"];
 	        this.decode_error = source["decode_error"];
@@ -721,8 +726,8 @@ export namespace models {
 	    notes: string;
 	    tags: string;
 	    // Go type: time
-	    exported_at?: any;
-	    export_path: string;
+	    imported_to_baseline_at?: any;
+	    baseline_import_path: string;
 	    // Go type: time
 	    created_at: any;
 	    // Go type: time
@@ -740,8 +745,8 @@ export namespace models {
 	        this.flagged_at = this.convertValues(source["flagged_at"], null);
 	        this.notes = source["notes"];
 	        this.tags = source["tags"];
-	        this.exported_at = this.convertValues(source["exported_at"], null);
-	        this.export_path = source["export_path"];
+	        this.imported_to_baseline_at = this.convertValues(source["imported_to_baseline_at"], null);
+	        this.baseline_import_path = source["baseline_import_path"];
 	        this.created_at = this.convertValues(source["created_at"], null);
 	        this.updated_at = this.convertValues(source["updated_at"], null);
 	    }

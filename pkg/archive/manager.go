@@ -207,33 +207,55 @@ func (am *ArchiveManager) generateArchivePath(sessionID string, clusterID uint, 
 
 // copyFile copies a file from src to dst
 func (am *ArchiveManager) copyFile(src, dst string) error {
+	// Check if source and destination are the same
+	srcAbs, err := filepath.Abs(src)
+	if err != nil {
+		return fmt.Errorf("failed to resolve source path: %w", err)
+	}
+	dstAbs, err := filepath.Abs(dst)
+	if err != nil {
+		return fmt.Errorf("failed to resolve destination path: %w", err)
+	}
+	if srcAbs == dstAbs {
+		return fmt.Errorf("source and destination are the same: %s", srcAbs)
+	}
+
+	// Check if source file exists
+	if !fileExists(src) {
+		return fmt.Errorf("source file does not exist: %s", src)
+	}
+
 	// Create destination directory
 	dstDir := filepath.Dir(dst)
 	if err := os.MkdirAll(dstDir, 0755); err != nil {
-		return err
+		return fmt.Errorf("failed to create destination directory: %w", err)
 	}
 
 	// Open source file
 	srcFile, err := os.Open(src)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to open source file: %w", err)
 	}
 	defer srcFile.Close()
 
 	// Create destination file
 	dstFile, err := os.Create(dst)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to create destination file: %w", err)
 	}
 	defer dstFile.Close()
 
 	// Copy contents
 	if _, err := io.Copy(dstFile, srcFile); err != nil {
-		return err
+		return fmt.Errorf("failed to copy file contents: %w", err)
 	}
 
 	// Sync to ensure data is written
-	return dstFile.Sync()
+	if err := dstFile.Sync(); err != nil {
+		return fmt.Errorf("failed to sync destination file: %w", err)
+	}
+
+	return nil
 }
 
 // fileExists checks if a file exists

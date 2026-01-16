@@ -124,21 +124,27 @@ func (d *FlaggedImageDAO) IsFlagged(imageFileID uint) (bool, error) {
 	return count > 0, nil
 }
 
-// MarkAsExported marks a flagged image as exported with timestamp and path
-func (d *FlaggedImageDAO) MarkAsExported(imageFileID uint, exportPath string) error {
+// MarkAsImportedToBaseline marks a flagged image as imported to baseline with timestamp and path
+func (d *FlaggedImageDAO) MarkAsImportedToBaseline(imageFileID uint, baselinePath string) error {
 	now := time.Now()
 	result := d.db.Model(&models.FlaggedImage{}).
 		Where("image_file_id = ?", imageFileID).
 		Updates(map[string]interface{}{
-			"exported_at": now,
-			"export_path": exportPath,
+			"imported_to_baseline_at": now,
+			"baseline_import_path":    baselinePath,
 		})
 
 	if result.Error != nil {
-		return fmt.Errorf("failed to mark image as exported: %w", result.Error)
+		return fmt.Errorf("failed to mark image as imported to baseline: %w", result.Error)
 	}
 	if result.RowsAffected == 0 {
 		return fmt.Errorf("image not flagged")
 	}
 	return nil
+}
+
+// MarkAsExported is deprecated - use MarkAsImportedToBaseline instead
+// Kept for backward compatibility
+func (d *FlaggedImageDAO) MarkAsExported(imageFileID uint, exportPath string) error {
+	return d.MarkAsImportedToBaseline(imageFileID, exportPath)
 }

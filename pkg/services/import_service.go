@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/szehnder/imagehoarder/pkg/interfaces"
 	"github.com/szehnder/imagehoarder/pkg/models"
@@ -17,6 +18,7 @@ type ImportService struct {
 	baselineScanDAO   interfaces.BaselineScanDAO
 	imageFileDAO      interfaces.ImageFileDAO
 	scanPassDAO       interfaces.ScanPassDAO
+	flaggedImageDAO   interfaces.FlaggedImageDAO
 }
 
 func NewImportService(
@@ -25,6 +27,7 @@ func NewImportService(
 	baselineScanDAO interfaces.BaselineScanDAO,
 	imageFileDAO interfaces.ImageFileDAO,
 	scanPassDAO interfaces.ScanPassDAO,
+	flaggedImageDAO interfaces.FlaggedImageDAO,
 ) *ImportService {
 	return &ImportService{
 		importSessionDAO:  importSessionDAO,
@@ -32,6 +35,7 @@ func NewImportService(
 		baselineScanDAO:   baselineScanDAO,
 		imageFileDAO:      imageFileDAO,
 		scanPassDAO:       scanPassDAO,
+		flaggedImageDAO:   flaggedImageDAO,
 	}
 }
 
@@ -324,14 +328,27 @@ func (s *ImportService) ExecuteImport(ctx context.Context, sessionID uint, targe
 	return result, nil
 }
 
-func (s *ImportService) copyImageToTarget(imageFile *models.ImageFile, targetFolder string) error {
-	// Extract date from EXIF or file mod time for organization
-	var datePath string
-	if imageFile.ModifiedAt.Year() > 1970 {
-		datePath = imageFile.ModifiedAt.Format("2006/01-January")
-	} else {
-		datePath = imageFile.CreatedAt.Format("2006/01-January")
+// getPhotoOrganizationDate returns the best date for organizing photos
+// Priority: PhotoCapturedAt (EXIF) → ModifiedAt (file date) → CreatedAt
+func getPhotoOrganizationDate(imageFile *models.ImageFile) time.Time {
+	// First priority: Photo capture date from EXIF
+	if imageFile.PhotoCapturedAt != nil && imageFile.PhotoCapturedAt.Year() > 1970 {
+		return *imageFile.PhotoCapturedAt
 	}
+
+	// Second priority: File modification date
+	if imageFile.ModifiedAt.Year() > 1970 {
+		return imageFile.ModifiedAt
+	}
+
+	// Fallback: Record creation date
+	return imageFile.CreatedAt
+}
+
+func (s *ImportService) copyImageToTarget(imageFile *models.ImageFile, targetFolder string) error {
+	// Use EXIF date with fallbacks for organization
+	photoDate := getPhotoOrganizationDate(imageFile)
+	datePath := photoDate.Format("2006/01-January")
 
 	destDir := filepath.Join(targetFolder, datePath)
 	if err := os.MkdirAll(destDir, 0755); err != nil {
@@ -344,6 +361,80 @@ func (s *ImportService) copyImageToTarget(imageFile *models.ImageFile, targetFol
 
 	// Copy file
 	return copyFile(imageFile.FilePath, destPath)
+}
+
+// ImportFlaggedToBaseline imports all flagged images to the baseline folder
+func (s *ImportService) ImportFlaggedToBaseline(ctx context.Context, baselineFolder string) (*ImportResult, error) {
+	// Validate baseline folder exists
+	if baselineFolder == "" {
+		return nil, fmt.Errorf("baseline folder not configured")
+	}
+
+	if _, err := os.Stat(baselineFolder); os.IsNotExist(err) {
+		return nil, fmt.Errorf("baseline folder does not exist: %s", baselineFolder)
+	}
+
+	// Get all flagged images
+	flaggedImages, err := s.flaggedImageDAO.GetAllFlaggedImages()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get flagged images: %w", err)
+	}
+
+	result := &ImportResult{
+		Errors: make([]string, 0),
+	}
+
+	// Import each flagged image
+	for _, flagged := range flaggedImages {
+		// Skip if already imported
+		if flagged.ImportedToBaselineAt != nil {
+			result.SkippedCount++
+			continue
+		}
+
+		// Load full image file record to access PhotoCapturedAt
+		imageFile, err := s.imageFileDAO.Find(flagged.ImageFileID)
+		if err != nil {
+			result.Errors = append(result.Errors, fmt.Sprintf("Failed to load image %d: %v", flagged.ImageFileID, err))
+			continue
+		}
+
+		// Check if source file exists
+		if _, err := os.Stat(imageFile.FilePath); os.IsNotExist(err) {
+			result.Errors = append(result.Errors, fmt.Sprintf("Source file not found: %s", imageFile.FilePath))
+			continue
+		}
+
+		// Use EXIF date with fallbacks for organization
+		photoDate := getPhotoOrganizationDate(&imageFile)
+		datePath := photoDate.Format("2006/01-January")
+
+		destDir := filepath.Join(baselineFolder, datePath)
+		if err := os.MkdirAll(destDir, 0755); err != nil {
+			result.Errors = append(result.Errors, fmt.Sprintf("Failed to create directory %s: %v", destDir, err))
+			continue
+		}
+
+		// Handle filename conflicts
+		destPath := filepath.Join(destDir, imageFile.FileName)
+		destPath = getUniqueFilename(destPath)
+
+		// Copy file
+		if err := copyFile(imageFile.FilePath, destPath); err != nil {
+			result.Errors = append(result.Errors, fmt.Sprintf("Failed to copy %s: %v", imageFile.FileName, err))
+			continue
+		}
+
+		// Update flagged image record with import info
+		if err := s.flaggedImageDAO.MarkAsImportedToBaseline(flagged.ImageFileID, destPath); err != nil {
+			// Log warning but don't fail the import
+			result.Errors = append(result.Errors, fmt.Sprintf("Warning: Failed to update flagged record for %s: %v", imageFile.FileName, err))
+		}
+
+		result.ImportedCount++
+	}
+
+	return result, nil
 }
 
 // Helper functions

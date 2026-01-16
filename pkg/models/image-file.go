@@ -22,6 +22,7 @@ type ImageFile struct {
 	HashKind        int              `json:"hash_kind"`
 	HashError       *string          `json:"hash_error"`
 	ModifiedAt      time.Time        `json:"modified_at"`
+	PhotoCapturedAt *time.Time       `json:"photo_captured_at"` // Extracted from EXIF DateTimeOriginal
 	Extension       string           `json:"extension"`
 	ScanPassID      uint             `gorm:"index" json:"scan_pass_id"`
 	DecodeError     *string          `json:"decode_error"`

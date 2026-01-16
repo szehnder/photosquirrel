@@ -342,6 +342,7 @@ func NewApp(injector *do.Injector) *App {
 	baselineScanDAO := do.MustInvokeNamed[interfaces.BaselineScanDAO](injector, "BaselineScanDAO")
 	importSessionDAO := do.MustInvokeNamed[interfaces.ImportSessionDAO](injector, "ImportSessionDAO")
 	importDecisionDAO := do.MustInvokeNamed[interfaces.ImportDecisionDAO](injector, "ImportDecisionDAO")
+	flaggedImageDAO := do.MustInvoke[interfaces.FlaggedImageDAO](injector)
 
 	// Create import service
 	importService := services.NewImportService(
@@ -350,6 +351,7 @@ func NewApp(injector *do.Injector) *App {
 		baselineScanDAO,
 		imageFileDAO,
 		scanPassDAO,
+		flaggedImageDAO,
 	)
 
 	// Create device monitor service
@@ -2630,9 +2632,31 @@ func (a *App) ExecuteImport(sessionID uint, targetFolder string) (*services.Impo
 	return a.importService.ExecuteImport(context.Background(), sessionID, targetFolder)
 }
 
+// ImportFlaggedImagesToBaseline imports all flagged images to the baseline folder
+func (a *App) ImportFlaggedImagesToBaseline() (*services.ImportResult, error) {
+	ctx := context.Background()
+
+	// Get baseline folder from settings
+	baselineFolder, err := a.GetBaselineFolder()
+	if err != nil {
+		return nil, fmt.Errorf("baseline folder not configured: %w", err)
+	}
+
+	// Import flagged images
+	return a.importService.ImportFlaggedToBaseline(ctx, baselineFolder)
+}
+
 // GetBaselineFolder returns the currently configured baseline folder
 func (a *App) GetBaselineFolder() (string, error) {
 	ctx := context.Background()
+
+	// Try to get from app settings first (faster)
+	settings, err := a.GetSettings()
+	if err == nil && settings.BaselineFolder != "" {
+		return settings.BaselineFolder, nil
+	}
+
+	// Fall back to baseline_scans table
 	baseline, err := a.baselineScanDAO.GetEnabled(ctx)
 	if err != nil {
 		return "", err
@@ -2673,7 +2697,18 @@ func (a *App) SetBaselineFolder(folderPath string) error {
 		Enabled:    true,
 	}
 
-	return a.baselineScanDAO.Create(ctx, baseline)
+	if err := a.baselineScanDAO.Create(ctx, baseline); err != nil {
+		return err
+	}
+
+	// Also save to app settings for quick access
+	settings, err := a.GetSettings()
+	if err != nil {
+		return fmt.Errorf("failed to get settings: %w", err)
+	}
+
+	settings.BaselineFolder = folderPath
+	return a.SaveSettings(*settings)
 }
 
 // GetBaselineScan returns information about the active baseline

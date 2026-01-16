@@ -33,6 +33,9 @@ type AppSettings struct {
 	// Export Configuration
 	DefaultFlaggedExportPath string `json:"default_flagged_export_path" gorm:"default:./flagged_exports"`
 
+	// Import/Baseline Configuration
+	BaselineFolder string `json:"baseline_folder" gorm:"default:"`
+
 	// Onboarding and Setup
 	SetupCompleted bool `json:"setup_completed" gorm:"default:false"`
 
