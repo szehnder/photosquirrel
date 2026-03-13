@@ -19,7 +19,7 @@
 
 <div class="toast" in:fly={{ y: -20, duration: 300 }} out:fade>
 	<div class="toast-icon">
-		{#if device.type === 'sd_card'}
+		{#if device.is_camera_card || device.type === 'sd_card'}
 			📷
 		{:else if device.type === 'usb'}
 			💾
@@ -30,7 +30,7 @@
 
 	<div class="toast-content">
 		<h4>{device.name}</h4>
-		<p>{device.image_count} photo{device.image_count !== 1 ? 's' : ''} detected</p>
+		<p>{device.image_count_capped ? '100+' : device.image_count} photo{device.image_count !== 1 ? 's' : ''} detected</p>
 	</div>
 
 	<div class="toast-actions">

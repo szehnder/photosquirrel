@@ -672,18 +672,27 @@ func (a *App) ArchivePotentialMatch(matchID uint) error {
 	return dao.Archive(int64(matchID))
 }
 
-// HandleClusterDecision processes user's decision about which images to keep/archive in a cluster
-func (a *App) HandleClusterDecision(clusterID uint, keepImageID uint, action string) error {
+// ClusterDecisionResult is returned by HandleClusterDecision to describe what happened.
+type ClusterDecisionResult struct {
+	ArchivedCount int      `json:"archived_count"`
+	MissingCount  int      `json:"missing_count"`
+	MissingFiles  []string `json:"missing_files,omitempty"` // file paths that were not found
+}
+
+// HandleClusterDecision processes user's decision about which images to keep/archive in a cluster.
+// It always resolves the cluster even when some files cannot be found on disk; those images are
+// marked as 'file_missing' in the database so they no longer appear in the duplicate review UI.
+func (a *App) HandleClusterDecision(clusterID uint, keepImageID uint, action string) (*ClusterDecisionResult, error) {
 	db := do.MustInvoke[*gorm.DB](a.injector)
 
 	// Get cluster details
 	clusterDetails, err := a.GetClusterDetails(clusterID)
 	if err != nil {
-		return fmt.Errorf("failed to get cluster details: %w", err)
+		return nil, fmt.Errorf("failed to get cluster details: %w", err)
 	}
 
 	if len(clusterDetails.Members) == 0 {
-		return fmt.Errorf("cluster has no members")
+		return nil, fmt.Errorf("cluster has no members")
 	}
 
 	// Find the scan directory from first image
@@ -692,7 +701,7 @@ func (a *App) HandleClusterDecision(clusterID uint, keepImageID uint, action str
 	// Create archive manager
 	archiveManager, err := archive.NewArchiveManager(scanDirectory)
 	if err != nil {
-		return fmt.Errorf("failed to create archive manager: %w", err)
+		return nil, fmt.Errorf("failed to create archive manager: %w", err)
 	}
 
 	// Create archive session
@@ -710,48 +719,76 @@ func (a *App) HandleClusterDecision(clusterID uint, keepImageID uint, action str
 	}
 
 	if len(keptImages) == 0 {
-		return fmt.Errorf("no image specified to keep")
+		return nil, fmt.Errorf("no image specified to keep")
 	}
 
+	result := &ClusterDecisionResult{}
+
 	if action == "archive" && len(archiveImages) > 0 {
-		// Archive the duplicates
-		if err := archiveManager.ArchiveCluster(session, clusterID, keptImages, archiveImages); err != nil {
-			return fmt.Errorf("failed to archive cluster: %w", err)
+		// Archive the duplicates; missing files are returned separately rather than causing a failure
+		missingFiles, err := archiveManager.ArchiveCluster(session, clusterID, keptImages, archiveImages)
+		if err != nil {
+			return nil, fmt.Errorf("failed to archive cluster: %w", err)
 		}
 
 		// Complete session and save manifest
 		if err := archiveManager.CompleteSession(session); err != nil {
-			return fmt.Errorf("failed to complete archive session: %w", err)
+			return nil, fmt.Errorf("failed to complete archive session: %w", err)
 		}
 
-		// Update database: mark archived images
-		archivedIDs := make([]uint, 0, len(archiveImages))
+		// Partition successfully archived vs missing
+		missingIDSet := make(map[uint]string, len(missingFiles))
+		for _, mf := range missingFiles {
+			missingIDSet[mf.Image.ID] = mf.Error
+			result.MissingFiles = append(result.MissingFiles, mf.Image.FilePath)
+		}
+		result.MissingCount = len(missingFiles)
+
+		var archivedIDs, missingIDs []uint
 		for _, img := range archiveImages {
-			archivedIDs = append(archivedIDs, img.ID)
+			if _, isMissing := missingIDSet[img.ID]; isMissing {
+				missingIDs = append(missingIDs, img.ID)
+			} else {
+				archivedIDs = append(archivedIDs, img.ID)
+			}
 		}
+		result.ArchivedCount = len(archivedIDs)
 
+		// Mark successfully archived images
 		if len(archivedIDs) > 0 {
-			err = db.Model(&models.ImageFile{}).
+			if err = db.Model(&models.ImageFile{}).
 				Where("id IN ?", archivedIDs).
-				Updates(map[string]interface{}{
-					"status": "archived",
-				}).Error
-
-			if err != nil {
-				log.Printf("Warning: failed to update image status: %v", err)
+				Updates(map[string]interface{}{"status": "archived"}).Error; err != nil {
+				log.Printf("Warning: failed to update archived image status: %v", err)
 			}
 		}
 
-		// Mark cluster as resolved
-		err = db.Exec("UPDATE duplicate_clusters SET status = ? WHERE id = ?", "resolved", clusterID).Error
-		if err != nil {
+		// Mark missing images so they no longer appear as unhandled
+		for _, img := range archiveImages {
+			if errMsg, isMissing := missingIDSet[img.ID]; isMissing {
+				errMsg := fmt.Sprintf("file not found on disk during archive: %s", errMsg)
+				if err = db.Model(&models.ImageFile{}).
+					Where("id = ?", img.ID).
+					Updates(map[string]interface{}{
+						"status":       "file_missing",
+						"decode_error": errMsg,
+					}).Error; err != nil {
+					log.Printf("Warning: failed to mark image %d as file_missing: %v", img.ID, err)
+				}
+				log.Printf("Marked image %d (%s) as file_missing: %s", img.ID, img.FilePath, errMsg)
+			}
+		}
+
+		// Always resolve the cluster regardless of missing files
+		if err = db.Exec("UPDATE duplicate_clusters SET status = ? WHERE id = ?", "resolved", clusterID).Error; err != nil {
 			log.Printf("Warning: failed to update cluster status: %v", err)
 		}
 
-		log.Printf("Archived cluster %d: kept image %d, archived %d duplicates", clusterID, keepImageID, len(archiveImages))
+		log.Printf("Resolved cluster %d: archived %d, missing %d, kept image %d",
+			clusterID, result.ArchivedCount, result.MissingCount, keepImageID)
 	}
 
-	return nil
+	return result, nil
 }
 
 // GetConfig returns the current application configuration

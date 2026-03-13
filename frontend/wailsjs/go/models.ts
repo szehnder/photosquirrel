@@ -1,5 +1,21 @@
 export namespace app {
 	
+	export class ClusterDecisionResult {
+	    archived_count: number;
+	    missing_count: number;
+	    missing_files?: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ClusterDecisionResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.archived_count = source["archived_count"];
+	        this.missing_count = source["missing_count"];
+	        this.missing_files = source["missing_files"];
+	    }
+	}
 	export class ClusterDetails {
 	    cluster_id: number;
 	    members: models.ImageFile[];
@@ -1231,6 +1247,8 @@ export namespace storage {
 	    free_size: number;
 	    has_images: boolean;
 	    image_count: number;
+	    is_camera_card: boolean;
+	    image_count_capped: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Device(source);
@@ -1246,6 +1264,8 @@ export namespace storage {
 	        this.free_size = source["free_size"];
 	        this.has_images = source["has_images"];
 	        this.image_count = source["image_count"];
+	        this.is_camera_card = source["is_camera_card"];
+	        this.image_count_capped = source["image_count_capped"];
 	    }
 	}
 

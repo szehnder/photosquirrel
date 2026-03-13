@@ -33,11 +33,19 @@ type ArchiveSession struct {
 
 // ClusterRecord tracks a single cluster's decision
 type ClusterRecord struct {
-	ClusterID      uint            `json:"cluster_id"`
-	ProcessedAt    time.Time       `json:"processed_at"`
-	Decision       string          `json:"decision"`
-	KeptImages     []ImageRecord   `json:"kept_images"`
-	ArchivedImages []ArchivedImage `json:"archived_images"`
+	ClusterID      uint               `json:"cluster_id"`
+	ProcessedAt    time.Time          `json:"processed_at"`
+	Decision       string             `json:"decision"`
+	KeptImages     []ImageRecord      `json:"kept_images"`
+	ArchivedImages []ArchivedImage    `json:"archived_images"`
+	MissingFiles   []MissingFileRecord `json:"missing_files,omitempty"`
+}
+
+// MissingFileRecord records an image that could not be found on disk during archiving.
+type MissingFileRecord struct {
+	ImageID  uint   `json:"image_id"`
+	FilePath string `json:"file_path"`
+	Error    string `json:"error"`
 }
 
 // ImageRecord stores info about a kept image

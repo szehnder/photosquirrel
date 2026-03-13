@@ -27,6 +27,12 @@ type Device struct {
 
 	// Estimated number of images (quick scan)
 	ImageCount int `json:"image_count"`
+
+	// Whether the device looks like a camera card (has DCIM folder or camera brand name)
+	IsCameraCard bool `json:"is_camera_card"`
+
+	// Whether the image count hit the scan cap (true = "100+" rather than exact count)
+	ImageCountCapped bool `json:"image_count_capped"`
 }
 
 type DeviceType string

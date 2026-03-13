@@ -175,14 +175,18 @@
 		selectedDecisions = selectedDecisions;
 	}
 
+	function showToast(message: string, type: 'success' | 'error' | 'info' = 'error') {
+		window.dispatchEvent(new CustomEvent('showToast', { detail: { message, type } }));
+	}
+
 	async function handleImport() {
 		if (!targetFolder) {
-			alert('Please configure a baseline folder in settings first');
+			showToast('Please configure a baseline folder in settings first');
 			return;
 		}
 
 		if (selectedDecisions.size === 0) {
-			alert('No images selected for import');
+			showToast('No images selected for import', 'info');
 			return;
 		}
 

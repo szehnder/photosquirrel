@@ -193,16 +193,18 @@ func (m *unixMonitor) createDevice(path, name string) (*Device, error) {
 	freeSize := uint64(stat.Bavail) * uint64(stat.Bsize)
 
 	// Quick check for images
-	hasImages, count := quickImageScan(path)
+	hasImages, count, capped := quickImageScan(path)
 
 	return &Device{
-		ID:         path,
-		Name:       name,
-		Path:       path,
-		Type:       guessDeviceType(path, name),
-		TotalSize:  totalSize,
-		FreeSize:   freeSize,
-		HasImages:  hasImages,
-		ImageCount: count,
+		ID:               path,
+		Name:             name,
+		Path:             path,
+		Type:             guessDeviceType(path, name),
+		TotalSize:        totalSize,
+		FreeSize:         freeSize,
+		HasImages:        hasImages,
+		ImageCount:       count,
+		IsCameraCard:     isCameraCard(path, name),
+		ImageCountCapped: capped,
 	}, nil
 }

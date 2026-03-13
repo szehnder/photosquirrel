@@ -389,12 +389,17 @@
             // Archive all images except the selected ones
             // For now, use the first selected image for the backend call
             // TODO: Backend may need updating to accept multiple images to keep
-            await HandleClusterDecision(clusterID, selectedImagesToKeep[0], 'archive');
+            const result = await HandleClusterDecision(clusterID, selectedImagesToKeep[0], 'archive');
 
-            toastMessage = keptCount === 1
-                ? `Successfully archived ${duplicateCount} duplicate image${duplicateCount === 1 ? '' : 's'}!`
-                : `Kept ${keptCount} images and archived ${duplicateCount} duplicate${duplicateCount === 1 ? '' : 's'}!`;
-            toastType = 'success';
+            if (result && result.missing_count > 0) {
+                toastMessage = `Cluster resolved: archived ${result.archived_count}, skipped ${result.missing_count} file${result.missing_count === 1 ? '' : 's'} not found on disk.`;
+                toastType = 'info';
+            } else {
+                toastMessage = keptCount === 1
+                    ? `Successfully archived ${duplicateCount} duplicate image${duplicateCount === 1 ? '' : 's'}!`
+                    : `Kept ${keptCount} images and archived ${duplicateCount} duplicate${duplicateCount === 1 ? '' : 's'}!`;
+                toastType = 'success';
+            }
             showToast = true;
 
             // Close modal and refresh clusters
@@ -430,12 +435,17 @@
         // If skip confirmation is enabled, proceed directly
         try {
             // Archive all images except the selected ones
-            await HandleClusterDecision(clusterID, selectedImageIds[0], 'archive');
+            const result = await HandleClusterDecision(clusterID, selectedImageIds[0], 'archive');
 
-            toastMessage = keptCount === 1
-                ? `Successfully archived ${duplicateCount} duplicate image${duplicateCount === 1 ? '' : 's'}!`
-                : `Kept ${keptCount} images and archived ${duplicateCount} duplicate${duplicateCount === 1 ? '' : 's'}!`;
-            toastType = 'success';
+            if (result && result.missing_count > 0) {
+                toastMessage = `Cluster resolved: archived ${result.archived_count}, skipped ${result.missing_count} file${result.missing_count === 1 ? '' : 's'} not found on disk.`;
+                toastType = 'info';
+            } else {
+                toastMessage = keptCount === 1
+                    ? `Successfully archived ${duplicateCount} duplicate image${duplicateCount === 1 ? '' : 's'}!`
+                    : `Kept ${keptCount} images and archived ${duplicateCount} duplicate${duplicateCount === 1 ? '' : 's'}!`;
+                toastType = 'success';
+            }
             showToast = true;
 
             // Clear cluster details BEFORE reloading to prevent race conditions
@@ -931,6 +941,10 @@
                                         alt={image.filename}
                                         class="w-full h-full object-cover"
                                     />
+                                {:else if image.status === 'file_missing'}
+                                    <span class="cluster-no-thumbnail file-missing-badge" title={image.decode_error || 'File not found on disk'}>
+                                        ⚠ File Missing
+                                    </span>
                                 {:else}
                                     <span class="cluster-no-thumbnail">No thumbnail</span>
                                 {/if}
@@ -2315,6 +2329,17 @@
 
     .cluster-no-thumbnail {
         color: #9ca3af;
+    }
+
+    .file-missing-badge {
+        color: #b45309;
+        background-color: #fef3c7;
+        border: 1px solid #f59e0b;
+        padding: 0.25rem 0.5rem;
+        border-radius: 0.25rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        cursor: help;
     }
 
     .cluster-flag-button-container {

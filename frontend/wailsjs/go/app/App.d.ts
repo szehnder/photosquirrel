@@ -120,7 +120,7 @@ export function GetScanPreview(arg1:string):Promise<models.ScanPreview>;
 
 export function GetSettings():Promise<models.AppSettings>;
 
-export function HandleClusterDecision(arg1:number,arg2:number,arg3:string):Promise<void>;
+export function HandleClusterDecision(arg1:number,arg2:number,arg3:string):Promise<app.ClusterDecisionResult>;
 
 export function HandleDuplicateDecision(arg1:number,arg2:string):Promise<void>;
 

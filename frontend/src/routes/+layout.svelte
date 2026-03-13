@@ -144,8 +144,9 @@
                 })
                 .catch((error) => {
                     console.error('Error in scan process:', error);
-                    // Show error to user
-                    alert('Failed to start scan: ' + (error instanceof Error ? error.message : String(error)));
+                    window.dispatchEvent(new CustomEvent('showToast', {
+                        detail: { message: 'Failed to start scan: ' + (error instanceof Error ? error.message : String(error)), type: 'error' }
+                    }));
                 });
         } else {
             console.warn('No folder selected for scan');

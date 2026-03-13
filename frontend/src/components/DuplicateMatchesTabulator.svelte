@@ -221,10 +221,11 @@
             </div>
             <p class="loading-text">Loading duplicate matches...</p>
         </div>
-    {:else}
-        <div class="grid-with-pagination">
-            <div bind:this={tableContainer} class="duplicate-matches-grid"></div>
-            <div class="custom-pagination">
+    {/if}
+    <!-- Table is always kept in DOM so Tabulator stays attached across loading cycles -->
+    <div class="grid-with-pagination" class:hidden={loading}>
+        <div bind:this={tableContainer} class="duplicate-matches-grid"></div>
+        <div class="custom-pagination">
                 <div class="pagination-row">
                     <span class="page-size-label">Per page:</span>
                     <button
@@ -294,7 +295,6 @@
                 </div>
             </div>
         </div>
-    {/if}
 </div>
 
 <style>
@@ -303,6 +303,10 @@
         height: 600px;
         position: relative;
         flex-shrink: 0;
+    }
+
+    .hidden {
+        display: none;
     }
 
     .grid-with-pagination {

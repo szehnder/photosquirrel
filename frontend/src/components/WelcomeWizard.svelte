@@ -15,12 +15,16 @@
 		}
 	}
 
+	function showToast(message: string, type: 'success' | 'error' | 'info' = 'error') {
+		window.dispatchEvent(new CustomEvent('showToast', { detail: { message, type } }));
+	}
+
 	async function handleContinue() {
 		if (step === 1) {
 			step = 2;
 		} else if (step === 2) {
 			if (!baselineFolder) {
-				alert('Please select a folder');
+				showToast('Please select a folder', 'info');
 				return;
 			}
 
@@ -29,7 +33,7 @@
 				await SetBaselineFolder(baselineFolder);
 				step = 3;
 			} catch (err) {
-				alert('Setup failed: ' + err);
+				showToast('Setup failed: ' + err);
 			} finally {
 				isScanning = false;
 			}

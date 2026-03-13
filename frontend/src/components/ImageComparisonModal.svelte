@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onMount, onDestroy } from 'svelte';
     import { models } from '../../wailsjs/go/models';
     import { formatFileSize } from '../lib/utils';
     import AdvancedConfidenceDisplay from './AdvancedConfidenceDisplay.svelte';
@@ -28,6 +29,42 @@
             }
         }
     }
+
+    function handleKeydown(e: KeyboardEvent) {
+        // Don't intercept if user is typing in an input
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+
+        switch (e.key) {
+            case 'Escape':
+                onClose();
+                break;
+            case 'L':
+            case 'l':
+            case 'ArrowRight':
+                decision = 'keep-original';
+                break;
+            case 'R':
+            case 'r':
+            case 'ArrowLeft':
+                decision = 'keep-match';
+                break;
+            case 'B':
+            case 'b':
+                decision = 'keep-both';
+                break;
+            case 'Enter':
+                handleApply();
+                break;
+        }
+    }
+
+    onMount(() => {
+        window.addEventListener('keydown', handleKeydown);
+    });
+
+    onDestroy(() => {
+        window.removeEventListener('keydown', handleKeydown);
+    });
 
     // Check if an image was moved
     function isImageMoved(imageId: number): boolean {
@@ -93,7 +130,9 @@
                                 style="max-height: 280px;"
                             />
                         {:else}
-                            <span class="text-gray-500">No preview</span>
+                            <span class="missing-preview-hint" title="File may not be accessible at the recorded path">
+                                ⚠ File not accessible
+                            </span>
                         {/if}
 
                         <!-- Selection indicator -->
@@ -131,7 +170,7 @@
                         class="mt-3 w-full py-2 px-4 rounded-md shadow-sm font-medium transition-colors {decision === 'keep-original' ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-blue-100 text-blue-800 hover:bg-blue-200'}"
                         on:click={() => decision = 'keep-original'}
                     >
-                        Keep Original
+                        Keep Original <span class="kbd-hint">L / →</span>
                     </button>
                 </div>
                 <div class="text-sm space-y-1 bg-gray-100 p-3 rounded-md">
@@ -160,7 +199,9 @@
                                 style="max-height: 280px;"
                             />
                         {:else}
-                            <span class="text-gray-500">No preview</span>
+                            <span class="missing-preview-hint" title="File may not be accessible at the recorded path">
+                                ⚠ File not accessible
+                            </span>
                         {/if}
 
                         <!-- Selection indicator -->
@@ -198,7 +239,7 @@
                         class="mt-3 w-full py-2 px-4 rounded-md shadow-sm font-medium transition-colors {decision === 'keep-match' ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-blue-100 text-blue-800 hover:bg-blue-200'}"
                         on:click={() => decision = 'keep-match'}
                     >
-                        Keep Match
+                        Keep Match <span class="kbd-hint">R / ←</span>
                     </button>
                 </div>
                 <div class="text-sm space-y-1 bg-gray-100 p-3 rounded-md">
@@ -221,7 +262,7 @@
                 class="py-3 px-6 rounded-md shadow-sm font-medium transition-colors {decision === 'keep-both' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-purple-100 text-purple-800 hover:bg-purple-200'}"
                 on:click={() => decision = 'keep-both'}
             >
-                Keep Both Images
+                Keep Both <span class="kbd-hint">B</span>
             </button>
             <button
                 class="py-3 px-6 rounded-md shadow-sm font-medium transition-colors {!decision || isProcessing ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-indigo-600 text-white hover:bg-indigo-700'}"
@@ -231,7 +272,7 @@
                 {#if isProcessing}
                     Processing...
                 {:else}
-                    Apply Decision
+                    Apply <span class="kbd-hint">Enter</span>
                 {/if}
             </button>
         </div>
@@ -280,6 +321,32 @@
     .comparison-modal h4 {
         color: #374151;
         margin-bottom: 0.75rem;
+    }
+
+    /* File-not-accessible placeholder */
+    :global(.missing-preview-hint) {
+        color: #92400e;
+        background-color: #fef3c7;
+        border: 1px solid #f59e0b;
+        padding: 0.5rem 1rem;
+        border-radius: 0.375rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        cursor: help;
+    }
+
+    /* Keyboard shortcut hints */
+    :global(.kbd-hint) {
+        display: inline-block;
+        font-size: 0.7em;
+        font-weight: 600;
+        opacity: 0.6;
+        margin-left: 0.3em;
+        padding: 0 0.25em;
+        border: 1px solid currentColor;
+        border-radius: 3px;
+        vertical-align: middle;
+        letter-spacing: 0;
     }
 
     /* Scrollbar styling for better UX */

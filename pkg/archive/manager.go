@@ -61,13 +61,21 @@ func (am *ArchiveManager) CreateSession(scanPassID uint) *ArchiveSession {
 	}
 }
 
-// ArchiveCluster moves duplicate images to archive folder
+// MissingFileInfo describes an image file that could not be found on disk during archiving.
+type MissingFileInfo struct {
+	Image models.ImageFile
+	Error string
+}
+
+// ArchiveCluster moves duplicate images to archive folder.
+// It continues past individual missing files, collecting them in the returned slice rather
+// than aborting the whole operation. A non-nil error is returned only for fatal failures.
 func (am *ArchiveManager) ArchiveCluster(
 	session *ArchiveSession,
 	clusterID uint,
 	keptImages []models.ImageFile,
 	archiveImages []models.ImageFile,
-) error {
+) ([]MissingFileInfo, error) {
 	log.Printf("Archiving cluster %d: keeping %d images, archiving %d images", clusterID, len(keptImages), len(archiveImages))
 
 	clusterRecord := ClusterRecord{
@@ -76,6 +84,7 @@ func (am *ArchiveManager) ArchiveCluster(
 		Decision:       "keep_recommended",
 		KeptImages:     []ImageRecord{},
 		ArchivedImages: []ArchivedImage{},
+		MissingFiles:   []MissingFileRecord{},
 	}
 
 	// Record kept images
@@ -90,13 +99,23 @@ func (am *ArchiveManager) ArchiveCluster(
 		})
 	}
 
+	var missing []MissingFileInfo
+
 	// Archive duplicate images
 	for _, img := range archiveImages {
 		destPath := am.generateArchivePath(session.ID, clusterID, img.FileName)
 
-		// Copy file to archive
+		// Copy file to archive — if the source is missing, record it and continue
 		if err := am.copyFile(img.FilePath, destPath); err != nil {
-			return fmt.Errorf("failed to copy %s: %w", img.FilePath, err)
+			errMsg := err.Error()
+			log.Printf("Warning: skipping missing/unreadable file %s (image ID %d): %v", img.FilePath, img.ID, err)
+			missing = append(missing, MissingFileInfo{Image: img, Error: errMsg})
+			clusterRecord.MissingFiles = append(clusterRecord.MissingFiles, MissingFileRecord{
+				ImageID:  img.ID,
+				FilePath: img.FilePath,
+				Error:    errMsg,
+			})
+			continue
 		}
 
 		// Verify copy
@@ -110,11 +129,11 @@ func (am *ArchiveManager) ArchiveCluster(
 		if originalMD5 != "" {
 			archiveMD5, err = CalculateMD5(destPath)
 			if err != nil {
-				return fmt.Errorf("failed to verify %s: %w", destPath, err)
+				return missing, fmt.Errorf("failed to verify %s: %w", destPath, err)
 			}
 
 			if originalMD5 != archiveMD5 {
-				return fmt.Errorf("verification failed for %s (MD5 mismatch)", img.FilePath)
+				return missing, fmt.Errorf("verification failed for %s (MD5 mismatch)", img.FilePath)
 			}
 		}
 
@@ -145,7 +164,7 @@ func (am *ArchiveManager) ArchiveCluster(
 	session.Clusters = append(session.Clusters, clusterRecord)
 	session.ClustersProcessed++
 
-	return nil
+	return missing, nil
 }
 
 // CompleteSession finalizes a session and saves manifest

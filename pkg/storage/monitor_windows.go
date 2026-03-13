@@ -173,17 +173,19 @@ func (m *windowsMonitor) createDevice(drive string) (*Device, error) {
 	totalSize, freeSize := getDiskSpace(drive)
 
 	// Quick image scan
-	hasImages, count := quickImageScan(drive)
+	hasImages, count, capped := quickImageScan(drive)
 
 	return &Device{
-		ID:         drive,
-		Name:       name,
-		Path:       drive,
-		Type:       guessDeviceType(drive, name),
-		TotalSize:  totalSize,
-		FreeSize:   freeSize,
-		HasImages:  hasImages,
-		ImageCount: count,
+		ID:               drive,
+		Name:             name,
+		Path:             drive,
+		Type:             guessDeviceType(drive, name),
+		TotalSize:        totalSize,
+		FreeSize:         freeSize,
+		HasImages:        hasImages,
+		ImageCount:       count,
+		IsCameraCard:     isCameraCard(drive, name),
+		ImageCountCapped: capped,
 	}, nil
 }
 

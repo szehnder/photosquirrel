@@ -25,11 +25,20 @@
         }
     }
 
-    // Auto-select first cluster on mount or when clusters change
-    $: if (clusters && clusters.length > 0 && !selectedClusterId) {
-        selectedClusterId = clusters[0].cluster_id;
-        if (onClusterClick) {
-            onClusterClick(clusters[0]);
+    // Auto-select first cluster on mount, or re-select when the current selection is
+    // no longer in the list (e.g. after a cluster is archived and the list refreshes).
+    $: {
+        if (!clusters || clusters.length === 0) {
+            selectedClusterId = null;
+        } else {
+            const isCurrentValid = selectedClusterId != null &&
+                clusters.some(c => c.cluster_id === selectedClusterId);
+            if (!isCurrentValid) {
+                selectedClusterId = clusters[0].cluster_id;
+                if (onClusterClick) {
+                    onClusterClick(clusters[0]);
+                }
+            }
         }
     }
 
