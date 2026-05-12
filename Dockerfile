@@ -2,7 +2,7 @@
 # For cross-platform builds, use: docker buildx build --platform linux/amd64,linux/arm64
 
 # Build stage for frontend
-FROM node:24-alpine AS frontend-builder
+FROM node:26-alpine AS frontend-builder
 WORKDIR /app/frontend
 
 # Copy package files and install dependencies
